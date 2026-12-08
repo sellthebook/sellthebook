@@ -1,0 +1,1068 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="naver-site-verification" content="bff82ce2e507c1ea90b897a134e166481b2d57fe">
+<meta name="description" content="셀더북은 리퍼블릭미디어(OHK출판사)가 운영하는 POD 출판 플랫폼입니다. 10권부터 인쇄하고, AI 문체 점검과 전문 에디터의 기본 검토를 무료로 받을 수 있습니다.">
+<link rel="canonical" href="https://sellthebook.net/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="셀더북">
+<meta property="og:title" content="셀더북 POD 출판">
+<meta property="og:description" content="10권부터 인쇄하는 POD 출판. AI 문체 점검과 전문 에디터의 기본 검토는 무료입니다.">
+<meta property="og:url" content="https://sellthebook.net/">
+<title>셀더북 POD 출판</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2064%2064%27%3E%3Crect%20width%3D%2764%27%20height%3D%2764%27%20rx%3D%2714%27%20fill%3D%27%23111%27/%3E%3Crect%20x%3D%2715%27%20y%3D%2729%27%20width%3D%279%27%20height%3D%2719%27%20fill%3D%27%23fff%27/%3E%3Crect%20x%3D%2727%27%20y%3D%2722%27%20width%3D%279%27%20height%3D%2726%27%20fill%3D%27%23fff%27/%3E%3Crect%20x%3D%2739%27%20y%3D%2714%27%20width%3D%2710%27%20height%3D%2734%27%20fill%3D%27%23017cb7%27/%3E%3Crect%20x%3D%2712%27%20y%3D%2750%27%20width%3D%2740%27%20height%3D%273%27%20fill%3D%27%23fff%27/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.css">
+<style>
+/* VOICE: 친절하고 실무적인 출판사. AI 시대에도 원고의 마지막은 사람이 다듬는다는 믿음.
+   IDEA: 인쇄소의 작업지시서 — 사양을 넣으면 한 권의 사양과 제작비가 바로 찍혀 나온다.
+   PICTURE: 첫 화면의 쌓인 책 일러스트, 출판하기의 사양서·견적 패널, 휴먼터치의 문체 점검 화면.
+   COLOUR and TYPE: 로고 시안(스파인 그래프)의 잉크 블랙 #111111·페이퍼 화이트·오션 블루 #017CB7. Pretendard 한 서체.
+   LAYOUT: 상단 메뉴 → 영역별 좌측 메뉴 + 본문. 600px 아래에서는 한 줄로 쌓는다. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1a1a1a);--ink:light-dark(#111111,#ededed);--mute:light-dark(#5f6368,#a5a8ad);--line:light-dark(#e4e4e4,#303030);--soft:light-dark(#f4f4f2,#232323);--brand:light-dark(#017cb7,#3fa9e0);--brand2:light-dark(#e2f1f9,#0d2b3b);--err:light-dark(#c4321c,#ff8a73);--hl:light-dark(#fff1b8,#5a4a00);--deep:#111111;--key:#017cb7;--ff:Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 var(--ff);overflow-x:clip;word-break:keep-all}
+a{color:inherit}h1,h2,h3{line-height:1.2;text-wrap:balance;margin:0 0 .5em}h1{font-size:clamp(32px,5vw,50px);font-weight:800;letter-spacing:-.02em}h2{font-size:clamp(24px,3vw,32px);font-weight:800;letter-spacing:-.01em}h3{font-size:19px;font-weight:700}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:600 15px/1 var(--ff);text-decoration:none;cursor:pointer}.btn.p{background:var(--key);border-color:var(--key);color:#fff}.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible,button:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+input,select,textarea{font:16px/1.5 var(--ff);color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-height:44px;width:100%}label.f{display:block;font-weight:600;font-size:14px;margin:14px 0 6px}
+.tbd{background:light-dark(#fff3cd,#4a3b05);color:inherit;border-radius:4px;padding:0 5px;font-size:.92em;white-space:nowrap}.note{font-size:13px;color:var(--mute)}.muted{color:var(--mute)}
+.card{border:1px solid var(--line);border-radius:14px;padding:20px;background:var(--bg)}.grid{display:grid;gap:16px}.chip{display:inline-block;font-size:13px;font-weight:600;padding:3px 10px;border-radius:99px;background:var(--brand2);color:var(--brand)}
+.won{font-weight:800;white-space:nowrap}.free{color:var(--brand);font-weight:800}
+[hidden]{display:none!important}pre,.scroll{overflow-x:auto}html{scroll-padding-top:72px}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);font-size:15px;vertical-align:top}th{font-size:13px;color:var(--mute);font-weight:600}td.n{text-align:right;white-space:nowrap}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="lg-ic" viewBox="105 0 420 412"><path fill="currentColor" fill-rule="evenodd" d="M105 403L105 394L315 394L525 394L525 403L525 412L315 412L105 412L105 403ZM128 311L128 240L180.5 240L233 240L233 311L233 382L180.5 382L128 382L128 311ZM263 269.5L263 157L315.2 157.2L367.5 157.5L367.8 269.8L368 382L315.5 382L263 382L263 269.5ZM128 224.5L128 217L180.2 217.2L232.5 217.5L232.8 224.8L233.1 232L180.5 232L128 232L128 224.5ZM128 187L128 172L180.5 172L233 172L233 187L233 202L180.5 202L128 202L128 187ZM263 142.5L263 135L315.5 135L368 135L368 142.5L368 150L315.5 150L263 150L263 142.5ZM263 105L263 90L315.5 90L368 90L368 105L368 120L315.5 120L263 120L263 105Z"/><path fill="#017cb7" fill-rule="evenodd" d="M398.5 380.8L398 379.5L398.2 224L398.5 68.5L450.2 68.2L502 68L502 224.9L502 381.9L450.5 382L399 382L398.5 380.8ZM398.3 52.2L398.5 45.5L450.3 45.3L502 45.1L502 52L502 59L450.1 59L398.1 59L398.3 52.2ZM398.7 28.3L398 27.7L398 15L398 2.2L399.2 1.4L400.5 0.5L451.2 0.8L502 1.1L502 15L502 28.9L450.7 29L399.4 29L398.7 28.3Z"/></symbol><symbol id="lg-word" viewBox="0 486 619 192"><path fill="currentColor" fill-rule="evenodd" d="M17.5 676.7C17.2 676 17.1 661.8 17.2 645L17.5 614.5L79.2 614.2L141 614L141 611L141 608L78 608L15 608L15 594L15 580L101.5 580L188 580L188 611L188 642L126.5 642L65 642L65 646L65 650L128 650L191 650L191 664L191 678L104.5 678C35.8 678 17.8 677.7 17.5 676.7ZM355.8 639.3L355.5 600.5L340.2 600.2L325 599.9L325 581.5L325 563.1L340.2 562.8L355.5 562.5L356 524.5L356.5 486.5L379.5 486.5L402.5 486.5L402.5 582L402.5 677.5L379.3 677.8L356 678L355.8 639.3ZM567.4 675.5C567.2 675 566.9 671.8 566.8 668.5L566.5 662.5L504.7 662.2L443 662L443.2 644.2L443.5 626.5L473 626.3C489.2 626.2 503.1 626.1 503.8 626C504.5 626 505 624.6 505 622.5L505 619L471.8 618.8L438.5 618.5L438.2 600.8L438 583L528.5 583L619 583L619 601L619 619L585.5 619L552 619L552 622.5C552 624.6 552.5 626 553.2 626C553.9 626 567.9 626 584.2 626L614 625.9L614 651.2L614 676.5L590.9 676.5C576.4 676.5 567.6 676.1 567.4 675.5ZM227 580C227 530.5 226.9 489.7 226.8 489.2C226.6 488.8 250.5 488.4 279.8 488.2L333 488L333 506.5L333 525L303.2 525.2L273.5 525.5L273.5 579L273.5 632.5L303.2 632.8L333 633L333 651.5L333 670L280 670L227 670L227 580ZM443.7 573.3C443.3 573 443 553.6 443 530.3L443 488L466.5 488L490 488L490 494L490 500L527.5 500.2C548.1 500.4 565.5 500.4 566 500.2C566.6 500 567 497.2 567 493.9L567 488L590.5 488L614 488L614 531L614 574L529.2 574C482.5 574 444 573.7 443.7 573.3ZM8.5 571.8C8.3 571.1 6.2 565.5 4 559.5C1.8 553.5 0 547.8 0 546.9C0 546 2.1 544.4 5.2 542.9C11.8 539.9 17.5 534.8 20.1 529.8C22.8 524.5 24.8 513.7 25.5 499.7L26.2 488L46.8 488.2L67.5 488.5L68.1 502C68.5 509.4 69.3 517.9 69.9 520.7C72.1 531.4 77.5 538 87.7 542.7C90.6 544 93.1 545.4 93.4 545.8C93.6 546.2 91.6 552.4 89.1 559.5C85.7 568.8 83.8 572.6 82.6 572.8C81.6 573 77.1 572 72.6 570.6C65.5 568.4 56 563.1 47.5 556.6C46.6 556 44.7 557 41.4 559.7C35.4 564.7 26 569.5 18.3 571.5C11.3 573.3 9.1 573.4 8.5 571.8ZM96.8 554.2L96.5 536.5L89.2 536.2L82 535.9L82 521.5L82 507.1L89.2 506.8L96.5 506.5L97 496.5L97.5 486.5L118 486.5L138.5 486.5L138.8 529.2L139.1 572L118.1 572L97 572L96.8 554.2ZM146.2 529.2L146.5 486.5L167 486.5L187.5 486.5L187.8 529.2L188 572L167 572L146 572L146.2 529.2ZM566.8 536.2L567.1 532L528.6 532L490 532L490 535.8C490 537.9 490.3 540 490.7 540.3C491.1 540.7 508.3 540.9 528.9 540.8L566.5 540.5L566.8 536.2Z"/></symbol><symbol id="lg-tag" viewBox="21 783 588 45"><path fill="currentColor" fill-rule="evenodd" d="M28.2 826.9C22.2 825.1 18.3 814.9 23.2 813.6C27.1 812.6 28 812.9 28 815.3C28 818.8 30.2 821.2 33.1 820.8C35 820.6 35.6 819.8 35.8 817.1C36.1 814.1 35.5 813.1 29.7 807.6C22.1 800.5 21 798.6 21 793C21 786.8 25.1 783 31.7 783C37.8 783 40.6 784.9 42.1 790C43.5 794.6 43.5 794.5 39.4 795.3L36.4 795.9L35.4 792.7C34.4 789.2 31.8 788.1 29.5 790C26.6 792.4 27.9 795.3 35 802C42 808.7 44 812 44 816.6C44 820.7 41.1 825.1 37.5 826.6C33.6 828.2 32.8 828.2 28.2 826.9ZM484 826.3C482.1 825.3 480 823.4 479.3 822C477.6 818.7 477.5 792.1 479.2 788.5C480.8 784.9 484.9 783 490.7 783C500.5 783 503 787.4 503 805C503 821.9 500.8 826.4 491.9 827.5C488.7 828 486.5 827.6 484 826.3ZM538.2 826.9C532.2 825.1 531 821.5 531 805.3C531 789.7 531.8 786.7 536.1 784.4C539.9 782.5 548 782.6 550.9 784.6C554.9 787.4 556 791.9 556 805C556 817.6 555 822 551.4 825.2C548.9 827.4 542.5 828.2 538.2 826.9ZM71 805L71 783L80.5 783L90 783L90 786L90 789L84.5 789L79 789L79 795L79 801L81.9 801C86.4 801 88 802 88 804.6L88 807L83.5 807L79 807L79 813.9L79 820.8L81.2 821.4C82.5 821.7 85 822 86.8 822C89.5 822 90 822.3 90 824.5L90 827L80.5 827L71 827L71 805ZM117 805L117 783L121 783L125 783L125 801.9L125 820.8L127.2 821.4C128.5 821.7 131 822 132.8 822C135.5 822 136 822.3 136 824.5L136 827L126.5 827L117 827L117 805ZM162 805L162 783L166 783L170 783L170 801.9L170 820.8L172.2 821.4C173.5 821.7 176 822 177.8 822C180.5 822 181 822.3 181 824.5L181 827L171.5 827L162 827L162 805ZM248 808L248 789L244.5 789L241 789L241 786L241 783L252 783L263 783L263 786L263 789L259.5 789L256 789L256 808L256 827L252 827L248 827L248 808ZM290 805L290 783L294 783L298 783L298 792.6L298 802.1L302.2 801.8L306.5 801.5L306.8 792.2L307.1 783L311 783L315 783L315 805L315 827L311 827L307 827L307 817L307 807L302.5 807L298 807L298 817L298 827L294 827L290 827L290 805ZM344 805L344 783L353 783L362 783L362 786L362 789L357 789L352 789L352 795L352 801L354.4 801C358.4 801 360 802.1 360 804.6C360 806.7 359.6 807 356 807L352 807L352 813.9L352 820.8L354.2 821.4C355.5 821.7 357.7 822 359.2 822C361.5 822 362 822.4 362 824.5L362 827L353 827L344 827L344 805ZM426 805L426 783L433 783C440.8 783 446.3 784.8 447.9 787.8C449.9 791.5 449.3 798.8 446.8 801.3L444.5 803.5L447.5 806.1C450.1 808.5 450.4 809.4 450.4 814.2C450.2 824.2 446.7 827 434 827L426 827L426 805ZM584 805L584 783L588 783L592 783L592 792.2C592 797.2 592.3 801 592.7 800.7C593 800.3 595 796.3 597 791.7L600.6 783.5L604.3 783.2C606.3 783 608 783.3 608 783.9C608 784.4 606.3 788.9 604.1 793.8L600.3 802.8L604.6 814.1C607 820.4 609 825.8 609 826.2C609 826.7 607.3 827 605.1 827L601.3 827L598 817.8C596.2 812.7 594.5 808.3 594.3 808C593.1 806.6 592 811.5 592 818.8L592 827L588 827L584 827L584 805ZM492.6 820.6C494.3 819.3 494.5 817.7 494.8 806.8C495.2 792.2 494.4 789 490.1 789C488.4 789 487 789.6 486.6 790.6C486.3 791.5 486 798.4 486 806C486 818.2 486.2 820 487.8 820.9C490.1 822.3 490.3 822.2 492.6 820.6ZM545.6 820.6C547.3 819.3 547.5 817.7 547.8 806.8C548.2 792.2 547.4 789 543.1 789C541.4 789 540 789.6 539.6 790.6C539.3 791.5 539 798.4 539 806C539 818.2 539.2 820 540.8 820.9C543.1 822.3 543.3 822.2 545.6 820.6ZM442.5 816.7C443.8 811.4 441.7 807.6 437.2 807.2L434 806.9L434 814L434 821.1L437.8 820.8L441.5 820.5L442.5 816.7ZM440.8 799.8C441.5 799.1 442 797 442 795C442 790.7 440.5 789 436.8 789L434 789L434 795L434 801L436.8 801C438.3 801 440.1 800.5 440.8 799.8Z"/></symbol></defs></svg>
+
+<style>
+.top{position:sticky;top:0;z-index:20;background:#111;color:#fff;border-bottom:1px solid #2a2a2a}
+.top .wrap{display:flex;align-items:center;gap:20px;padding:10px max(5vw,16px);flex-wrap:wrap}
+.logo{display:inline-flex;align-items:center;text-decoration:none;min-height:44px}.logo svg{flex:none;display:block}.lgH{height:30px;width:auto;color:#fff}.lgF{height:48px;width:auto;color:var(--ink)}
+.gnb{display:flex;gap:2px;overflow-x:auto;flex:1}.gnb a{flex:none;text-decoration:none;font-weight:600;padding:10px 11px;border-radius:8px;min-height:44px;display:flex;align-items:center}.gnb a:hover{background:#262626}.gnb a.on{color:#3fa9e0}
+.acct{display:flex;gap:8px;align-items:center}.acct .who{font-size:14px;font-weight:600;max-width:9em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.acct .btn:not(.p){background:transparent;color:#fff;border-color:#444}
+@media(max-width:900px){.gnb{order:3;flex-basis:100%;margin:0 -8px}.acct .btn{padding:0 12px}}
+</style>
+<header class="top"><div class="wrap">
+  <a class="logo" href="#home" aria-label="셀더북 홈"><svg class="lgH" viewBox="0 0 1489 412" role="img" aria-label="셀더북"><use href="#lg-ic" width="420" height="412"/><use href="#lg-word" x="560" y="40" width="929" height="288"/></svg></a>
+  <nav class="gnb" aria-label="주 메뉴">
+    <a href="#studio" data-g="studio">출판하기</a>
+    <a href="#humantouch" data-g="humantouch">휴먼터치</a>
+    <a href="#design" data-g="design">편집·디자인</a>
+    <a href="#pricing" data-g="pricing">견적 내기</a>
+    <a href="#org" data-g="org">기관 출판</a>
+    <a href="#help" data-g="help">도움말</a>
+  </nav>
+  <div class="acct" id="acct"><button class="btn" data-open="login">로그인</button><button class="btn p" data-open="join">회원가입</button></div>
+</div></header>
+
+<main>
+<!-- ========== HOME ========== -->
+<style>
+.hero{background:var(--deep);color:#fff}.hero .wrap{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:32px;align-items:center}
+.hero p.lead{font-size:18px;color:#c9c9c9;max-width:34em}.hero .btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:24px}.hero .btn{border-color:transparent}
+.hero svg{width:100%;height:auto;max-height:420px}
+.trio{grid-template-columns:repeat(3,minmax(0,1fr))}.quad{grid-template-columns:repeat(4,minmax(0,1fr))}
+.ready{display:flex;gap:20px;align-items:center;justify-content:space-between;flex-wrap:wrap;border:2px solid var(--key);border-radius:16px;padding:24px}.ready>div{flex:1 1 420px}
+.base .card b.big{display:block;font-size:26px;font-weight:800;margin:6px 0 2px}
+.why{counter-reset:w;list-style:none;padding:0;margin:24px 0 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 40px}.why li{counter-increment:w;padding-left:48px;position:relative}.why li::before{content:counter(w);position:absolute;left:0;top:0;width:34px;height:34px;border-radius:50%;background:var(--key);color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center}.why b{display:block;font-size:18px;margin-bottom:4px}.why p{margin:0;color:var(--mute)}
+.opts a.card{text-decoration:none;display:block}.opts a.card:hover{border-color:var(--brand)}.opts .won{font-size:24px;display:block;margin:8px 0 0}
+.orgband{background:var(--key);color:#fff}.orgband .wrap{display:flex;gap:24px;align-items:center;justify-content:space-between;flex-wrap:wrap}.orgband p{color:#e2f1f9;margin:0}
+.newslist a{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);text-decoration:none}.newslist time{color:var(--mute);font-size:14px;white-space:nowrap}
+@media(max-width:900px){.quad{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.hero .wrap,.why{grid-template-columns:1fr}.trio,.quad{grid-template-columns:1fr}}
+</style>
+<section class="view" id="v-home">
+  <div class="band hero"><div class="wrap">
+    <div>
+      <h1>AI로 쓴 원고도,<br>마지막은 편집자의 손으로</h1>
+      <p class="lead">셀더북은 리퍼블릭미디어(OHK출판사)가 운영하는 POD 출판 플랫폼입니다. 모든 원고는 AI 문체 점검과 에디터 기본 검토를 거쳐 책이 되고, 10권부터 필요한 만큼 인쇄합니다.</p>
+      <div class="btns"><a class="btn p" href="#new-paper">종이책 출판하기</a><a class="btn" href="#humantouch">휴먼터치 알아보기</a><a class="btn" style="background:transparent;color:#fff;border-color:#4a4a4a" href="#intro">셀더북 소개</a></div>
+    </div>
+    <svg viewBox="0 0 480 400" role="img" aria-label="주문에 맞춰 인쇄되어 쌓이는 책, 10권부터 인쇄">
+      <defs><linearGradient id="gl" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><g id="bk"><rect x="0" y="0" width="300" height="46" rx="6"/><rect x="0" y="0" width="300" height="10" rx="4" fill="url(#gl)"/><rect x="18" y="16" width="120" height="6" rx="3" fill="#fff" opacity=".85"/><rect x="18" y="28" width="70" height="5" rx="2.5" fill="#fff" opacity=".5"/></g></defs>
+      <ellipse cx="250" cy="372" rx="190" ry="16" fill="#000" opacity=".28"/>
+      <use href="#bk" x="100" y="318" fill="#017cb7"/><use href="#bk" x="86" y="268" fill="#3a3a3a"/><use href="#bk" x="112" y="218" fill="#3fa9e0"/><use href="#bk" x="94" y="168" fill="#0b5a85"/>
+      <path d="M150 150 C190 120 230 122 260 140 C290 122 330 120 370 150 L370 158 L150 158 Z" fill="#fff"/>
+      <path d="M150 150 C190 120 230 122 260 140 L260 158 L150 158Z" fill="#e6e6e6"/>
+      <g stroke="#b5b5b5" stroke-width="3" stroke-linecap="round"><line x1="178" y1="140" x2="238" y2="132"/><line x1="282" y1="132" x2="342" y2="140"/></g>
+      <g transform="translate(366 56)"><circle r="46" fill="#fff"/><text y="-3" text-anchor="middle" fill="#017cb7" font-weight="800" font-size="27" font-family="Pretendard,sans-serif">10권</text><text y="21" text-anchor="middle" fill="#111" font-size="14" font-family="Pretendard,sans-serif">부터 인쇄</text></g>
+      <path d="M318 98 q-38 8 -56 34" fill="none" stroke="#8a8a8a" stroke-width="3" stroke-dasharray="6 6"/>
+    </svg>
+  </div></div>
+
+  <div class="band base"><div class="wrap">
+    <h2>모든 원고에 기본으로 들어갑니다</h2>
+    <p class="muted">출판을 신청하면 따로 비용을 받지 않고 원고를 점검하고 검토합니다.</p>
+    <div class="grid trio" style="margin-top:20px">
+      <div class="card"><span class="chip">자동</span><b class="big">AI 문체 점검</b><span class="free">무료</span><p class="muted">번역투 구문, 모호한 비유, 우회 표현, 근거 없는 수식어를 찾아 무엇이 어색한지와 고칠 방향을 짚어 드립니다.</p></div>
+      <div class="card"><span class="chip">에디터</span><b class="big">휴먼터치 기본 검토</b><span class="free">무료</span><p class="muted">출판 전에 에디터가 원고를 읽고 문체와 표기에서 손볼 곳을 짚어 드립니다.</p></div>
+      <div class="card"><span class="chip">인쇄</span><b class="big">10권부터 인쇄</b><span class="won">흑백 7,000원 · 컬러 9,000원</span><p class="muted">1권 인쇄비, 250쪽 기준. 처음부터 수백 부를 찍지 않고 필요한 부수만 인쇄합니다.</p></div>
+    </div>
+    <p style="margin:16px 0 0"><span class="chip">전자책 무료</span> 종이책을 출판하면 전자책도 무료로 함께 만들어 드립니다.</p>
+  </div></div>
+
+  <div class="band" style="padding-top:0"><div class="wrap"><div class="ready">
+    <div><span class="chip">디자인까지 마친 저자</span><h3 style="margin:10px 0 4px">표지와 본문을 직접 만들었다면, 파일만 올리세요</h3><p class="muted" style="margin:0">인쇄용 PDF 두 개를 올리면 디자인 비용 없이 인쇄비만 듭니다. AI 문체 점검과 기본 검토는 똑같이 무료로 도와드립니다.</p></div>
+    <a class="btn p" href="#new-paper" data-preset="all">파일 올려 바로 출판</a>
+  </div></div></div>
+
+  <div class="band" style="background:var(--soft)"><div class="wrap">
+    <h2>왜 마지막 원고는 사람이 확인해야 할까요?</h2>
+    <ol class="why">
+      <li><b>원고는 텍스트 덩어리가 아닙니다</b><p>AI가 만든 문장은 매끈하지만 무엇을 말하려는지 흐릿할 때가 많습니다. 책이 되려면 처음부터 끝까지 하나의 맥락이 흘러야 합니다.</p></li>
+      <li><b>서점의 문턱은 높아집니다</b><p>신간이 하루 수백 종씩 쏟아지는 시장에 AI로 찍어 낸 책까지 늘어나면, 서점은 콘텐츠가 되는 책을 더 엄격하게 가려낼 것입니다.</p></li>
+      <li><b>저자의 목소리가 살아 있어야 합니다</b><p>평준화된 문체는 독자가 먼저 알아봅니다. 몇 쪽 만에 덮이는 책이 되지 않으려면 저자만의 목소리가 살아 있어야 합니다.</p></li>
+      <li><b>AI는 도구로 쓸 때 더욱 빛납니다</b><p>초고를 정리하고 논리를 다듬는 데 AI는 큰 힘이 됩니다. 무엇을 말하고 어떻게 엮을지는 전문 편집자의 역량입니다.</p></li>
+    </ol>
+    <p style="margin-top:28px"><a class="btn p" href="#humantouch">문체 점검 체험하기</a></p>
+  </div></div>
+
+  <div class="band opts"><div class="wrap">
+    <h2>필요할 때, 필요한 만큼만 돈을 쓰세요!</h2>
+    <p class="muted">원하는 작업만 골라 맡깁니다. 출판사 베스트셀러 편집팀이 직접 작업합니다.</p>
+    <div class="grid trio" style="margin-top:20px">
+      <a class="card" href="#design"><span class="chip">편집</span><h3 style="margin-top:12px">휴먼터치 편집기획</h3><p class="muted">전면 윤문과 구성 재편으로 출판용 도서로 기획합니다.</p><span class="won">480,000원</span><span class="note">250쪽 기준</span></a>
+      <a class="card" href="#design"><span class="chip">디자인</span><h3 style="margin-top:12px">표지 디자인</h3><p class="muted">앞·뒤표지와 책등을 규격에 맞춰 디자인합니다.</p><span class="won">100,000원</span><span class="note">판형·면수 무관</span></a>
+      <a class="card" href="#design"><span class="chip">디자인</span><h3 style="margin-top:12px">내지 디자인</h3><p class="muted">워드·한글 원고를 인쇄용 본문 PDF로 조판합니다.</p><span class="won">250,000원</span><span class="note">250쪽 기준</span></a>
+    </div>
+    <p style="margin-top:20px"><a href="#pricing">견적 내기에서 제작비 계산하기 →</a></p>
+  </div></div>
+
+  <div class="band" style="background:var(--soft)"><div class="wrap" style="display:flex;gap:24px;align-items:center;justify-content:space-between;flex-wrap:wrap">
+    <div style="flex:1 1 420px"><span class="chip">내 서점</span><h2 style="margin:10px 0 6px">나만의 주소로 서점을 여세요</h2><p class="muted" style="margin:0">출판한 책을 진열한 판매 페이지를 만들어 독자에게 공유하세요. 독자가 10권부터 주문하면 셀더북이 결제를 받아 인쇄·배송하고, 판매 금액의 50%를 인세로 드립니다.</p></div>
+    <a class="btn p" href="#mystore">내 서점 열기</a>
+  </div></div>
+
+  <div class="band orgband"><div class="wrap">
+    <div><h2 style="margin-bottom:6px">학교·기관·기업의 책도 만듭니다</h2><p>학급 문집, 기관 사례집, 성과보고서, 백서, 학회지. 견적서 발행이 가능합니다.</p></div>
+    <a class="btn" href="#quote">견적 문의하기</a>
+  </div></div>
+
+  <div class="band"><div class="wrap grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:40px">
+    <div><div style="display:flex;justify-content:space-between;align-items:baseline"><h2>공지</h2><a href="#notice" class="note">전체 보기</a></div><div class="newslist" id="homeNotice"></div></div>
+    <div><div style="display:flex;justify-content:space-between;align-items:baseline"><h2>출판 가이드</h2><a href="#guide" class="note">전체 보기</a></div><div class="newslist" id="homeFaq"></div></div>
+  </div></div>
+</section>
+
+<!-- ========== HUMAN TOUCH ========== -->
+<style>
+.hth{background:var(--deep);color:#fff}.hth p{color:#c9c9c9;font-size:18px;max-width:40em}
+.tiers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.tiers .card{display:flex;flex-direction:column}.tiers .card.pick{border:2px solid var(--key)}.tiers ul{padding-left:18px;margin:10px 0 0;color:var(--mute)}.tiers .won,.tiers .free{font-size:26px;display:block;margin:6px 0 0}
+.ba{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.ba .card p{margin:8px 0 0}
+.chk-box{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
+.ck-sum{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}.ck-sum span{font-size:13px;font-weight:700;padding:4px 10px;border-radius:99px;background:var(--soft)}.ck-sum span.on{background:var(--hl)}
+.ck-list{list-style:none;padding:0;margin:0}.ck-list li{border-bottom:1px solid var(--line);padding:12px 0}.ck-list p{margin:0}.ck-list small{display:block;color:var(--mute);margin-top:4px;font-size:13px}
+mark.ck{background:var(--hl);color:inherit;border-radius:3px;padding:0 2px}
+[data-checker]{position:relative}.ck-lock{display:none}[data-checker].locked .ck-lock{display:flex;position:absolute;inset:-8px;z-index:3;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:24px;border-radius:14px;background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(3px)}.ck-lock b{font-size:18px}.ck-lock .qrow{justify-content:center;margin:0}
+.ck-std{margin:0 0 4px}.ck-std th{width:7em;white-space:nowrap}.ck-h{margin:16px 0 6px;font-size:15px}.ck-plain{margin:0;padding-left:18px}.ck-plain li{margin:3px 0}.ck-src{margin:0 0 8px;padding:12px 14px;background:var(--soft);border-radius:10px}.ck-list small{display:block}.ck-list small+small{margin-top:2px}
+.flow2{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;list-style:none;padding:0;counter-reset:f}.flow2 li{border-top:3px solid var(--key);padding-top:10px;counter-increment:f}.flow2 li::before{content:"0" counter(f);display:block;font-weight:800;color:var(--brand);font-size:13px}.flow2 b{display:block}.flow2 span{font-size:14px;color:var(--mute)}
+@media(max-width:900px){.tiers,.flow2{grid-template-columns:1fr 1fr}.chk-box{grid-template-columns:1fr}}
+@media(max-width:600px){.tiers,.ba,.flow2{grid-template-columns:1fr}}
+</style>
+<section class="view" id="v-humantouch" hidden>
+  <div class="band hth"><div class="wrap"><span class="chip">휴먼터치</span><h1 style="margin-top:14px">원고의 마지막은<br>사람이 다듬습니다</h1><p>AI가 세상의 모든 글을 써내는 시대에도 잘 읽히고 잘 팔리는 책에는 편집자의 손길이 필요합니다. 셀더북은 출판하는 모든 원고를 점검하고, 원하면 에디터가 출판용 도서로 기획합니다.</p></div></div>
+  <div class="band"><div class="wrap">
+    <h2>세 단계의 휴먼터치</h2>
+    <div class="tiers" style="margin-top:20px">
+      <div class="card"><span class="chip" style="align-self:flex-start">모든 원고</span><h3 style="margin-top:12px">AI 문체 점검</h3><span class="free">무료</span><ul><li>독자·목적·중심 메시지 진단</li><li>번역투 구문(‘~의 자리’, ‘~게 된다’, 의인화)</li><li>우회 부정·강조 구문</li><li>메타서술·근거 없는 수식어</li></ul></div>
+      <div class="card"><span class="chip" style="align-self:flex-start">모든 원고</span><h3 style="margin-top:12px">에디터 기본 검토</h3><span class="free">무료</span><ul><li>에디터가 원고를 직접 읽고 확인</li><li>AI 투 문장과 표기 문제 표시</li><li>출판 전에 고칠 곳 안내</li></ul></div>
+      <div class="card pick"><span class="chip" style="align-self:flex-start">선택 옵션</span><h3 style="margin-top:12px">휴먼터치 편집기획</h3><span class="won">480,000원</span><span class="note">250쪽 기준 · 면수에 따라 조정</span><ul><li>전면 윤문</li><li>구성 재편과 편집기획</li><li>저자의 목소리를 살린 출판용 원고로 완성</li></ul><a class="btn p" href="#design" style="margin-top:auto;align-self:flex-start">편집기획 신청</a></div>
+    </div>
+  </div></div>
+  <div class="band" style="padding-top:0"><div class="wrap">
+    <h2>원고를 읽는 사람들</h2>
+    <p class="muted">기본 검토부터 편집기획까지, 상주 편집팀이 직접 읽고 다듬습니다.</p>
+    <div class="crewmini" id="teamMini" style="margin-top:16px"></div>
+    <p style="margin-top:14px"><a href="#intro">편집팀 소개 자세히 보기 →</a></p>
+  </div></div>
+  <div class="band" style="background:var(--soft)"><div class="wrap">
+    <h2>AI 문체 점검 체험</h2>
+    <p class="muted">원고 한두 문단을 붙여 넣고 점검해 보세요. 셀더북 편집팀의 윤문 기준 중 ‘원문 진단’ 단계로 AI가 읽고, 독자·목적·중심 메시지와 흐름을 막는 곳, 수정 방향을 짚어 드립니다. <b style="color:var(--ink)">회원가입하면 무료로 이용할 수 있습니다.</b></p>
+    <div class="chk-box" data-checker>
+      <div><label class="f" for="ckT1" style="margin-top:0">점검할 문단</label><textarea id="ckT1" rows="10" class="ck-in"></textarea><div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn p ck-go" type="button">점검하기</button><button class="btn ck-sample" type="button">예시 문단 넣기</button></div><p class="note">입력한 글은 진단을 위해 Claude(AI)에 전송되며, 이 페이지에 저장되지 않습니다. AI 진단을 쓸 수 없는 환경에서는 같은 기준의 문장 규칙으로 점검합니다.</p></div>
+      <div class="card ck-out" aria-live="polite"><p class="muted" style="margin:0">문단을 넣고 점검하기를 누르면 결과가 여기에 나옵니다.</p></div>
+    </div>
+    <p class="note" style="margin-top:12px">진단은 "AI가 썼다"는 판정이 아니라, 무엇이 어색하고 어떻게 고칠지에 대한 편집 의견입니다.</p>
+  </div></div>
+  <div class="band"><div class="wrap">
+    <h2>편집기획 전과 후</h2>
+    <p class="note">아래 두 문단은 차이를 보여 주기 위한 예시 문장입니다.</p>
+    <div class="ba"><div class="card"><span class="chip">고치기 전</span><p id="baBefore"></p></div><div class="card" style="border-color:var(--key)"><span class="chip">휴먼터치 후</span><p>이행 과정에서 겪는 다섯 가지 경험은 서로 맞물려 있다. 결정 단계에 이른 담당자들은 해마다 같은 사업 목록을 제출한다. 이 사업은 예산 집행과 함께 여러 주체가 협력하는 과정이다.</p><p class="note" style="margin-top:10px">에디터 메모 · ‘지역 최초’는 근거 자료가 없어 본문에서 빼고 확인 사항으로 옮겼습니다. ‘계획안에 따르면’은 집필 과정의 표현이라 삭제했습니다.</p></div></div>
+    <h2 style="margin-top:48px">편집기획은 이렇게 진행합니다</h2>
+    <ol class="flow2" style="margin-top:20px"><li><b>원고 진단</b><span>에디터가 원고 전체를 읽고 핵심 메시지와 구성을 정리</span></li><li><b>편집기획 협의</b><span>저자와 방향·목차·분량 합의</span></li><li><b>전면 윤문</b><span>저자의 목소리를 살려 문장과 흐름을 다듬기</span></li><li><b>저자 확인 후 출판</b><span>최종 원고 확인, 조판·인쇄로 연결</span></li></ol>
+  </div></div>
+</section>
+
+<!-- ========== DESIGN (편집·디자인) ========== -->
+<style>
+.svhead{background:var(--soft)}
+.core{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.core .card{display:flex;flex-direction:column}.core .won{font-size:28px;display:block;margin:10px 0 0}.core ul{padding-left:18px;color:var(--mute);margin:12px 0 18px}
+.etc{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+@media(max-width:900px){.core,.etc{grid-template-columns:1fr}}
+</style>
+<section class="view" id="v-design" hidden>
+  <div class="band svhead"><div class="wrap">
+    <h1>편집·디자인</h1><p class="muted" style="max-width:42em">셀더북에서 출판하는 저자를 위한 출판사 편집팀의 작업입니다. 외부 장터가 아니라 OHK 편집팀이 직접 맡습니다. 원할 때만 선택하는 유료 옵션입니다.</p>
+  </div></div>
+  <div class="band"><div class="wrap">
+    <div class="core" id="coreItems"></div>
+    <p class="note" style="margin-top:12px">250쪽 기준가는 면수에 비례해 조정합니다. 부가세 별도.</p>
+    <h2 style="margin-top:48px">그 밖의 작업</h2>
+    <div class="etc" id="etcItems" style="margin-top:16px"></div>
+  </div></div>
+</section>
+
+<!-- ========== PRICING ========== -->
+<style>
+.price{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:32px;align-items:start}
+.est{position:sticky;top:84px}.est .sumrow{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}.est .tot{display:flex;justify-content:space-between;align-items:baseline;padding-top:12px}.est .tot b{font-size:30px;font-weight:800;color:var(--brand);white-space:nowrap}
+.est .row2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+@media(max-width:900px){.price{grid-template-columns:1fr}.est{position:static}}
+</style>
+<section class="view" id="v-pricing" hidden>
+  <div class="band svhead"><div class="wrap"><h1>견적 내기</h1><p class="muted" style="max-width:40em">출판 등록과 원고 점검·기본 검토는 무료입니다. 인쇄는 10권부터이며, 편집기획과 디자인은 원할 때만 선택합니다.</p></div></div>
+  <div class="band"><div class="wrap price">
+    <div>
+      <table class="stack"><thead><tr><th>항목</th><th>내용</th><th style="text-align:right">비용</th></tr></thead><tbody>
+        <tr><td><b>출판 등록·ISBN</b></td><td>판매 페이지 개설, ISBN 발급, 납본</td><td class="n"><span class="free">무료</span></td></tr>
+        <tr><td><b>AI 문체 점검</b></td><td>모든 원고 자동 점검</td><td class="n"><span class="free">무료</span></td></tr>
+        <tr><td><b>휴먼터치 기본 검토</b></td><td>에디터가 원고를 읽고 고칠 곳 안내</td><td class="n"><span class="free">무료</span></td></tr>
+        <tr><td><b>전자책 제작</b></td><td>종이책 출판 시 함께 제공</td><td class="n"><span class="free">무료</span></td></tr>
+        <tr><td><b>인쇄 · 1도 흑백</b></td><td>1권 기준 · 250쪽 · 10권부터</td><td class="n"><span class="won">7,000원</span></td></tr>
+        <tr><td><b>인쇄 · 4도 컬러</b></td><td>1권 기준 · 250쪽 · 10권부터</td><td class="n"><span class="won">9,000원</span></td></tr>
+        <tr><td><b>휴먼터치 편집기획</b></td><td>선택 · 전면 윤문·편집기획 · 250쪽 기준</td><td class="n"><span class="won">480,000원</span></td></tr>
+        <tr><td><b>표지 디자인</b></td><td>선택 · 앞·뒤표지·책등</td><td class="n"><span class="won">100,000원</span></td></tr>
+        <tr><td><b>내지 디자인</b></td><td>선택 · 본문 조판 · 250쪽 기준</td><td class="n"><span class="won">250,000원</span></td></tr>
+      </tbody></table>
+      <div class="card" style="margin-top:16px;background:var(--soft);border:0"><b>표지와 본문을 직접 디자인했다면</b><p class="muted" style="margin:4px 0 0">선택 옵션 없이 인쇄비만 듭니다. 예: 250쪽 흑백 10권이면 70,000원입니다.</p></div>
+      <p class="note" style="margin-top:12px">250쪽 기준가는 면수에 비례해 조정합니다. 부가세 별도.</p>
+      <h3 style="margin-top:28px">인세</h3>
+      <table class="stack"><thead><tr><th>판매처</th><th style="text-align:right">인세율</th></tr></thead><tbody><tr><td>셀더북 플랫폼·내 서점 판매</td><td class="n"><span class="won">정가의 50%</span></td></tr><tr><td>대형 서점 (교보문고·알라딘·예스24)</td><td class="n"><span class="won">정가의 10%</span></td></tr></tbody></table>
+    </div>
+    <form class="card est" id="estForm" onsubmit="return false" aria-live="polite">
+      <h3>제작비 계산</h3>
+      <div class="row2"><div><label class="f" for="xPages">면수</label><input type="number" id="xPages" value="250" min="24" max="800" step="2" inputmode="numeric"></div><div><label class="f" for="xQty">인쇄 부수</label><input type="number" id="xQty" value="10" min="10" max="10000" inputmode="numeric"></div></div>
+      <label class="f" for="xColor">본문 인쇄</label><select id="xColor"><option value="bw">1도 흑백</option><option value="color">4도 컬러</option></select>
+      <label class="f">선택 옵션</label>
+      <div style="display:grid;gap:8px"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="xEdit" style="width:20px;min-height:20px"> 휴먼터치 편집기획</label><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="xCover" style="width:20px;min-height:20px"> 표지 디자인</label><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="xLayout" style="width:20px;min-height:20px"> 내지 디자인</label></div>
+      <div id="xRows" style="margin-top:14px"></div>
+      <div class="tot"><span>예상 합계 <small class="note">부가세 별도</small></span><b id="xTot"></b></div>
+      <p class="note" id="xNote" role="status"></p>
+    </form>
+  </div></div>
+</section>
+
+<!-- ========== INTRO ========== -->
+<style>
+.team{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:20px;align-items:start}
+.dir{border:2px solid var(--key);border-radius:16px;padding:24px;background:var(--bg)}.dir .who{display:flex;gap:16px;align-items:center}.mono{width:64px;height:64px;flex:none;border-radius:50%;background:var(--deep);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:26px}.mono.s{width:48px;height:48px;font-size:18px;background:var(--brand2);color:var(--brand)}
+.dir h3{margin:0;font-size:22px}.dir .role{color:var(--brand);font-weight:700;font-size:14px}.dir blockquote{margin:16px 0;padding:0 0 0 14px;border-left:3px solid var(--key);color:var(--mute)}.dir ul{margin:0;padding-left:18px}.dir li{margin:4px 0}
+.crew{display:grid;gap:12px}.crew .card{display:flex;gap:14px;align-items:flex-start;padding:16px}.crew b{display:block}.crew p{margin:2px 0 0;color:var(--mute);font-size:14px}
+.crewmini{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.crewmini .card{padding:16px}.crewmini b{display:block;margin-top:8px}.crewmini span{font-size:14px;color:var(--mute)}
+@media(max-width:900px){.team{grid-template-columns:1fr}.crewmini{grid-template-columns:1fr 1fr}}
+</style>
+
+<style>
+.intro-h{background:var(--soft)}.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px}
+.certs{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.certs span{border:1px solid var(--line);border-radius:99px;padding:6px 14px;font-size:14px;font-weight:600}
+</style>
+<section class="view" id="v-intro" hidden>
+  <div class="band intro-h"><div class="wrap" style="max-width:860px">
+    <span class="chip">셀더북 소개</span>
+    <h1 style="margin-top:14px">편집자가 마지막을 지키는 출판 플랫폼</h1>
+    <p style="font-size:18px">셀더북은 사례집, 백서, 단행본을 만들어 온 리퍼블릭미디어(OHK출판사)의 POD 출판 플랫폼입니다. 누구나 쉽게 책을 낼 수 있게 하되, 출판하는 모든 원고는 사람이 한 번 더 읽습니다. AI로 원고를 쓰는 시대일수록 책의 가치는 편집자의 손길이 닿은 글에서 생각의 힘이 발휘된다고 믿기 때문입니다.</p>
+  </div></div>
+  <div class="band"><div class="wrap">
+    <div class="facts">
+      <div class="card"><h3>모든 원고를 사람이 읽습니다</h3><p class="muted">AI 문체 점검에 더해 에디터가 원고를 직접 읽고 출판 전에 고칠 곳을 안내합니다. 기본 검토는 무료입니다.</p></div>
+      <div class="card"><h3>출판사 편집팀이 직접</h3><p class="muted">편집기획, 표지·내지 디자인을 외부 판매자가 아닌 상주 편집팀이 맡습니다. 책임편집 아래 디자인 실장을 비롯한 전문 에디터 3명이 일합니다.</p></div>
+      <div class="card"><h3>10권부터 필요한 만큼</h3><p class="muted">처음부터 수백 부를 찍지 않습니다. 10권부터 필요한 부수만 인쇄합니다. 250쪽 기준 흑백 1권 7,000원, 컬러 9,000원입니다.</p></div>
+      <div class="card"><h3>ISBN과 납본, 유통</h3><p class="muted">OHK출판사가 발행처로 ISBN을 신청하고 국립중앙도서관 납본을 진행합니다. 셀더북 판매 페이지와 교보문고·알라딘·예스24 등 대형 서점 유통을 고를 수 있고, 전자책도 무료로 함께 출간합니다.</p></div>
+    </div>
+  </div></div>
+  <div class="band" id="team"><div class="wrap">
+    <h2>원고를 읽는 사람들</h2>
+    <p class="muted" style="max-width:44em">셀더북의 기본 검토와 편집기획, 디자인은 외주가 아니라 리퍼블릭미디어 편집팀이 직접 맡습니다. 책임편집 아래 디자인 실장을 비롯한 전문 에디터 3명이 상주합니다.</p>
+    <div class="team" style="margin-top:20px"><div id="teamDir"></div><div class="crew" id="teamCrew"></div></div>
+  </div></div>
+  <div class="band" style="background:var(--soft)"><div class="wrap" style="max-width:860px">
+    <h2>운영사 리퍼블릭미디어</h2>
+    <p>리퍼블릭미디어는 OHK출판사를 운영하는 비즈니스 특화 출판사입니다. 기획 출판과 대필, 기업·기관의 사례집과 백서, 사사 제작, 편집 대행, 홍보 콘텐츠까지 출판의 전 과정을 직접 수행해 왔습니다.</p>
+    <h3 style="margin-top:24px">보유 인증</h3>
+    <div class="certs"><span>사회적기업</span><span>여성기업</span><span>장애인기업</span><span>직접생산증명</span><span>소프트웨어사업자</span><span>중소기업</span><span>창업기업</span></div>
+  </div></div>
+</section>
+
+<!-- ========== STUDIO ========== -->
+<style>
+.area{display:grid;grid-template-columns:220px minmax(0,1fr);gap:32px;max-width:1240px;margin:0 auto;padding:28px max(5vw,16px) 64px}
+.side{position:sticky;top:84px;align-self:start}.side h4{margin:16px 0 6px;padding-left:12px;font-size:13px;color:var(--mute);font-weight:600}.side h4:first-child{margin-top:0}.side a{display:flex;align-items:center;justify-content:space-between;text-decoration:none;padding:8px 12px;border-radius:8px;font-weight:600;min-height:40px}.side a:hover{background:var(--soft)}.side a.on{background:var(--brand2);color:var(--brand)}
+.side .cnt{font-size:12px;background:var(--key);color:#fff;border-radius:99px;padding:1px 7px}
+.kpi{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.kpi .card b{display:block;font-size:clamp(22px,3vw,30px);font-weight:800;white-space:nowrap}.kpi .card span{font-size:14px;color:var(--mute)}
+.guest{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:14px 18px;border-radius:12px;background:var(--brand2);margin-bottom:20px}
+.empty{text-align:center;padding:48px 16px;border:1px dashed var(--line);border-radius:14px;color:var(--mute)}
+@media(max-width:900px){.area{grid-template-columns:1fr}.side{position:static;display:flex;overflow-x:auto;gap:4px}.side h4{display:none}.side a{flex:none}.kpi{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<section class="view" id="v-studio" hidden>
+<div class="area">
+  <nav class="side" aria-label="출판하기 메뉴">
+    <h4>출판</h4>
+    <a href="#studio" data-p="studio">출판 현황</a>
+    <a href="#new-paper" data-p="new-paper">종이책 출판</a>
+    <a href="#drafts" data-p="drafts">작성 중인 책 <span class="cnt" id="cTemp" hidden></span></a>
+    <h4>관리</h4>
+    <a href="#progress" data-p="progress">진행 상황 <span class="cnt" id="cRev" hidden></span></a>
+    <a href="#mystore" data-p="mystore">내 서점 <span class="cnt" id="cStore" hidden></span></a>
+    <a href="#books" data-p="books">출간 도서</a>
+    <h4>정산</h4>
+    <a href="#sales" data-p="sales">판매·인세</a>
+    <a href="#settle" data-p="settle">정산 내역</a>
+    <h4>도구</h4>
+    <a href="#calc" data-p="calc">규격 계산기</a>
+    <a href="#requests" data-p="requests">편집 의뢰 내역 <span class="cnt" id="cOrd" hidden></span></a>
+  </nav>
+  <div>
+    <div class="guest" id="guestBar"><span>지금은 둘러보기 화면입니다. 작성한 내용은 이 브라우저에만 임시로 저장됩니다.</span><button class="btn p" data-open="login">로그인</button></div>
+
+    <div class="pane" id="p-studio">
+      <h1>출판 현황</h1>
+      <div class="kpi"><div class="card"><span>진행 중인 책</span><b id="kpiWork">0권</b><span>작성 중 + 검토 중</span></div><div class="card"><span>이번 달 판매</span><b>0부</b><span>모든 판매처 합계</span></div><div class="card"><span>누적 인세</span><b>0원</b><span>출간 후 전체</span></div><div class="card"><span>정산 예정</span><b>0원</b><span>다음 정산일 입금분</span></div></div>
+      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));margin-top:24px">
+        <a class="card" href="#new-paper" style="text-decoration:none"><span class="chip">종이책</span><h3 style="margin-top:10px">종이책 출판</h3><p class="muted">책 정보부터 원고 점검, 판매 설정까지 여섯 단계로 진행합니다.</p></a>
+        <div class="card"><span class="chip">전자책</span><h3 style="margin-top:10px">전자책은 무료</h3><p class="muted">종이책을 출판하면 전자책을 무료로 함께 만들어 드립니다.</p></div>
+        <a class="card" href="#mystore" style="text-decoration:none"><span class="chip">내 서점</span><h3 style="margin-top:10px">나만의 판매 페이지</h3><p class="muted">고유 주소로 서점을 열고 독자에게 10권부터 직접 판매합니다.</p></a>
+        <a class="card" href="#humantouch" style="text-decoration:none;background:var(--soft);border:0"><span class="chip">휴먼터치</span><h3 style="margin-top:10px">편집기획 맡기기</h3><p class="muted">에디터가 전면 윤문과 편집기획으로 출판용 원고를 완성합니다.</p></a>
+      </div>
+      <h3 style="margin-top:32px">인세와 정산</h3>
+      <ul class="muted"><li>판매가 생기면 판매처별로 인세를 집계해 판매·인세 메뉴에 표시합니다.</li><li>집계된 인세는 정산일에 등록한 계좌로 입금되며, 입금 기록은 정산 내역에서 확인합니다.</li><li>정산 주기와 최소 지급액: <mark class="tbd">확정 필요</mark></li></ul>
+    </div>
+
+    <div class="pane" id="p-drafts" hidden><h1>작성 중인 책</h1><p class="muted">저장해 둔 책입니다. 이어서 작성하거나 삭제할 수 있습니다.</p><div id="tempList"></div></div>
+
+<style>
+.wz-tabs{display:flex;gap:6px;overflow-x:auto;margin:16px 0 20px;padding:0 0 4px;list-style:none}.wz-tabs li{flex:none}.wz-tabs button{white-space:nowrap}.wz-tabs button{flex:none;min-height:44px;border:1px solid var(--line);background:var(--bg);color:var(--mute);border-radius:99px;padding:0 14px;font:600 14px var(--ff);cursor:pointer}.wz-tabs button.on{background:var(--key);border-color:var(--key);color:#fff}.wz-tabs button.done{color:var(--brand);border-color:var(--brand)}
+.wz{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:24px;align-items:start}
+.opt{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}.opt label{position:relative;display:block;border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer;min-height:64px}.opt input{position:absolute;opacity:0;pointer-events:none}.opt label:has(input:checked){border-color:var(--key);background:var(--brand2)}.opt label:has(input:disabled){opacity:.45;cursor:not-allowed}.opt b{display:block}.opt small{color:var(--mute);font-size:13px}.opt label:has(input:focus-visible){outline:3px solid var(--brand)}
+.q{font-weight:700;margin:22px 0 10px;font-size:17px}.q:first-child{margin-top:0}
+.sum{position:sticky;top:84px;border:1px solid var(--line);border-radius:16px;overflow:hidden}.sum .hd{background:var(--deep);color:#fff;padding:16px 18px;display:flex;gap:14px;align-items:center}.sum .bd{padding:6px 18px 16px}.sum dl{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:10px 0;font-size:14px}.sum dt{color:var(--mute)}.sum dd{margin:0;text-align:right;font-weight:600}
+.sum .big{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--line);padding-top:10px;margin-top:6px}.sum .big b{font-size:24px;font-weight:800;color:var(--brand);white-space:nowrap}.sum h4{margin:14px 0 0;font-size:13px;color:var(--mute);font-weight:700}
+.mini{width:56px;height:76px;flex:none;border-radius:3px 6px 6px 3px;background:linear-gradient(135deg,#017cb7,#0b3d5c);box-shadow:inset 6px 0 0 rgba(255,255,255,.18);display:flex;align-items:flex-end;padding:6px;font-size:9px;line-height:1.2;color:#fff;font-weight:700;overflow:hidden}
+.wz-nav{display:flex;justify-content:space-between;gap:10px;margin-top:28px;flex-wrap:wrap}
+.chk{list-style:none;padding:0}.chk li{padding:6px 0 6px 28px;position:relative}.chk li::before{content:"";position:absolute;left:4px;top:12px;width:12px;height:12px;border:2px solid var(--brand);border-radius:3px}
+.drop{border:2px dashed var(--line);border-radius:14px;padding:24px;text-align:center}.drop.ok{border-color:var(--key)}
+.tpls{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:12px}.tpls label{cursor:pointer;display:block}.tpls input{position:absolute;opacity:0}.tpls .cv{aspect-ratio:148/210;border-radius:3px 8px 8px 3px;padding:12px;color:#fff;display:flex;flex-direction:column;justify-content:space-between;font-weight:800;font-size:13px;line-height:1.25;border:3px solid transparent}.tpls label:has(input:checked) .cv{border-color:var(--brand)}.tpls .cv small{font-weight:500;font-size:10px;opacity:.85}
+.sub{border-top:1px solid var(--line);margin-top:28px;padding-top:4px}
+.err{color:var(--err);font-size:14px;font-weight:600;min-height:1.4em;margin-top:8px}
+@media(max-width:1100px){.wz{grid-template-columns:1fr}.sum{position:static}}
+</style>
+    <div class="pane" id="p-new-paper" hidden>
+      <h1>종이책 출판</h1>
+      <ol class="wz-tabs" id="wzTabs"></ol>
+      <div class="wz">
+        <form id="wzForm" onsubmit="return false">
+          <div class="st" data-s="1">
+            <label class="f" for="iTitle" style="margin-top:0">도서 제목 *</label><input id="iTitle" maxlength="80" placeholder="예: 나의 첫 번째 책">
+            <label class="f" for="iSub">부제</label><input id="iSub" maxlength="80">
+            <label class="f" for="iAuthor">저자명 *</label><input id="iAuthor" maxlength="40">
+            <label class="f" for="iCat">분야</label>
+            <select id="iCat"><option value="">분야 선택</option><option>시·에세이</option><option>소설</option><option>인문</option><option>경제·경영</option><option>자기계발</option><option>사회·정치</option><option>역사</option><option>종교</option><option>예술</option><option>여행</option><option>취미·실용</option><option>자녀교육</option><option>IT·컴퓨터</option><option>과학</option><option>어학</option><option>수험서</option><option>전문서·교재</option><option>어린이·청소년</option><option>만화</option><option>자서전·회고록</option></select>
+            <label class="f" for="iAge">이용 연령</label><select id="iAge"><option>전체 이용가</option><option>15세 이상</option><option>19세 이상</option></select>
+          </div>
+          <div class="st" data-s="2" hidden>
+            <div class="q">판형</div><div class="opt" id="oSize"></div>
+            <div class="q">본문 인쇄</div><div class="opt" id="oColor"></div>
+            <div class="q">면수와 첫 인쇄 부수</div>
+            <div style="display:grid;grid-template-columns:repeat(2,minmax(0,160px));gap:12px"><div><label class="f" for="iPages" style="margin-top:0">면수</label><input type="number" id="iPages" min="24" max="800" step="2" inputmode="numeric"></div><div><label class="f" for="iQty" style="margin-top:0">인쇄 부수</label><input type="number" id="iQty" min="10" max="10000" inputmode="numeric"></div></div>
+            <p class="note">면수는 24~800쪽 짝수, 인쇄는 10권부터입니다.</p>
+            <div class="q">표지 마감</div><div class="opt" id="oCover"></div>
+            <div class="q">책날개</div><div class="opt" id="oWing"></div><p class="note">A4 판형과 무료 템플릿 표지에는 날개를 붙이지 않습니다.</p>
+            <p class="note">제본은 무선입니다. 표지·본문 용지 종류와 평량: <mark class="tbd">셀더북 인쇄 사양 확정 필요</mark></p>
+          </div>
+          <div class="st" data-s="3" hidden>
+            <div class="q">파일은 어디까지 준비되었나요?</div><div class="opt" id="oPreset"></div>
+            <p class="note">고른 상태에 맞춰 아래 본문·표지 선택이 채워집니다. 따로 바꿀 수도 있습니다.</p>
+            <div class="sub"><div class="q">본문 파일</div><div class="opt" id="oMsMode"></div>
+            <div id="msReady">
+              <div class="drop" id="dropMs" style="margin-top:14px"><p style="margin:0 0 10px">인쇄용 PDF 1개 · 문서 크기 <b id="msSize"></b></p><input type="file" id="fMs" accept="application/pdf,.pdf" style="max-width:360px;margin:0 auto" aria-label="본문 PDF"><p class="note" id="msInfo"></p></div>
+              <ul class="chk"><li>문서 크기는 판형보다 사방 3mm 크게(재단 여유) 잡았습니다.</li><li>글꼴을 모두 PDF에 포함했습니다.</li><li>글자와 그림은 재단선에서 10mm 이상 안쪽에 있습니다.</li><li>PDF 쪽수와 입력한 면수가 같습니다.</li></ul>
+            </div>
+            <div id="msLayout" hidden><div class="card" style="margin-top:14px"><h3>내지 디자인을 맡깁니다 · <span class="won" id="layoutP"></span></h3><p class="muted">워드·한글 원고를 보내면 OHK 편집팀이 선택한 판형에 맞춰 본문을 조판합니다. 250쪽 기준 250,000원이며 면수에 따라 조정합니다.</p></div></div>
+            <div class="sub">
+              <div class="q">표지 파일</div><div class="opt" id="oCvMode"></div>
+              <div id="cvFree"><p class="note" style="margin:12px 0">템플릿을 고르면 입력한 제목과 저자명이 들어갑니다.</p><div class="tpls" id="tpls"></div></div>
+              <div id="cvUp" hidden><div class="drop" id="dropCv" style="margin-top:14px"><p style="margin:0 0 10px">표지 펼침 PDF · 전체 크기 <b id="cvSize"></b></p><input type="file" id="fCv" accept="application/pdf,.pdf" style="max-width:360px;margin:0 auto" aria-label="표지 PDF"><p class="note">뒷날개·뒤표지·책등·앞표지·앞날개 순서, 사방 3mm 재단 여유 포함. 치수는 <a href="#calc">규격 계산기</a>에서 확인하세요.</p></div></div>
+              <div id="cvDesign" hidden><div class="card" style="margin-top:14px"><h3>표지 디자인을 맡깁니다 · <span class="won">100,000원</span></h3><p class="muted">디자이너가 원고를 보고 앞·뒤표지와 책등을 규격에 맞춰 만듭니다.</p></div></div>
+            </div></div>
+          </div>
+          <div class="st" data-s="4" hidden>
+            <div class="q">AI 문체 점검</div>
+            <p class="muted" style="margin-top:0">신청하면 올린 원고 전체를 자동 점검합니다. 지금은 원고 한두 문단을 붙여 넣어 미리 확인할 수 있습니다.</p>
+            <div data-checker><textarea rows="6" class="ck-in" aria-label="점검할 문단"></textarea><div style="display:flex;gap:8px;margin:10px 0;flex-wrap:wrap"><button class="btn p ck-go" type="button">점검하기</button><button class="btn ck-sample" type="button">예시 문단 넣기</button></div><div class="card ck-out" aria-live="polite"><p class="muted" style="margin:0">점검 결과가 여기에 나옵니다.</p></div></div>
+            <div class="q" style="margin-top:28px">휴먼터치</div><div class="opt" id="oTouch"></div>
+            <p class="note">기본 검토는 모든 원고에 포함됩니다. 편집기획은 전면 윤문과 구성 재편까지 하는 유료 옵션입니다.</p>
+          </div>
+          <div class="st" data-s="5" hidden>
+            <div class="q">정가</div>
+            <div style="display:flex;gap:10px;align-items:center;max-width:320px"><input type="number" id="iPrice" step="100" inputmode="numeric" aria-label="정가"><span>원</span></div>
+            <p class="note">이 사양의 최저 정가는 <b id="minP"></b>입니다. 100원 단위로 정합니다. 최저 정가 산정 기준: <mark class="tbd">확정 필요</mark></p>
+            <div class="q">ISBN</div>
+            <div class="opt"><label><input type="radio" name="isbn" value="1" checked><b>발급 · 판매용</b><small>서점 유통 가능, 납본 진행</small></label><label><input type="radio" name="isbn" value="0"><b>미발급 · 소장용</b><small>셀더북에서만 판매</small></label></div>
+            <div class="q">판매처</div>
+            <div class="opt"><label><input type="checkbox" id="cOwn" checked><b>셀더북</b><small>셀더북 판매 페이지·내 서점</small></label><label><input type="checkbox" id="cExt" checked><b>대형 서점</b><small>교보문고·알라딘·예스24 · ISBN 발급 도서</small></label></div>
+            <div class="q">전자책</div>
+            <div class="opt"><label><input type="checkbox" id="cEbook" checked><b>전자책 함께 출간</b><small>종이책 출판 시 무료 제공</small></label></div>
+            <div class="card" style="margin-top:20px"><h3>판매처별 인세</h3><table class="stack" id="royTbl"></table><p class="note" style="margin-top:8px">인세는 정가 기준입니다. 셀더북 플랫폼 구매 50%, 대형 서점 판매 10%.</p></div>
+          </div>
+          <div class="st" data-s="6" hidden>
+            <div class="q">신청 전에 확인해 주세요</div>
+            <table id="finalTbl"></table>
+            <label style="display:flex;gap:10px;align-items:flex-start;margin-top:20px;cursor:pointer"><input type="checkbox" id="cAgree" style="width:22px;min-height:22px;margin-top:2px"><span>원고와 표지의 저작권이 저자에게 있고, 인쇄가 시작되면 주문 취소가 어렵다는 점을 확인했습니다.</span></label>
+          </div>
+          <p class="err" id="wzErr" role="alert"></p>
+          <div class="wz-nav"><div style="display:flex;gap:8px"><button class="btn" type="button" id="bPrev">이전</button><button class="btn" type="button" id="bSave">저장</button></div><button class="btn p" type="button" id="bNext">다음</button></div>
+        </form>
+        <aside class="sum" aria-live="polite">
+          <div class="hd"><div class="mini" id="sMini">제목</div><div><div style="font-size:13px;opacity:.75">책 사양서</div><div style="font-weight:700" id="sTitle">새 종이책</div></div></div>
+          <div class="bd">
+            <dl><dt>판형</dt><dd id="sSize"></dd><dt>본문</dt><dd id="sColor"></dd><dt>면수</dt><dd id="sPages"></dd><dt>표지</dt><dd id="sCover"></dd><dt>책등</dt><dd id="sSpine"></dd><dt>휴먼터치</dt><dd id="sTouch"></dd></dl>
+            <h4>예상 제작비</h4>
+            <dl id="sCost"></dl>
+            <div class="big"><span>합계</span><b id="sTotal"></b></div>
+            <h4>판매</h4>
+            <dl><dt>정가</dt><dd id="sPrice"></dd><dt>1권당 인세 · 셀더북</dt><dd id="sROwn"></dd><dt>1권당 인세 · 대형 서점</dt><dd id="sRExt"></dd></dl>
+            <p class="note" style="margin:0">인쇄비·옵션은 250쪽 기준가를 면수에 비례해 계산합니다. 부가세 별도.</p>
+          </div>
+        </aside>
+      </div>
+    </div>
+
+    <div class="pane" id="p-mystore" hidden>
+      <div class="bh"><h1 style="margin:0">내 서점</h1><a class="btn p" href="#store">내 서점 보기</a></div>
+      <p class="muted" style="max-width:46em">나만의 주소로 판매 페이지를 열고 독자에게 직접 책을 팝니다. 독자가 10권 이상 주문하면 셀더북이 결제를 받아 인쇄·배송하고, 판매 금액의 50%를 인세로 정산합니다.</p>
+      <div class="stg">
+        <form class="card" id="stForm" onsubmit="return false"><h3>서점 설정</h3>
+          <label class="f" for="stSlug">서점 주소 *</label>
+          <div class="urlbox"><span>sellthebook.net/@</span><input id="stSlug" maxlength="30" placeholder="myname" autocapitalize="off" autocomplete="off" spellcheck="false"></div>
+          <p class="note" id="stSlugMsg">영문 소문자·숫자·하이픈(-) 3~30자. 도메인: <mark class="tbd">확정 필요</mark></p>
+          <label class="f" for="stName">서점 이름 *</label><input id="stName" maxlength="30" placeholder="예: 오혜교의 서재">
+          <label class="f" for="stIntro">서점 소개</label><textarea id="stIntro" rows="4" maxlength="400" placeholder="어떤 책을 쓰는 사람인지 한두 문장으로 소개해 주세요."></textarea>
+          <label class="f">대표 색</label><div class="swatch" id="stColor"></div>
+          <p class="err" id="stErr" role="alert"></p>
+          <div class="qrow"><button class="btn p" id="stSave" type="button">저장</button><button class="btn" id="stCopy" type="button">주소 복사</button></div>
+        </form>
+        <div>
+          <div class="card"><h3>진열할 책</h3><p class="note" style="margin-top:0">출판을 신청한 종이책 가운데 판매할 책을 고르세요.</p><div id="stBooks"></div></div>
+          <div class="card" style="margin-top:16px;background:var(--soft);border:0"><h3>판매 조건</h3><ul class="muted" style="margin:0;padding-left:18px"><li>독자 1회 주문 최소 10권</li><li>판매자는 셀더북(OHK): 결제·인쇄·배송·환불을 셀더북이 처리</li><li>판매 금액(정가 기준)의 50%를 저자 인세로 정산</li><li>배송비·제작 기간: <mark class="tbd">확정 필요</mark></li></ul></div>
+        </div>
+      </div>
+      <h3 style="margin-top:32px">내 서점 주문</h3><div id="stOrders"></div>
+    </div>
+
+    <div class="pane" id="p-progress" hidden><h1>진행 상황</h1><p class="muted">신청한 책은 원고 점검과 기본 검토, ISBN 발급, 인쇄, 판매 시작 순으로 진행됩니다.</p><div id="revList"></div></div>
+    <div class="pane" id="p-books" hidden><h1>출간 도서</h1><p class="muted">판매 중인 책을 모아 봅니다. 추가 인쇄, 파일 교체, 판매 중지도 여기서 합니다.</p><div class="empty">아직 출간된 책이 없습니다.<br><a class="btn p" href="#new-paper" style="margin-top:14px">첫 책 출판하기</a></div></div>
+
+<style>
+.spec{display:grid;grid-template-columns:280px minmax(0,1fr);gap:24px;align-items:start}.specout{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}.specout .card{padding:14px 16px}.specout .card b{display:block;font-size:clamp(17px,1.6vw,20px);font-weight:800;white-space:nowrap;letter-spacing:-.01em}.specout .card span{font-size:13px;color:var(--mute)}
+.fig{position:relative;min-height:300px;border:1px solid var(--line);border-radius:14px;background:var(--soft)}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+@media(max-width:1100px){.spec{grid-template-columns:1fr}}
+</style>
+    <div class="pane" id="p-calc" hidden>
+      <h1>규격 계산기</h1><p class="muted">판형과 면수를 넣으면 본문 문서 크기, 책등 폭, 표지 펼침 크기가 나옵니다.</p>
+      <div class="spec">
+        <div>
+          <label class="f" for="kSize">판형</label><select id="kSize"></select>
+          <label class="f" for="kPages">면수</label><input type="number" id="kPages" value="250" min="24" max="800" step="2">
+          <label class="f" for="kWing">날개</label><select id="kWing"><option value="0">없음</option><option value="1">있음 (각 80mm)</option></select>
+        </div>
+        <div><div class="specout"><div class="card"><span>본문 문서 크기</span><b id="kDoc"></b></div><div class="card"><span>책등 폭</span><b id="kSp"></b></div><div class="card"><span>표지 펼침 전체</span><b id="kAll"></b></div></div>
+        <div class="fig"><svg id="kSvg" role="img" aria-label="표지 펼침 규격도"></svg></div>
+        <p class="note">점선은 재단선, 바깥 테두리는 사방 3mm 재단 여유입니다. 책등 폭은 예시 용지 두께로 계산합니다.</p></div>
+      </div>
+    </div>
+
+    <div class="pane" id="p-requests" hidden><h1>편집 의뢰 내역</h1><p class="muted">편집기획과 디자인 등 맡긴 작업의 진행 상태입니다.</p><div id="ordList"></div></div>
+    <div class="pane" id="p-sales" hidden><h1>판매·인세</h1><p class="muted">판매처와 도서별 판매 부수, 인세입니다.</p><table class="stack"><thead><tr><th>판매월</th><th>도서</th><th>판매처</th><th>부수</th><th>인세</th></tr></thead><tbody><tr><td colspan="5" class="muted" style="text-align:center;padding:32px">판매 기록이 없습니다.</td></tr></tbody></table></div>
+    <div class="pane" id="p-settle" hidden><h1>정산 내역</h1><p class="muted">계좌로 입금된 기록입니다. 입금 계좌는 회원정보에서 등록합니다.</p><table class="stack"><thead><tr><th>입금일</th><th>대상 기간</th><th>인세 합계</th><th>원천징수</th><th>입금액</th></tr></thead><tbody><tr><td colspan="5" class="muted" style="text-align:center;padding:32px">정산 기록이 없습니다.</td></tr></tbody></table></div>
+  </div>
+</div>
+</section>
+
+<style>
+.stg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start;margin-top:20px}
+.urlbox{display:flex;align-items:stretch;border:1px solid var(--line);border-radius:8px;overflow:hidden}.urlbox span{flex:none;display:flex;align-items:center;padding:0 10px;background:var(--soft);color:var(--mute);font-size:14px;white-space:nowrap}.urlbox input{border:0;border-radius:0;min-width:0}
+.urlbox:focus-within{outline:3px solid var(--brand);outline-offset:2px}.urlbox input:focus-visible{outline:none}
+.swatch{display:flex;gap:10px}.swatch label{cursor:pointer;position:relative}.swatch input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0}.swatch span{display:block;width:44px;height:44px;border-radius:50%;border:3px solid var(--bg);box-shadow:0 0 0 1px var(--line)}.swatch label:has(input:checked) span{box-shadow:0 0 0 3px var(--brand)}.swatch label:has(input:focus-visible) span{outline:3px solid var(--brand);outline-offset:3px}
+.bkrow{display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.bkrow:last-child{border-bottom:0}.bkrow input{width:22px;min-height:22px;flex:none}.bkrow .mini{width:40px;height:54px;font-size:7px;padding:4px}.bkrow b{display:block}.bkrow small{color:var(--mute);font-size:13px}
+.shead{color:#fff}.shead .wrap{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px;align-items:end}.shead p{color:rgba(255,255,255,.82);max-width:40em;margin:8px 0 0}.shead .url{font-size:14px;opacity:.8}
+.shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:28px}.bk{display:flex;flex-direction:column;gap:6px}.bk .cvb{aspect-ratio:148/210;border-radius:3px 8px 8px 3px;padding:16px;color:#fff;display:flex;flex-direction:column;justify-content:space-between;font-weight:800;font-size:17px;line-height:1.3;box-shadow:inset 8px 0 0 rgba(255,255,255,.16),0 12px 24px rgba(0,0,0,.18)}.bk .cvb small{font-weight:500;font-size:12px;opacity:.85}.bk b{font-size:17px;margin-top:8px}.bk .won{font-size:18px}
+.qty{display:flex;align-items:center;gap:6px}.qty button{width:44px;height:44px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font-size:20px;cursor:pointer}.qty input{width:90px;text-align:center}
+.buy{display:grid;grid-template-columns:110px minmax(0,1fr);gap:16px;align-items:start}.buy .cvb{aspect-ratio:148/210;border-radius:2px 6px 6px 2px;padding:10px;color:#fff;font-weight:800;font-size:12px;line-height:1.25;display:flex;flex-direction:column;justify-content:space-between}
+.paym{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.paym label{border:1.5px solid var(--line);border-radius:10px;padding:10px;text-align:center;cursor:pointer;font-weight:600;font-size:14px;min-height:44px;display:flex;align-items:center;justify-content:center;position:relative}.paym input{position:absolute;opacity:0}.paym label:has(input:checked){border-color:var(--key);background:var(--brand2)}
+@media(max-width:900px){.stg{grid-template-columns:1fr}.shead .wrap{grid-template-columns:1fr}}
+</style>
+<!-- ========== HELP ========== -->
+<style>
+.start{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.start button{text-align:left;border:0;cursor:pointer;border-radius:14px;padding:18px;background:var(--deep);color:#fff;min-height:132px;font:inherit}.start small{color:#3fa9e0;font-weight:700;font-size:13px}.start b{display:block;font-size:17px;margin-top:8px;line-height:1.35}
+.post{border-bottom:1px solid var(--line)}.post>button{width:100%;display:flex;gap:12px;justify-content:space-between;align-items:center;background:none;border:0;padding:14px 4px;font:inherit;color:inherit;text-align:left;cursor:pointer;min-height:52px}.post>button span:first-child{font-weight:600}.post .meta{color:var(--mute);font-size:14px;white-space:nowrap}.post .body{padding:0 4px 18px;white-space:pre-wrap;color:var(--ink)}
+.badge{font-size:12px;font-weight:700;border-radius:6px;padding:2px 8px;margin-right:6px;background:var(--soft);color:var(--mute);white-space:nowrap}.badge.w{background:var(--brand2);color:var(--brand)}
+.faqcat{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.badge.d{background:light-dark(#dff3e9,#123a28);color:light-dark(#127a4a,#5fd39b)}
+.bh{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.qform{margin:0 0 20px}.qrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.thumbs{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.thumbs figure{margin:0;position:relative}.thumbs img{display:block;width:96px;height:96px;object-fit:cover;border-radius:8px;border:1px solid var(--line);cursor:zoom-in;background:var(--soft)}.thumbs .rm{position:absolute;top:-8px;right:-8px;width:28px;height:28px;border-radius:50%;border:0;background:var(--deep);color:#fff;cursor:pointer;font-size:15px;line-height:1}
+.qpost{border-bottom:1px solid var(--line)}.qhead{width:100%;display:flex;gap:12px;justify-content:space-between;align-items:center;background:none;border:0;padding:14px 4px;font:inherit;color:inherit;text-align:left;cursor:pointer;min-height:52px}.qhead>span:first-child{font-weight:600}.qhead .meta{color:var(--mute);font-size:14px;white-space:nowrap}
+.qbody{padding:0 4px 20px}.qwho{color:var(--mute);font-size:14px;margin:0 0 8px}.qgate{display:none}.qpost.gated .paywall{display:none}.qpost.gated .qgate{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;margin-top:14px;padding:22px 16px;border-radius:12px;background:var(--soft)}.qpost.gated .qgate .qrow{justify-content:center;margin:0}.qpost.gated .qlead::after{content:" …"}.qnote{font-size:14px;color:var(--mute);margin:8px 0 0}.qtext{white-space:pre-wrap;margin:0}.qrep{margin-top:16px;padding:14px 16px;border-radius:12px;background:var(--soft)}.qrep p{white-space:pre-wrap;margin:6px 0 0}.qrf{margin-top:16px}
+.qimg{max-width:100%;max-height:75vh;display:block;margin:0 auto;border-radius:8px}
+@media(max-width:900px){.start{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:480px){.start{grid-template-columns:1fr}}
+</style>
+<section class="view" id="v-help" hidden>
+<div class="area">
+  <nav class="side" aria-label="도움말 메뉴">
+    <h4>도움말</h4>
+    <a href="#help" data-p="help">처음 오셨나요</a>
+    <a href="#guide" data-p="guide">출판 가이드</a>
+    <a href="#notice" data-p="notice">공지</a>
+    <a href="#ask" data-p="ask">문의하기</a>
+    <h4>저자 공간</h4>
+    <a href="#lounge" data-p="lounge">저자 라운지</a>
+    <a href="#pubinfo" data-p="pubinfo">셀더북 출판정보</a>
+  </nav>
+  <div>
+    <div class="pane" id="p-help"><h1>처음 출판하시나요</h1><p class="muted">많이 묻는 네 가지부터 확인해 보세요.</p>
+      <div class="start" id="startTiles"></div>
+      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:32px;margin-top:32px">
+        <div><div style="display:flex;justify-content:space-between"><h3>공지</h3><a class="note" href="#notice">전체 보기</a></div><div id="cNotice"></div></div>
+        <div><div style="display:flex;justify-content:space-between"><h3>저자 라운지</h3><a class="note" href="#lounge">전체 보기</a></div><div class="newslist" id="cFree"></div></div>
+      </div>
+    </div>
+    <div class="pane" id="p-guide" hidden><h1>출판 가이드</h1><div class="faqcat" id="faqCat"></div><div id="faqList"></div></div>
+    <div class="pane" id="p-notice" hidden><h1>공지</h1><p class="note">아래 공지는 예시 문안입니다.</p><div id="noticeList"></div></div>
+    <div class="pane" id="p-ask" hidden><h1>문의하기</h1>
+      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:24px;align-items:start">
+        <form class="card" id="askForm" onsubmit="return false"><h3>1:1 문의</h3>
+          <label class="f" for="aCat">분류</label><select id="aCat"><option>종이책</option><option>전자책</option><option>휴먼터치·편집기획</option><option>표지·내지 디자인</option><option>인쇄·배송</option><option>ISBN·납본</option><option>인세·정산</option><option>기타</option></select>
+          <label class="f" for="aTitle">제목 *</label><input id="aTitle" maxlength="80">
+          <label class="f" for="aBody">내용 *</label><textarea id="aBody" rows="6" maxlength="2000"></textarea>
+          <p class="err" id="aErr" role="alert"></p><button class="btn p" type="button" id="aGo">문의 등록</button></form>
+        <div><div class="card" style="background:var(--soft);border:0"><h3>상담 안내</h3><p style="margin:0">대표전화 <a href="tel:18009386">1800-9386</a><br>이메일 <a href="mailto:soaprecord@gmail.com">soaprecord@gmail.com</a><br>상담 시간 <mark class="tbd">입력 필요</mark></p><p class="note" style="margin-bottom:0"><a href="#guide">출판 가이드</a>에 자주 묻는 내용을 정리해 두었습니다.</p></div>
+        <h3 style="margin-top:24px">내 문의</h3><div id="askList"></div></div>
+      </div>
+    </div>
+    <div class="pane" id="p-lounge" hidden><div class="bh"><h1 style="margin:0">저자 라운지</h1><button class="btn p" type="button" data-qnew="lounge">질문하기</button></div>
+      <p class="muted">집필과 출판 과정에서 궁금한 점을 회원끼리 묻고 답하는 공간입니다. 질문 제목과 첫머리는 누구나 볼 수 있고, 전체 내용과 답변은 회원에게 공개됩니다. 사진이나 화면 캡처를 함께 올릴 수 있습니다.</p>
+      <div data-board="lounge"></div></div>
+    <div class="pane" id="p-pubinfo" hidden><div class="bh"><h1 style="margin:0">셀더북 출판정보</h1><button class="btn p" type="button" data-qnew="pubinfo">질문하기</button></div>
+      <p class="muted">판형, 파일 준비, 인쇄, ISBN, 유통 등 셀더북 출판에 관한 질문과 답변을 모읍니다. 이미지를 첨부할 수 있습니다.</p>
+      <div data-board="pubinfo"></div></div>
+  </div>
+</div>
+</section>
+
+<!-- ========== ORG ========== -->
+<style>
+.orgh{background:var(--deep);color:#fff}.orgh p{color:#c9c9c9;font-size:18px;max-width:38em}
+.kinds{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}.kinds .card b{display:block;font-size:17px;margin-bottom:4px}.kinds .card span{color:var(--mute);font-size:14px}
+.flow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));counter-reset:f;padding:0;list-style:none}.flow li{position:relative;padding:44px 12px 0 0;counter-increment:f}.flow li::before{content:counter(f);position:absolute;top:0;left:0;width:32px;height:32px;border-radius:50%;background:var(--key);color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center}.flow li::after{content:"";position:absolute;top:16px;left:40px;right:8px;border-top:2px dashed var(--line)}.flow li:last-child::after{display:none}.flow b{display:block}.flow span{font-size:14px;color:var(--mute)}
+.qgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px}
+@media(max-width:900px){.kinds{grid-template-columns:repeat(2,minmax(0,1fr))}.flow{grid-template-columns:1fr}.flow li{padding:0 0 18px 48px}.flow li::after{display:none}}
+@media(max-width:600px){.kinds,.qgrid{grid-template-columns:1fr}}
+</style>
+<section class="view" id="v-org" hidden>
+  <div class="band orgh"><div class="wrap"><span class="chip">기관 출판</span><h1 style="margin-top:14px">기관의 기록을 책으로,<br>필요한 부수만큼</h1><p>학교·공공기관·기업·학회의 책을 기획부터 편집, 인쇄, 배송까지 한 곳에서 진행합니다. 소장용 소량 제작부터 ISBN을 단 판매용 도서까지 가능합니다.</p><a class="btn p" href="#quote">견적 문의하기</a></div></div>
+  <div class="band"><div class="wrap">
+    <h2>이런 책을 만듭니다</h2>
+    <div class="kinds" style="margin-top:20px"><div class="card"><b>학급·학교 문집</b><span>시집, 작품집, 졸업 문집</span></div><div class="card"><b>기관 사례집</b><span>사업 우수사례, 성과보고서</span></div><div class="card"><b>백서·사사</b><span>정책 백서, 창립 기념 사사</span></div><div class="card"><b>학회지·논문집</b><span>정기 학술지, 학술대회 자료집</span></div><div class="card"><b>도록·작품집</b><span>전시 도록, 포트폴리오</span></div></div>
+  </div></div>
+  <div class="band" style="background:var(--soft)"><div class="wrap">
+    <h2>진행 방식</h2>
+    <ol class="flow" style="margin-top:24px"><li><b>문의·상담</b><span>용도, 분량, 부수, 일정 확인</span></li><li><b>견적서 발행</b><span>선·후불 결제 협의</span></li><li><b>원고·디자인</b><span>집필·편집·조판 필요 시 함께 진행</span></li><li><b>시안 확인</b><span>교정 및 인쇄 전 최종 승인</span></li><li><b>인쇄·납품</b><span>지정 장소로 배송</span></li></ol>
+  </div></div>
+  <div class="band" id="quote"><div class="wrap" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:40px;align-items:start">
+    <form class="card" id="qForm" onsubmit="return false"><h2>견적 문의</h2>
+      <div class="qgrid">
+        <div><label class="f" for="qOrg">기관·회사명 *</label><input id="qOrg"></div>
+        <div><label class="f" for="qName">담당자 *</label><input id="qName"></div>
+        <div><label class="f" for="qTel">연락처 *</label><input id="qTel" type="tel" inputmode="tel"></div>
+        <div><label class="f" for="qMail">이메일</label><input id="qMail" type="email"></div>
+        <div><label class="f" for="qKind">도서 종류</label><select id="qKind"><option>학급·학교 문집</option><option>기관 사례집</option><option>백서·사사</option><option>학회지·논문집</option><option>도록·작품집</option><option>기타</option></select></div>
+        <div><label class="f" for="qSize">판형</label><select id="qSize"></select></div>
+        <div><label class="f" for="qPages">예상 면수</label><input id="qPages" type="number" inputmode="numeric" placeholder="예: 160"></div>
+        <div><label class="f" for="qQty">부수 (10권부터)</label><input id="qQty" type="number" inputmode="numeric" placeholder="예: 100"></div>
+        <div><label class="f" for="qDate">희망 납품일</label><input id="qDate" type="date"></div>
+        <div><label class="f" for="qIsbn">ISBN</label><select id="qIsbn"><option>필요 없음 (소장용)</option><option>필요 (판매용)</option></select></div>
+      </div>
+      <label class="f">필요한 작업</label>
+      <div class="opt" id="qWork"></div>
+      <label class="f" for="qMemo">요청 사항</label><textarea id="qMemo" rows="4"></textarea>
+      <p class="err" id="qErr" role="alert"></p>
+      <button class="btn p" type="button" id="qGo">문의 내용 정리하기</button>
+    </form>
+    <div>
+      <div class="card" id="qOut" hidden><h3>문의서가 정리되었습니다</h3><pre id="qTxt" style="white-space:pre-wrap;font:15px/1.6 var(--ff);background:var(--soft);padding:14px;border-radius:10px"></pre><button class="btn" type="button" id="qCopy">문의서 복사</button><p class="note">메일 발송은 아직 연결되어 있지 않습니다. 복사해 soaprecord@gmail.com으로 보내 주세요.</p></div>
+      <div class="card" style="background:var(--soft);border:0;margin-top:16px"><h3>견적 연락처</h3><p style="margin:0">대표전화 <a href="tel:18009386">1800-9386</a><br>견적 메일 <a href="mailto:soaprecord@gmail.com">soaprecord@gmail.com</a></p><p class="note" style="margin-bottom:0">견적서·세금계산서 발행, 선·후불 결제 협의가 가능합니다.</p></div>
+    </div>
+  </div></div>
+</section>
+
+<section class="view" id="v-store" hidden>
+  <div class="band shead" id="stHead"></div>
+  <div class="band"><div class="wrap">
+    <div class="shelf" id="stShelf"></div>
+    <div class="card" style="margin-top:40px;background:var(--soft);border:0"><h3>주문 안내</h3><ul class="muted" style="margin:0;padding-left:18px"><li>한 번에 10권부터 주문할 수 있습니다.</li><li>판매자는 셀더북(OHK)입니다. 결제, 인쇄, 배송, 교환·환불은 셀더북이 처리합니다.</li><li>주문을 받은 뒤 인쇄하는 책이라 인쇄가 시작되면 주문 취소가 어렵습니다.</li><li>배송비·제작 기간: <mark class="tbd">확정 필요</mark></li><li>문의: 1800-9386 · soaprecord@gmail.com</li></ul></div>
+  </div></div>
+</section>
+<section class="view" id="v-terms" hidden><div class="band"><div class="wrap" style="max-width:820px"><h1>서비스 이용약관</h1><p><mark class="tbd">약관 본문 입력 필요</mark></p><p class="muted">통상 포함 조항: 목적, 용어 정의, 회원가입과 탈퇴, 도서 등록과 검토, 저작권과 이용 허락, 인쇄 주문과 최소 부수, 판매와 인세 정산, 주문 제작 도서의 취소·환불, 편집·디자인 용역, 책임 제한, 분쟁 해결.</p></div></div></section>
+<section class="view" id="v-privacy" hidden><div class="band"><div class="wrap" style="max-width:820px"><h1>개인정보 처리방침</h1><p><mark class="tbd">처리방침 본문 입력 필요</mark></p><p class="muted">통상 포함 항목: 수집 항목과 목적, 보유 기간, 제3자 제공(인쇄·배송·유통사), 처리 위탁, 정산을 위한 계좌·주민등록번호 처리, 이용자 권리, 개인정보 보호책임자.</p></div></div></section>
+</main>
+
+<style>
+footer{background:var(--soft);border-top:1px solid var(--line);font-size:14px;color:var(--mute)}footer .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:32px}footer nav{display:flex;flex-wrap:wrap;gap:4px 18px;margin-bottom:14px}footer nav a{text-decoration:none;color:var(--ink);font-weight:600;min-height:32px;display:inline-flex;align-items:center}footer dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0}footer dt{font-weight:600;color:var(--ink)}footer dd{margin:0}
+@media(max-width:700px){footer .wrap{grid-template-columns:1fr}}
+</style>
+<footer class="band"><div class="wrap">
+  <div><a class="logo" href="#home" style="margin-bottom:12px" aria-label="셀더북 홈"><svg class="lgF" viewBox="0 0 1489 470" role="img" aria-label="셀더북 SELL THE BOOK"><use href="#lg-ic" y="29" width="420" height="412"/><use href="#lg-word" x="560" y="0" width="929" height="288"/><use href="#lg-tag" x="566" y="374" width="772" height="59"/></svg></a><p>리퍼블릭미디어(OHK출판사)가 운영하는 POD 출판 플랫폼</p><nav><a href="#intro">셀더북 소개</a><a href="#humantouch">휴먼터치</a><a href="#pricing">견적 내기</a><a href="#org">기관 출판</a><a href="#notice">공지</a><a href="#guide">출판 가이드</a><a href="#ask">문의하기</a><a href="#terms">이용약관</a><a href="#privacy"><b>개인정보 처리방침</b></a></nav></div>
+  <dl><dt>상호</dt><dd>OHK</dd><dt>대표</dt><dd>오혜교</dd><dt>사업자등록번호</dt><dd>207-42-00085</dd><dt>통신판매업</dt><dd>제2022-서울강남-05499호</dd><dt>주소</dt><dd>경기도 김포시 양촌읍 양촌로 495, 6층</dd><dt>대표전화</dt><dd><a href="tel:18009386">1800-9386</a></dd><dt>이메일</dt><dd><a href="mailto:soaprecord@gmail.com">soaprecord@gmail.com</a></dd></dl>
+</div><div class="wrap"><p style="margin:24px 0 0">© 셀더북. All rights reserved.</p></div></footer>
+
+<style>
+.ov{position:fixed;inset:0;background:rgba(10,10,10,.55);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}.md{background:var(--bg);border-radius:16px;max-width:520px;width:100%;max-height:90vh;overflow:auto;padding:24px;position:relative}.md .x{position:absolute;top:10px;right:10px;width:44px;height:44px;border:0;background:none;font-size:22px;cursor:pointer;color:var(--ink)}
+</style>
+<div class="ov" id="ov" hidden><div class="md" role="dialog" aria-modal="true" aria-labelledby="mdT"><button class="x" id="mdX" aria-label="닫기">×</button><div id="mdB"></div></div></div>
+
+<script>
+{
+/* ---- 설정: 셀더북 단가 ----
+   인쇄·편집기획·내지 디자인은 250쪽 기준가(확정), 다른 면수는 비례 계산(산정 기준 확정 필요).
+   인세: 셀더북 플랫폼 구매 50%, 대형 서점 10%(정가 기준). 최저 정가 배수·책등 두께는 예시 값. */
+const C={
+  sizes:[{id:'46',name:'46판',w:127,h:188,use:'시·에세이'},{id:'a5',name:'A5',w:148,h:210,use:'소설·에세이'},{id:'sin',name:'신국판',w:152,h:225,use:'인문·경제경영'},{id:'b5',name:'B5',w:182,h:257,use:'교재·실용서'},{id:'a4',name:'A4',w:210,h:297,use:'문제집·작품집'}],
+  covers:[{id:'matte',name:'무광 코팅',d:'차분하고 부드러운 인상'},{id:'gloss',name:'유광 코팅',d:'색이 선명하고 또렷함'}],
+  basePages:250,print:{bw:7000,color:9000},minQty:10,opt:{edit:480000,cover:100000,layout:250000},
+  markup:2.4,roy:{own:.50,ext:.10},sheet:0.06,coverMm:0.5,wingW:80,bleed:3
+};
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const won=n=>Math.round(n).toLocaleString('ko-KR')+'원';
+const up100=n=>Math.ceil(n/100)*100;
+const S={get(k,d){try{const v=localStorage.getItem('stb_'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('stb_'+k,JSON.stringify(v))}catch(e){}}};
+const today=()=>{const d=new Date();return d.getFullYear()+'.'+String(d.getMonth()+1).padStart(2,'0')+'.'+String(d.getDate()).padStart(2,'0')};
+const sizeOf=id=>C.sizes.find(s=>s.id===id)||C.sizes[1];
+const spineOf=p=>Math.round((p*C.sheet+C.coverMm)*10)/10;
+const coverW=(sz,p,w)=>Math.round((sz.w*2+spineOf(p)+(w?C.wingW*2:0)+C.bleed*2)*10)/10;
+const unitOf=(color,pages)=>up100(C.print[color]*pages/C.basePages);
+const optOf=(k,pages)=>k==='cover'?C.opt.cover:Math.ceil(C.opt[k]*pages/C.basePages/1000)*1000;
+function cost(o){const unit=unitOf(o.color,o.pages),qty=Math.max(C.minQty,o.qty||C.minQty),rows=[['인쇄 1권 단가',unit,1],['인쇄 '+qty+'권',unit*qty]];
+  if(o.edit)rows.push(['휴먼터치 편집기획',optOf('edit',o.pages)]);if(o.cover)rows.push(['표지 디자인',optOf('cover',o.pages)]);if(o.layout)rows.push(['내지 디자인',optOf('layout',o.pages)]);
+  return{unit,qty,rows,total:rows.filter(r=>!r[2]).reduce((a,r)=>a+r[1],0)}}
+function calc(o){const sz=sizeOf(o.size),cv=C.covers.find(c=>c.id===o.cover)||C.covers[0],k=cost({color:o.color,pages:o.pages,qty:o.qty,edit:o.touch==='edit',cover:o.cvMode==='design',layout:o.msMode==='layout'});
+  const min=up100(k.unit*C.markup),price=Math.max(o.price||0,min);
+  return{sz,cv,k,min,price,spine:spineOf(o.pages),rOwn:price*C.roy.own,rExt:price*C.roy.ext}}
+
+/* ---- AI 문체 점검: 셀더북 윤문 기준 1단계 '원문 진단' ----
+   Claude(sample)를 쓸 수 있으면 진단 프롬프트로 읽고, 없으면 같은 기준에서 뽑은 문장 규칙으로 점검한다. */
+let SMP=null;
+try{if(window.claude&&claude.use)claude.use('sample').then(s=>{SMP=s}).catch(()=>{})}catch(e){}
+const DIAG=`당신은 한국어 출판 원고를 다듬는 책임편집자입니다. 아래 [원문]에 '원문 진단' 단계만 수행하세요. 수정본은 쓰지 마세요.
+
+지킬 원칙
+- 이름·기관·날짜·금액·수치·전문용어의 의미, 사건의 순서, 인과관계, 주장 강도, 적용 범위를 바꾸지 마세요. 원문의 사실이 의심되면 임의로 확정하지 말고 확인 사항에 남기세요.
+- 원문에 없는 경험·장면·감정·성과·발언을 만들지 마세요.
+- 잘 쓰인 문장, 의도적인 반복, 의미가 정확한 전문용어는 살릴 대상으로 보세요. 문제의 개수를 억지로 맞추지 마세요. 고칠 것이 없으면 빈 목록을 내세요.
+- 'AI스럽다'는 말로 평가를 끝내지 말고 무엇이 어색한지 구체적으로 설명하세요. AI가 썼는지는 판정하지 마세요.
+
+진단할 내용
+1. 독자, 목적, 중심 메시지. 중심 메시지가 불분명하면 여러 주장을 억지로 묶지 말고 불분명한 지점을 짚으세요.
+2. 살려야 할 장점과 필자의 개성: 표현의 온도, 설명 방식, 구체적인 어휘, 적절한 반복.
+3. 읽는 흐름을 막는 부분: 정보 순서, 설명 누락, 문단 간 비약, 중복, 번역투 구문(무생물 주어 의인화, '~의' 중첩 명사구와 단위명사 없이 수사를 붙인 구문, '~게 된다' 우회 종결, '~의 자리/지점/장' 같은 추상 공간 비유, '건네다·마주하다·내밀다' 같은 가짜 감각 동사, 우회 부정문), '단순히 A가 아니라 B'·'A를 넘어 B'·'핵심은 B다' 강조 구문, 습관적 어구('~을 통해', '이러한', '다양한', '체계적으로', '~라고 할 수 있다', '~할 필요가 있다'), 집필 과정의 메타서술('계획안에 따르면', '결재한', '확인해야 한다'), 근거가 필요한 수식어('최초', '유일', '선도', '업계 1위'), 과장된 제목.
+4. 장르에 맞는 완성 기준(사보·사례집·인터뷰: 인물과 사업의 맥락·실제 발언·사건의 흐름 / 백서: 기록의 정확성·시점·주체·과정과 성과의 구분 / 단행본: 저자의 논지와 목소리·장절 연결 / 블로그: 검색자의 질문과 답변 순서).
+
+수정 방향은 기계적 치환이 아니라 문맥에 맞게 쓰세요. 원문에 없는 사실이 있어야 고칠 수 있으면 필요한 자료를 밝히세요.
+
+출력: 아래 형식의 JSON 하나만 쓰고 다른 말은 붙이지 마세요. '인용'에는 원문에서 그대로 복사한 짧은 구절을 넣으세요.
+{"기준":{"글유형":"","독자":"","목적":"","중심메시지":"","문체":""},"장점":[""],"문제":[{"인용":"","유형":"","이유":"","방향":""}],"확인사항":[""]}
+
+[원문]
+`;
+const RULES=[
+ {k:'추상 공간 비유',re:/[가-힣]+의 (자리|지점|장|공간|결|층위)(?=(에서|에게|에|은|는|이|가|을|를|으로|로|도|만|의)?(?![가-힣]))/g,why:'추상명사에 공간·위치 명사를 붙여 무엇을 가리키는지 흐립니다.',fix:'‘판단 기준’, ‘결정 단계’처럼 가리키는 대상을 정확히 적으세요.'},
+ {k:'가짜 감각 동사',re:/건네[가-힣]*|내밀[가-힣]*|마주하[가-힣]*|마주한|마주해|데려가[가-힣]*|길어 ?올리[가-힣]*/g,why:'사업·목록·질문 같은 실무 대상에 물리적·감성적 동사를 붙였습니다.',fix:'‘제출하다’, ‘내놓다’, ‘제시하다’, ‘다루다’처럼 문맥에 맞는 동사로 바꾸세요.'},
+ {k:'‘~게 된다’ 종결',re:/[가-힣]게 (된다|되었다|됐다|되는)/g,why:'능동 행위나 반복되는 사실을 저절로 일어난 일처럼 흐립니다.',fix:'‘~한다’로 단정하게 맺으세요. 실제 수동적 결과나 점진적 변화라면 그대로 둡니다.'},
+ {k:'무생물 의인화',re:/(경험|질문|기록|데이터|숫자|책|글|시간|변화|제도|정책|사업|공간)(이|가|은|는) (움직[가-힣]*|이끈[가-힣]*|이끌[가-힣]*|말한다|말해 준다|말을 건[가-힣]*|속삭[가-힣]*|증명한다|기다린다|부른다)/g,why:'추상명사나 사물이 사람처럼 행동합니다.',fix:'행동한 주체를 쓰세요. 주체가 자료에 없으면 ‘~과정에서’, ‘~에 따라’로 풀거나 ‘맞물려 있다’, ‘이어진다’로 다시 구성하세요.'},
+ {k:'‘~의’ 중첩·수사',re:/[가-힣]+의 [가-힣]+의 [가-힣]+|[가-힣]+의 (두|세|네|다섯|여섯|일곱|여덟|아홉|열) [가-힣]+/g,why:'추상명사를 ‘~의’로 겹치거나 단위명사 없이 수사를 붙인 번역투입니다.',fix:'‘이행 과정에서 겪는 다섯 가지 경험’처럼 한국어 어순으로 풀어 쓰세요.'},
+ {k:'우회 부정문',re:/무관하지 않[가-힣]*|따로 [가-힣]+지 않[가-힣]*|아니라고 할 수 없[가-힣]*|않을 수 없[가-힣]*/g,why:'긍정문으로 바로 쓸 내용을 꼬아서 말합니다.',fix:'‘서로 맞물려 있다’, ‘긴밀하게 이어진다’처럼 실제 관계를 직접 서술하세요.'},
+ {k:'강조 구문',re:/단순히 [^.?!]{0,30}?아니라|[가-힣]+(을|를) 넘어|핵심은 /g,why:'대비를 세워 힘을 주는 상투적 구문입니다.',fix:'말하려는 사실을 직접 쓰세요.'},
+ {k:'습관적 어구',re:/[가-힣]*(하는 것이다|할 필요가 있다|라고 할 수 있다)|(을|를) 통해|이러한|다양한|체계적으로/g,why:'뜻을 더하지 않고 습관적으로 붙는 어구입니다.',fix:'꼭 필요한지 점검하세요. 의미가 정확하면 남기고, 기계적으로 다른 말로 바꾸지는 마세요.'},
+ {k:'방어형 단서',re:/다만[^.?!]*?(단정할 수(는)? 없|어렵다|볼 수(는)? 없)|라는 점이다|과 함께 살펴볼 수 있/g,why:'논리를 방어하려고 덧붙인 단서 문장입니다.',fix:'주장을 분명히 하거나 문장을 덜어내세요.'},
+ {k:'집필 메타서술',re:/계획안에 따르면|결재한|보고서에는|회신에는|이 절은|이 원고는|자료를 기준으로|확인해야 한다|\[확인 필요\]/g,why:'작성 과정의 흔적이 독자용 본문에 남았습니다.',fix:'실제 주체의 행동으로 다시 쓰고, 검토할 내용은 별도 메모로 옮기세요.'},
+ {k:'근거 필요 수식어',re:/선도[가-힣]*|최초|유일[가-힣]*|업계 1위/g,why:'사실 확인이 필요한 수식어입니다.',fix:'근거 자료가 있을 때만 쓰세요.'},
+ {k:'감탄·장식',re:/!|[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu,why:'출판 원고의 단정한 어조를 흐립니다.',fix:'느낌표와 이모지를 걷어 내세요.'}];
+const SAMPLE='이행의 다섯 경험은 서로 따로 움직이지 않는다. 판단의 자리에 선 담당자들은 해마다 같은 사업 목록을 건네게 된다. 이 사업은 단순히 예산을 집행하는 것이 아니라 다양한 주체와 체계적으로 협력하는 과정이라고 할 수 있다. 계획안에 따르면 이 사업은 지역 최초의 시도다.';
+function ruleCheck(text){const sents=text.replace(/\s+/g,' ').trim().split(/(?<=[.?!])\s+/).filter(Boolean);
+  const cnt={},items=[];
+  sents.forEach(s=>{let h=esc(s),hit=[];RULES.forEach(r=>{r.re.lastIndex=0;const m=s.match(r.re);if(m){cnt[r.k]=(cnt[r.k]||0)+m.length;hit.push(r);h=h.replace(r.re,x=>'<mark class="ck">'+x+'</mark>')}});if(hit.length)items.push({h,hit})});
+  return '<p class="note" style="margin:0 0 8px">문장 규칙 점검 결과입니다.</p><p style="margin:0 0 10px"><b>문장 '+sents.length+'개 중 '+items.length+'개</b>에 고쳐 볼 곳이 있습니다.</p><div class="ck-sum">'+RULES.filter(r=>cnt[r.k]).map(r=>'<span class="on">'+r.k+' '+cnt[r.k]+'</span>').join('')+'</div>'+
+   (items.length?'<ul class="ck-list">'+items.slice(0,10).map(i=>'<li><p>'+i.h+'</p>'+i.hit.map(r=>'<small><b>'+r.k+'</b> · '+r.why+' '+r.fix+'</small>').join('')+'</li>').join('')+'</ul>':'<p class="muted" style="margin:0">규칙에 걸린 곳이 없습니다. 에디터 기본 검토에서 문맥까지 한 번 더 읽습니다.</p>')}
+function aiRender(text,d){const S2=v=>esc(String(v||'').trim()),arr=v=>Array.isArray(v)?v.filter(x=>x&&String(x).trim()):[];
+  const g=d['기준']||{},probs=Array.isArray(d['문제'])?d['문제'].filter(p=>p&&p['이유']):[];
+  let marked=esc(text.trim());probs.forEach(p=>{const q=esc(String(p['인용']||'').trim());if(q.length>1&&marked.includes(q))marked=marked.replace(q,'<mark class="ck">'+q+'</mark>')});
+  return '<p class="note" style="margin:0 0 10px">셀더북 윤문 기준 ‘원문 진단’ 결과입니다.</p>'+
+   '<table class="ck-std">'+[['글 유형','글유형'],['독자','독자'],['목적','목적'],['중심 메시지','중심메시지'],['문체','문체']].map(([l,k])=>'<tr><th>'+l+'</th><td>'+S2(g[k])+'</td></tr>').join('')+'</table>'+
+   (arr(d['장점']).length?'<h4 class="ck-h">살릴 점</h4><ul class="ck-plain">'+arr(d['장점']).map(x=>'<li>'+S2(x)+'</li>').join('')+'</ul>':'')+
+   '<h4 class="ck-h">고칠 곳 '+probs.length+'</h4>'+(probs.length?'<p class="ck-src">'+marked+'</p><ul class="ck-list">'+probs.map(p=>'<li><p>“'+S2(p['인용'])+'” <span class="badge">'+S2(p['유형'])+'</span></p><small>'+S2(p['이유'])+'</small><small><b>수정 방향</b> · '+S2(p['방향'])+'</small></li>').join('')+'</ul>':'<p class="muted" style="margin:0">흐름을 막는 부분을 찾지 못했습니다.</p>')+
+   '<h4 class="ck-h">확인이 필요한 사항</h4>'+(arr(d['확인사항']).length?'<ul class="ck-plain">'+arr(d['확인사항']).map(x=>'<li>'+S2(x)+'</li>').join('')+'</ul>':'<p class="muted" style="margin:0">없음</p>')+
+   '<p class="note" style="margin:12px 0 0">진단은 참고용입니다. 에디터 기본 검토에서 원고 전체를 다시 읽습니다.</p>'}
+function parseJson(s){const a=s.indexOf('{'),b=s.lastIndexOf('}');if(a<0||b<a)throw new Error('json');return JSON.parse(s.slice(a,b+1))}
+async function runCheck(box){if(!getMember()){modal(AUTHF.join);return}const ta=box.querySelector('.ck-in'),out=box.querySelector('.ck-out'),btn=box.querySelector('.ck-go'),text=ta.value.trim();
+  if(!text){out.innerHTML='<p class="muted" style="margin:0">점검할 문단을 넣어 주세요.</p>';return}
+  if(!SMP){out.innerHTML=ruleCheck(text);return}
+  btn.disabled=true;out.innerHTML='<p class="muted" style="margin:0">편집 기준으로 원고를 읽고 있습니다…</p>';
+  try{const r=await SMP(DIAG+text.slice(0,4000),{modelTier:'default'});out.innerHTML=aiRender(text,parseJson(r.text||''))}
+  catch(e){if(e&&e.code==='not_granted')SMP=null;out.innerHTML=(e&&e.code==='rate_limited'?'<p class="err" style="margin:0 0 8px">요청이 많아 AI 진단을 잠시 쓸 수 없습니다. 대신 문장 규칙으로 점검했습니다.</p>':'')+ruleCheck(text)}
+  finally{btn.disabled=false}}
+document.addEventListener('click',e=>{const box=e.target.closest('[data-checker]');if(!box)return;const ta=box.querySelector('.ck-in');
+  if(e.target.closest('.ck-sample')){ta.value=SAMPLE;runCheck(box)}else if(e.target.closest('.ck-go'))runCheck(box)});
+$('#baBefore').textContent=SAMPLE;
+
+
+/* ---- 편집팀 ---- */
+const DIR={n:'오혜교',r:'책임편집 · 대표작가',q:'10년 넘게 출판과 백서를 만들어 온 경험으로 기업과 개인의 이야기를 가치 있는 기록으로 설계합니다.',li:['2012년부터 단행본, 자서전, 기업 홍보물, 백서 제작','신문기자(2007–2010), MBC라이프매거진 편집장(2015–2016), 한스미디어 에디터(2017)','『이기는 정주영 지지않는 이병철』 외 200여 권 집필·제작, 베스트셀러 30여 권','저서 『무한성공원리』 『트랜서핑 풍요의 기술』 『어필리에이트』'],url:'https://www.r2publik.com/about-director'};
+const CREW=[{m:'디',r:'디자인 실장',d:'표지·내지 디자인 총괄. 판형과 책등 규격, 인쇄용 파일까지 책임집니다.'},{m:'교',r:'교정·교열 에디터',d:'맞춤법, 띄어쓰기, 표기 통일, 비문을 바로잡습니다.'},{m:'편',r:'전문 에디터',d:'기본 검토와 윤문, 편집기획 실무를 맡습니다.'}];
+$('#teamDir').innerHTML='<div class="dir"><div class="who"><div class="mono" aria-hidden="true">오</div><div><div class="role">'+DIR.r+'</div><h3>'+DIR.n+'</h3></div></div><blockquote>'+DIR.q+'</blockquote><ul>'+DIR.li.map(l=>'<li>'+l+'</li>').join('')+'</ul><p style="margin:16px 0 0"><a href="'+DIR.url+'" target="_blank" rel="noopener">이력 자세히 보기 (r2publik.com) ↗</a></p></div>';
+$('#teamCrew').innerHTML=CREW.map(c=>'<div class="card"><div class="mono s" aria-hidden="true">'+c.m+'</div><div><b>'+c.r+'</b><p>'+c.d+'</p><p class="note">이름·이력: <mark class="tbd">입력 필요</mark></p></div></div>').join('')+'<p class="note" style="margin:0">상주 편집팀 3명 · 리퍼블릭미디어 소속</p>';
+$('#teamMini').innerHTML='<div class="card" style="border-color:var(--key)"><div class="mono s" style="background:var(--deep);color:#fff" aria-hidden="true">오</div><b>'+DIR.n+'</b><span>'+DIR.r+'</span></div>'+CREW.map(c=>'<div class="card"><div class="mono s" aria-hidden="true">'+c.m+'</div><b>'+c.r+'</b><span>상주 편집팀</span></div>').join('');
+
+/* ---- 예시 데이터 ---- */
+const NOTICE=[
+ {t:'셀더북 서비스 오픈 안내',d:'2026.12.07',b:'리퍼블릭미디어(OHK출판사)의 POD 출판 플랫폼 셀더북이 문을 열었습니다.\n모든 원고에 AI 문체 점검과 에디터 기본 검토를 무료로 제공합니다.'},
+ {t:'AI 문체 점검 기능 안내',d:'2026.12.06',b:'출판을 신청한 원고는 셀더북 편집팀의 윤문 기준으로 AI 문체 점검을 거칩니다.\n점검 결과는 "AI가 썼다"는 판정이 아니라 무엇이 어색하고 어떻게 고칠지에 대한 편집 의견이며, 에디터 기본 검토에서 원고 전체를 다시 읽습니다.'},
+ {t:'연말연시 ISBN 발급 및 인쇄 일정 안내',d:'2026.12.05',b:'연말연시에는 ISBN 발급과 인쇄 일정이 평소보다 늦어질 수 있습니다.\n출간 날짜가 정해진 책은 여유 있게 신청해 주세요.'},
+ {t:'판형별 본문 서식 파일 안내',d:'2026.12.03',b:'46판, A5, 신국판, B5, A4 판형의 본문 서식을 제공합니다.\n서식에는 재단 여유 3mm와 안쪽 여백이 미리 잡혀 있습니다.'}];
+const FAQ=[
+ {c:'비용',q:'출판하는 데 비용이 얼마나 드나요?',a:'출판 등록, ISBN 발급, AI 문체 점검, 에디터 기본 검토, 전자책 제작은 무료입니다. 인쇄는 10권부터이며 250쪽 기준 1권에 흑백 7,000원, 컬러 9,000원입니다. 편집기획과 표지·내지 디자인은 원할 때만 선택하는 유료 옵션입니다.'},
+ {c:'비용',q:'왜 10권부터 인쇄하나요?',a:'인쇄 품질과 단가를 맞추기 위해 첫 인쇄와 추가 인쇄 모두 10권부터 받습니다. 판매용·증정용으로 필요한 부수를 정해 주문하면 됩니다.'},
+ {c:'비용',q:'250쪽이 아니면 가격이 어떻게 되나요?',a:'인쇄비, 편집기획, 내지 디자인은 250쪽 기준가를 면수에 비례해 산정합니다. 견적 내기의 제작비 계산에서 바로 확인할 수 있습니다.'},
+ {c:'휴먼터치',q:'AI로 쓴 원고도 출판할 수 있나요?',a:'출판할 수 있습니다. 다만 AI가 쓴 문장은 맥락이 느슨하고 저자의 목소리가 묻히기 쉽습니다. 셀더북은 모든 원고를 AI 문체 점검과 에디터 기본 검토로 다듬은 뒤 출판합니다.'},
+ {c:'휴먼터치',q:'기본 검토와 편집기획은 어떻게 다른가요?',a:'기본 검토(무료)는 에디터가 원고를 읽고 고칠 곳을 짚어 드리는 단계입니다. 편집기획(250쪽 기준 48만 원)은 에디터가 전면 윤문과 구성 재편까지 맡아 출판용 도서로 완성하는 작업입니다.'},
+ {c:'휴먼터치',q:'AI 문체 점검에 표시되면 AI가 쓴 글이라는 뜻인가요?',a:'아닙니다. 번역투 구문, 모호한 비유, 우회 표현처럼 읽는 흐름을 막는 곳과 고칠 방향을 짚는 편집 의견입니다. 사람이 쓴 글에도 나타날 수 있습니다.'},
+ {c:'출판',q:'ISBN은 어떻게 받나요?',a:'판매 설정 단계에서 "발급 · 판매용"을 고르면 OHK출판사가 발행처로 ISBN을 신청합니다. ISBN이 있는 책은 국립중앙도서관 납본 대상이며 납본도 함께 처리합니다.'},
+ {c:'출판',q:'판형은 어떻게 고르나요?',a:'시·에세이는 46판, 소설·에세이는 A5, 인문·경제경영은 신국판, 교재·실용서는 B5, 문제집·작품집은 A4를 많이 씁니다.'},
+ {c:'출판',q:'본문 PDF는 어떻게 만드나요?',a:'판형보다 사방 3mm 큰 문서 크기로 만들고, 글꼴을 모두 포함해 PDF로 저장합니다. 원고만 있다면 파일 준비 단계에서 내지 디자인(250쪽 기준 25만 원)을 맡길 수 있습니다.'},
+ {c:'디자인',q:'표지와 내지 디자인 비용은요?',a:'표지 디자인은 100,000원, 내지 디자인은 250쪽 기준 250,000원입니다. 셀더북에서 출판하는 저자를 위한 출판사 편집팀의 작업입니다.'},
+ {c:'출판',q:'표지와 본문을 직접 디자인했어요. 출판만 할 수 있나요?',a:'할 수 있습니다. 파일 준비 단계에서 "본문·표지 모두 완성"을 고르고 인쇄용 PDF 두 개를 올리면 됩니다. 디자인 비용 없이 인쇄비만 들며, AI 문체 점검과 기본 검토는 똑같이 무료로 도와드립니다.'},
+ {c:'정산',q:'인세는 얼마이고 언제 받나요?',a:'정가 기준으로 셀더북 플랫폼에서 팔린 책은 50%, 교보문고·알라딘·예스24 등 대형 서점에서 팔린 책은 10%를 인세로 드립니다. 정산 주기와 최소 지급액은 확정 후 공지합니다.'},
+ {c:'내 서점',q:'내 서점은 어떻게 여나요?',a:'출판하기의 "내 서점"에서 서점 주소와 이름을 정하고 진열할 책을 고르면 나만의 판매 페이지가 열립니다. 그 주소를 독자에게 공유하면 됩니다.'},
+ {c:'내 서점',q:'독자는 몇 권부터 살 수 있나요?',a:'내 서점에서는 한 번에 10권부터 주문할 수 있습니다. 결제는 셀더북이 받고, 인쇄와 배송까지 처리합니다.'},
+ {c:'내 서점',q:'내 서점에서 팔리면 인세는 얼마인가요?',a:'셀더북 플랫폼 판매와 같이 판매 금액(정가 기준)의 50%를 인세로 정산합니다.'},
+ {c:'출판',q:'전자책도 낼 수 있나요?',a:'종이책을 출판하면 전자책을 무료로 함께 만들어 드립니다. 판매 설정 단계에서 "전자책 함께 출간"을 선택하면 됩니다.'}];
+const START=[{k:'비용과 10권 인쇄',c:'비용',i:0},{k:'AI로 쓴 원고',c:'휴먼터치',i:3},{k:'기본 검토와 편집기획',c:'휴먼터치',i:4},{k:'직접 디자인한 책 출판',c:'출판',i:10}];
+const TPL=[['#017cb7','#0b3d5c'],['#3a3a3a','#111111'],['#4fb3a9','#14524b'],['#c9a227','#6b5410'],['#8a5a44','#3d2419'],['#7a8fa6','#2f3d4d']];
+const CORE=[
+ {k:'edit',t:'휴먼터치 편집기획',u:'250쪽 기준',li:['원고 전체 진단','편집기획·구성 재편','저자의 목소리를 살린 전면 윤문','저자 확인 후 출판 연결']},
+ {k:'cover',t:'표지 디자인',u:'앞·뒤표지·책등',li:['원고와 기획 의도 검토','판형·책등·날개 규격 맞춤','인쇄용 표지 PDF']},
+ {k:'layout',t:'내지 디자인',u:'250쪽 기준',li:['워드·한글 원고 조판','목차·장 표제·쪽번호','인쇄용 본문 PDF']}];
+const ETC=[{t:'서점용 보도자료 작성',d:'책값, 쪽수, 발행일, 규격, 목차, 저자 소개를 갖춘 서점 배포용 보도자료를 씁니다.'},{t:'대필·기획 집필',d:'인터뷰를 바탕으로 원고를 기획·집필합니다. 분량과 일정에 따라 견적을 드립니다.'}];
+
+/* ---- 라우팅 ---- */
+const STUDIO=['studio','drafts','new-paper','progress','mystore','books','sales','settle','calc','requests'];
+const HELP=['help','guide','notice','ask','lounge','pubinfo'];
+const SIMPLE={home:'v-home',intro:'v-intro',humantouch:'v-humantouch',design:'v-design',pricing:'v-pricing',org:'v-org',quote:'v-org',store:'v-store',terms:'v-terms',privacy:'v-privacy'};
+let faqC='전체';
+function route(){
+  const h=(location.hash||'#home').slice(1);let view='v-home',g='',pane=null;
+  if(STUDIO.includes(h)){view='v-studio';g='studio';pane=h}else if(HELP.includes(h)){view='v-help';g='help';pane=h}else if(SIMPLE[h]){view=SIMPLE[h];g=h==='quote'?'org':h}
+  $$('.view').forEach(v=>v.hidden=v.id!==view);
+  $$('.gnb a').forEach(a=>a.classList.toggle('on',a.dataset.g===g));
+  if(pane){const sec=$('#'+view);sec.querySelectorAll('.pane').forEach(p=>p.hidden=p.id!=='p-'+pane);sec.querySelectorAll('.side a').forEach(a=>a.classList.toggle('on',a.dataset.p===pane))}
+  if(h==='quote')$('#quote').scrollIntoView();else window.scrollTo(0,0);
+  const r={store:renderStore,mystore:renderMyStore,drafts:renderTemp,progress:renderRev,requests:renderOrd,calc:drawSpec,notice:renderNotice,help:renderHelp,guide:renderFaq,ask:renderAsk,lounge:()=>renderBoard('lounge'),pubinfo:()=>renderBoard('pubinfo'),'new-paper':wzRender,pricing:est}[pane||h];
+  if(r)r();counts();
+}
+addEventListener('hashchange',route);
+
+/* ---- 공통 ---- */
+function postList(arr,opt={}){if(!arr.length)return '<div class="empty">'+(opt.empty||'등록된 글이 없습니다.')+'</div>';
+  return arr.map(p=>'<div class="post"><button type="button" aria-expanded="'+(p.open?'true':'false')+'"><span>'+(p.badge||'')+esc(p.t)+'</span><span class="meta">'+esc(p.d)+'</span></button><div class="body"'+(p.open?'':' hidden')+'>'+esc(p.b)+'</div></div>').join('')}
+document.addEventListener('click',e=>{const b=e.target.closest('.post>button');if(!b)return;const body=b.nextElementSibling;body.hidden=!body.hidden;b.setAttribute('aria-expanded',String(!body.hidden))});
+function counts(){const t=S.get('drafts',[]).length,r=S.get('reviews',[]).length,o=S.get('orders',[]).length,so=S.get('store_orders',[]).length;
+  [['#cTemp',t],['#cRev',r],['#cOrd',o],['#cStore',so]].forEach(([s,n])=>{const el=$(s);el.hidden=!n;el.textContent=n});$('#kpiWork').textContent=(t+r)+'권'}
+$('#homeNotice').innerHTML=NOTICE.map(n=>'<a href="#notice"><span>'+esc(n.t)+'</span><time>'+n.d+'</time></a>').join('')+'<p class="note">예시 공지입니다.</p>';
+$('#homeFaq').innerHTML=START.map(s=>'<a href="#guide" data-faq="'+s.c+'"><span>'+esc(FAQ[s.i].q)+'</span><time>'+esc(s.c)+'</time></a>').join('');
+document.addEventListener('click',e=>{const a=e.target.closest('[data-faq]');if(a){faqC=a.dataset.faq;if(location.hash==='#guide')renderFaq();else location.hash='guide'}});
+
+/* ---- 편집·디자인 ---- */
+$('#coreItems').innerHTML=CORE.map(c=>'<div class="card"><span class="chip" style="align-self:flex-start">'+(c.k==='edit'?'휴먼터치':'디자인')+'</span><h3 style="margin-top:12px">'+c.t+'</h3><span class="won">'+won(C.opt[c.k])+'</span><span class="note">'+c.u+'</span><ul>'+c.li.map(l=>'<li>'+l+'</li>').join('')+'</ul><button class="btn p" type="button" data-req="'+c.t+'" data-price="'+won(C.opt[c.k])+' ('+c.u+')" style="margin-top:auto;align-self:flex-start">신청하기</button></div>').join('');
+$('#etcItems').innerHTML=ETC.map(x=>'<div class="card"><h3>'+x.t+'</h3><p class="muted">'+x.d+'</p><button class="btn" type="button" data-req="'+x.t+'" data-price="견적 상담">견적 문의</button></div>').join('');
+document.addEventListener('click',e=>{const b=e.target.closest('[data-req]');if(!b)return;const t=b.dataset.req,p=b.dataset.price;
+  modal('<h2 id="mdT">'+esc(t)+'</h2><p class="muted" style="margin:0">OHK 편집팀 · <b style="color:var(--ink)">'+esc(p)+'</b></p><form onsubmit="return false"><label class="f" for="oBook">도서 제목·분량</label><input id="oBook" placeholder="예: 에세이, 약 220쪽"><label class="f" for="oDue">희망 완료일</label><input id="oDue" type="date"><label class="f" for="oMsg">요청 사항</label><textarea id="oMsg" rows="3"></textarea><p class="note">결제는 PG 연동 후 작동합니다.</p><button class="btn p" type="button" id="oGo" style="width:100%">신청하기</button></form>');
+  $('#oGo').addEventListener('click',()=>{const o=S.get('orders',[]);o.unshift({t,s:'OHK 편집팀',d:today()});S.set('orders',o);closeM();location.hash='requests'})});
+
+/* ---- 요금 계산 ---- */
+function est(){let p=Math.min(800,Math.max(24,Math.round(+$('#xPages').value||250)));if(p%2)p++;const q=Math.max(C.minQty,Math.round(+$('#xQty').value||C.minQty));
+  const k=cost({color:$('#xColor').value,pages:p,qty:q,edit:$('#xEdit').checked,cover:$('#xCover').checked,layout:$('#xLayout').checked});
+  $('#xRows').innerHTML=k.rows.map(r=>'<div class="sumrow"><span>'+r[0]+'</span><span class="won" style="font-weight:'+(r[2]?500:700)+'">'+won(r[1])+'</span></div>').join('');
+  $('#xTot').textContent=won(k.total);
+  const notes=[];if((+$('#xQty').value||0)<C.minQty)notes.push('인쇄는 10권부터라 10권으로 계산했습니다.');if(p!==C.basePages)notes.push(p+'쪽은 250쪽 기준가를 비례 산정한 예상가입니다.');$('#xNote').textContent=notes.join(' ')}
+['xPages','xQty','xColor','xEdit','xCover','xLayout'].forEach(id=>$('#'+id).addEventListener('input',est));
+
+/* ---- 종이책 출판 ---- */
+document.addEventListener('click',e=>{const a=e.target.closest('[data-preset]');if(a&&a.dataset.preset==='all'){W.msMode='ready';W.cvMode='up';if(W.step<3&&W.title&&W.author)W.step=3}});
+const STEPS=['책 정보','인쇄 사양','파일 준비','원고 점검','판매 설정','검토·신청'];
+const blank=()=>({id:null,step:1,title:'',sub:'',author:'',cat:'',age:'전체 이용가',size:'a5',color:'bw',pages:250,qty:10,cover:'matte',wing:false,msMode:'ready',ms:'',cvMode:'free',tpl:0,cvFile:'',touch:'basic',price:0,isbn:true,own:true,ext:true,ebook:true});
+let W=blank();
+const radio=(name,items,cur)=>items.map(i=>'<label><input type="radio" name="'+name+'" value="'+i.v+'"'+(i.v===cur?' checked':'')+(i.dis?' disabled':'')+'><b>'+i.b+'</b><small>'+i.s+'</small></label>').join('');
+function wzRender(){
+  $('#wzTabs').innerHTML=STEPS.map((s,i)=>'<li><button type="button" data-go="'+(i+1)+'" class="'+(W.step===i+1?'on':W.step>i+1?'done':'')+'">'+(i+1)+'. '+s+'</button></li>').join('');
+  $$('#wzForm .st').forEach(s=>s.hidden=+s.dataset.s!==W.step);
+  const noWing=W.size==='a4'||W.cvMode==='free';if(noWing)W.wing=false;
+  $('#oSize').innerHTML=radio('size',C.sizes.map(s=>({v:s.id,b:s.name,s:s.w+'×'+s.h+'mm · '+s.use})),W.size);
+  $('#oColor').innerHTML=radio('color',[{v:'bw',b:'1도 흑백',s:'250쪽 1권 7,000원'},{v:'color',b:'4도 컬러',s:'250쪽 1권 9,000원'}],W.color);
+  $('#oCover').innerHTML=radio('cover',C.covers.map(c=>({v:c.id,b:c.name,s:c.d})),W.cover);
+  $('#oWing').innerHTML=radio('wing',[{v:'0',b:'없음',s:'기본'},{v:'1',b:'있음',s:'앞·뒤 각 '+C.wingW+'mm',dis:noWing}],W.wing?'1':'0');
+  const pre=W.msMode==='ready'&&W.cvMode==='up'?'all':W.msMode==='layout'&&W.cvMode==='design'?'none':W.msMode==='ready'?'body':'';
+  $('#oPreset').innerHTML=radio('preset',[{v:'all',b:'본문·표지 모두 완성',s:'디자인 비용 없이 인쇄비만'},{v:'body',b:'본문만 완성',s:'표지는 템플릿 또는 디자인'},{v:'none',b:'원고만 있음',s:'내지·표지 디자인 맡기기'}],pre);
+  $('#oMsMode').innerHTML=radio('msmode',[{v:'ready',b:'완성 PDF 올리기',s:'인쇄용 파일이 있음'},{v:'layout',b:'내지 디자인 맡기기',s:won(optOf('layout',W.pages))+' · 원고만 있음'}],W.msMode);
+  $('#oCvMode').innerHTML=radio('cvmode',[{v:'free',b:'무료 템플릿',s:'제목만 입력, 날개 없음'},{v:'up',b:'직접 만든 표지',s:'PDF 업로드'},{v:'design',b:'표지 디자인 맡기기',s:'100,000원'}],W.cvMode);
+  $('#oTouch').innerHTML=radio('touch',[{v:'basic',b:'기본 검토',s:'무료 · 모든 원고 포함'},{v:'edit',b:'편집기획',s:won(optOf('edit',W.pages))+' · 전면 윤문·편집기획'}],W.touch);
+  $('#msReady').hidden=W.msMode!=='ready';$('#msLayout').hidden=W.msMode!=='layout';$('#layoutP').textContent=won(optOf('layout',W.pages));
+  $('#cvFree').hidden=W.cvMode!=='free';$('#cvUp').hidden=W.cvMode!=='up';$('#cvDesign').hidden=W.cvMode!=='design';
+  const tt=esc(W.title||'제목'),au=esc(W.author||'저자');
+  $('#tpls').innerHTML=TPL.map((g,i)=>'<label><input type="radio" name="tpl" value="'+i+'"'+(i===W.tpl?' checked':'')+' aria-label="템플릿 '+'ABCDEF'[i]+'"><div class="cv" style="background:linear-gradient(160deg,'+g[0]+','+g[1]+')"><span>'+tt+'</span><small>'+au+'</small></div></label>').join('');
+  const map={iPages:'pages',iQty:'qty',iTitle:'title',iSub:'sub',iAuthor:'author',iCat:'cat',iAge:'age'};
+  Object.keys(map).forEach(id=>{const el=$('#'+id);if(document.activeElement!==el)el.value=W[map[id]]});
+  $$('input[name=isbn]').forEach(r=>r.checked=(r.value==='1')===W.isbn);
+  $('#cOwn').checked=W.own;$('#cEbook').checked=W.ebook;$('#cExt').checked=W.ext&&W.isbn;$('#cExt').disabled=!W.isbn;
+  $('#msInfo').textContent=W.ms?'선택한 파일: '+W.ms:'파일은 신청할 때 전송됩니다. 지금은 이름과 크기만 확인합니다.';$('#dropMs').classList.toggle('ok',!!W.ms);
+  $('#bPrev').disabled=W.step===1;$('#bNext').textContent=W.step===STEPS.length?'검토 신청':'다음';$('#wzErr').textContent='';
+  wzSum();
+}
+function wzSum(){
+  const r=calc(W),ext=W.ext&&W.isbn;
+  if(document.activeElement!==$('#iPrice'))$('#iPrice').value=Math.max(W.price,r.min);
+  $('#minP').textContent=won(r.min);
+  $('#sTitle').textContent=W.title||'새 종이책';$('#sMini').textContent=W.title||'제목';
+  const g=TPL[W.tpl]||TPL[0];$('#sMini').style.background='linear-gradient(160deg,'+g[0]+','+g[1]+')';
+  $('#sSize').textContent=r.sz.name+' '+r.sz.w+'×'+r.sz.h+'mm';$('#sColor').textContent=W.color==='bw'?'1도 흑백':'4도 컬러';
+  $('#sPages').textContent=W.pages+'쪽';$('#sCover').textContent=r.cv.name+(W.wing?' · 날개':'');$('#sSpine').textContent=r.spine+'mm';$('#sTouch').textContent=W.touch==='edit'?'편집기획':'기본 검토(무료)';
+  $('#sCost').innerHTML=r.k.rows.map(x=>'<dt>'+x[0]+'</dt><dd>'+won(x[1])+'</dd>').join('');$('#sTotal').textContent=won(r.k.total);
+  $('#sPrice').textContent=won(r.price);$('#sROwn').textContent=W.own?won(r.rOwn):'판매 안 함';$('#sRExt').textContent=ext?won(r.rExt):(W.isbn?'판매 안 함':'ISBN 필요');
+  $('#msSize').textContent=(r.sz.w+6)+'×'+(r.sz.h+6)+'mm';$('#cvSize').textContent=coverW(r.sz,W.pages,W.wing)+'×'+(r.sz.h+6)+'mm';
+  const rows=[['셀더북 플랫폼',W.own,C.roy.own,r.rOwn],['대형 서점',ext,C.roy.ext,r.rExt]];
+  $('#royTbl').innerHTML='<thead><tr><th>판매처</th><th>인세율</th><th>1권당</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+x[0]+(x[1]?'':' <span class="badge">판매 안 함</span>')+'</td><td class="n">'+Math.round(x[2]*100)+'%</td><td class="n">'+won(x[3])+'</td></tr>').join('')+'</tbody>';
+  const cm={free:'무료 템플릿 '+'ABCDEF'[W.tpl],up:'직접 제작'+(W.cvFile?' ('+W.cvFile+')':''),design:'표지 디자인 맡김'}[W.cvMode];
+  const F=[['제목',W.title+(W.sub?' : '+W.sub:'')],['저자',W.author],['분야 · 연령',(W.cat||'미선택')+' · '+W.age],['인쇄 사양',r.sz.name+' · '+(W.color==='bw'?'1도 흑백':'4도 컬러')+' · '+W.pages+'쪽 · '+r.k.qty+'권'],['표지',r.cv.name+' · '+cm],['본문 파일',W.msMode==='layout'?'내지 디자인 맡김':(W.ms||'미첨부')],['휴먼터치',W.touch==='edit'?'편집기획':'기본 검토(무료)'],['예상 제작비',won(r.k.total)],['정가',won(r.price)],['ISBN',W.isbn?'발급 · 판매용':'미발급 · 소장용'],['판매처',[W.own?'셀더북':'',ext?'대형 서점':''].filter(Boolean).join(', ')||'없음'],['전자책',W.ebook?'함께 출간 (무료)':'출간 안 함']];
+  $('#finalTbl').innerHTML=F.map(f=>'<tr><th style="width:8em">'+f[0]+'</th><td>'+esc(f[1])+'</td></tr>').join('');
+}
+$('#wzForm').addEventListener('change',e=>{const t=e.target,n=t.name;
+  if(t.closest('[data-checker]'))return;
+  if(n==='color')W.color=t.value;else if(n==='size')W.size=t.value;else if(n==='cover')W.cover=t.value;else if(n==='wing')W.wing=t.value==='1';else if(n==='msmode')W.msMode=t.value;else if(n==='cvmode')W.cvMode=t.value;else if(n==='tpl')W.tpl=+t.value;else if(n==='isbn')W.isbn=t.value==='1';else if(n==='touch')W.touch=t.value;else if(n==='preset'){if(t.value==='all'){W.msMode='ready';W.cvMode='up'}else if(t.value==='body'){W.msMode='ready';if(W.cvMode==='up')W.cvMode='free'}else{W.msMode='layout';W.cvMode='design'}}
+  else if(t.id==='cOwn')W.own=t.checked;else if(t.id==='cEbook')W.ebook=t.checked;else if(t.id==='cExt')W.ext=t.checked;else if(t.id==='iCat')W.cat=t.value;else if(t.id==='iAge')W.age=t.value;
+  else if(t.id==='fMs'){const f=t.files[0];if(f&&!/\.pdf$/i.test(f.name)){W.ms='';t.value='';wzRender();$('#wzErr').textContent='PDF 파일만 올릴 수 있습니다.';return}W.ms=f?f.name+' ('+(f.size/1048576).toFixed(1)+'MB)':''}
+  else if(t.id==='fCv'){const f=t.files[0];W.cvFile=f?f.name:''}
+  else if(t.id==='iPrice'){const p=+t.value||0,m=calc({...W,price:0}).min,fix=Math.max(up100(p),m);W.price=fix;wzRender();if(fix!==p)$('#wzErr').textContent='정가를 '+won(fix)+'으로 맞췄습니다. 최저 정가 이상, 100원 단위로 정합니다.';return}
+  else if(t.id==='iPages'){let v=Math.round(+t.value||0);v=Math.min(800,Math.max(24,v));if(v%2)v++;W.pages=v;t.value=v}
+  else if(t.id==='iQty'){const v=Math.round(+t.value||0);W.qty=Math.max(C.minQty,v);wzRender();if(v<C.minQty)$('#wzErr').textContent='인쇄는 10권부터라 10권으로 맞췄습니다.';return}
+  else if(t.id==='cAgree')return;
+  wzRender()});
+$('#wzForm').addEventListener('input',e=>{const t=e.target;if(t.closest('[data-checker]'))return;
+  if(t.id==='iTitle'){W.title=t.value;wzRender()}else if(t.id==='iSub')W.sub=t.value;else if(t.id==='iAuthor'){W.author=t.value;wzRender()}
+  else if(t.id==='iPages'){const v=+t.value;if(v>=24&&v<=800){W.pages=v%2?v+1:v;wzSum()}}
+  else if(t.id==='iQty'){const v=+t.value;if(v>=C.minQty){W.qty=Math.round(v);wzSum()}}});
+function valid(s){const er=$('#wzErr');er.textContent='';
+  if(s===1&&(!W.title.trim()||!W.author.trim())){er.textContent='도서 제목과 저자명을 입력해 주세요.';return false}
+  if(s===5){const r=calc(W),p=+$('#iPrice').value||0;if(p<r.min||p%100){er.textContent='정가는 '+won(r.min)+' 이상, 100원 단위로 정해 주세요.';return false}W.price=p;if(!W.own&&!(W.ext&&W.isbn)){er.textContent='판매처를 하나 이상 골라 주세요.';return false}}
+  return true}
+$('#wzTabs').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;const s=+b.dataset.go;if(s<=W.step){W.step=s;wzRender()}else if(s===W.step+1)$('#bNext').click()});
+$('#bNext').addEventListener('click',()=>{
+  if(!valid(W.step))return;
+  if(W.step<STEPS.length){W.step++;wzRender();window.scrollTo(0,0);return}
+  if(!$('#cAgree').checked){$('#wzErr').textContent='확인 항목에 동의해 주세요.';return}
+  const r=calc(W),rv=S.get('reviews',[]);rv.unshift({id:Date.now(),a:W.author,price:r.price,pages:W.pages,size:r.sz.name,color:W.color,tpl:W.tpl,t:W.title,k:'종이책',d:today(),spec:r.sz.name+' · '+W.pages+'쪽 · '+r.k.qty+'권'+(W.ebook?' + 전자책':'')+' · '+won(r.k.total),st:W.touch==='edit'?'편집기획 진행':'기본 검토 중'});S.set('reviews',rv);
+  if(W.touch==='edit'||W.cvMode==='design'||W.msMode==='layout'){const o=S.get('orders',[]);[[W.touch==='edit','휴먼터치 편집기획'],[W.cvMode==='design','표지 디자인'],[W.msMode==='layout','내지 디자인']].forEach(([on,t])=>{if(on)o.unshift({t:t+' · '+W.title,s:'OHK 편집팀',d:today()})});S.set('orders',o)}
+  if(W.id)S.set('drafts',S.get('drafts',[]).filter(x=>x.id!==W.id));W=blank();$('#cAgree').checked=false;location.hash='progress'});
+$('#bPrev').addEventListener('click',()=>{if(W.step>1){W.step--;wzRender()}});
+$('#bSave').addEventListener('click',()=>{const d=S.get('drafts',[]);if(!W.id)W.id=Date.now();const i=d.findIndex(x=>x.id===W.id);const c={...W,saved:today()};if(i>=0)d[i]=c;else d.unshift(c);S.set('drafts',d);counts();const b=$('#bSave');b.textContent='저장됨';setTimeout(()=>b.textContent='저장',1500)});
+
+function renderTemp(){const d=S.get('drafts',[]);
+  $('#tempList').innerHTML=d.length?'<table class="stack"><thead><tr><th>제목</th><th>단계</th><th>저장일</th><th></th></tr></thead><tbody>'+d.map(x=>'<tr><td>'+esc(x.title||'(제목 없음)')+'</td><td>'+x.step+'. '+(STEPS[x.step-1]||'')+'</td><td>'+esc(x.saved)+'</td><td class="n"><button class="btn" data-load="'+x.id+'">이어서 작성</button> <button class="btn" data-del="'+x.id+'">삭제</button></td></tr>').join('')+'</tbody></table>':'<div class="empty">저장해 둔 책이 없습니다.<br><a class="btn p" href="#new-paper" style="margin-top:14px">종이책 출판하기</a></div>'}
+$('#tempList').addEventListener('click',e=>{const l=e.target.closest('[data-load]'),x=e.target.closest('[data-del]');
+  if(l){const d=S.get('drafts',[]).find(v=>v.id===+l.dataset.load);if(d){W={...blank(),...d};location.hash='new-paper'}}
+  if(x){S.set('drafts',S.get('drafts',[]).filter(v=>v.id!==+x.dataset.del));renderTemp();counts()}});
+function renderRev(){const r=S.get('reviews',[]);
+  $('#revList').innerHTML=r.length?'<table class="stack"><thead><tr><th>신청일</th><th>구분</th><th>제목</th><th>사양</th><th>상태</th></tr></thead><tbody>'+r.map(x=>'<tr><td>'+esc(x.d)+'</td><td>'+esc(x.k)+'</td><td>'+esc(x.t)+'</td><td>'+esc(x.spec)+'</td><td><span class="badge w">'+esc(x.st)+'</span></td></tr>').join('')+'</tbody></table>':'<div class="empty">신청한 책이 없습니다.</div>'}
+function renderOrd(){const o=S.get('orders',[]);
+  $('#ordList').innerHTML=o.length?'<table class="stack"><thead><tr><th>신청일</th><th>작업</th><th>작업자</th><th>상태</th></tr></thead><tbody>'+o.map(x=>'<tr><td>'+esc(x.d)+'</td><td>'+esc(x.t)+'</td><td>'+esc(x.s)+'</td><td><span class="badge w">접수</span></td></tr>').join('')+'</tbody></table>':'<div class="empty">맡긴 작업이 없습니다.<br><a class="btn p" href="#design" style="margin-top:14px">편집·디자인 보기</a></div>'}
+
+/* ---- 내 서점 ---- */
+const SCOL=['#017cb7','#111111','#14524b','#8a5a44'],MINQ=10;
+const DEMO={id:'demo',t:'나의 첫 번째 책',a:'저자명',price:16800,pages:250,size:'A5',tpl:0,demo:true};
+const getStore=()=>({slug:'',name:'',intro:'',color:0,shelf:['demo'],...S.get('store',{})});
+const myBooks=()=>{const b=S.get('reviews',[]).filter(x=>x.k==='종이책'&&x.price&&x.id);return b.length?b:[DEMO]};
+const coverBg=b=>{const g=TPL[b.tpl]||TPL[0];return 'linear-gradient(160deg,'+g[0]+','+g[1]+')'};
+const SLUGRE=/^[a-z0-9](?:[a-z0-9-]{1,28})[a-z0-9]$/,RESERVED=['admin','help','store','studio','sellthebook','ohk','api','www'];
+function renderMyStore(){const s=getStore();
+  if(document.activeElement!==$('#stSlug'))$('#stSlug').value=s.slug;if(document.activeElement!==$('#stName'))$('#stName').value=s.name;if(document.activeElement!==$('#stIntro'))$('#stIntro').value=s.intro;
+  $('#stColor').innerHTML=SCOL.map((c,i)=>'<label><input type="radio" name="stc" value="'+i+'"'+(i===s.color?' checked':'')+' aria-label="대표 색 '+(i+1)+'"><span style="background:'+c+'"></span></label>').join('');
+  const bks=myBooks();$('#stBooks').innerHTML=bks.map(b=>'<label class="bkrow"><input type="checkbox" data-shelf="'+esc(b.id)+'"'+(s.shelf.includes(String(b.id))?' checked':'')+'><div class="mini" style="background:'+coverBg(b)+'">'+esc(b.t)+'</div><div><b>'+esc(b.t)+(b.demo?' <span class="badge">예시</span>':'')+'</b><small>'+esc(b.size)+' · '+b.pages+'쪽 · 정가 '+won(b.price)+'</small></div></label>').join('');
+  const od=S.get('store_orders',[]);
+  $('#stOrders').innerHTML=od.length?'<table class="stack"><thead><tr><th>주문일</th><th>주문번호</th><th>도서</th><th>수량</th><th>판매 금액</th><th>인세(50%)</th><th>상태</th></tr></thead><tbody>'+od.map(o=>'<tr><td>'+esc(o.d)+'</td><td>'+esc(o.no)+'</td><td>'+esc(o.t)+'</td><td class="n">'+o.qty+'권</td><td class="n">'+won(o.amount)+'</td><td class="n">'+won(o.amount*C.roy.own)+'</td><td><span class="badge w">'+esc(o.st)+'</span></td></tr>').join('')+'</tbody></table>':'<div class="empty">아직 들어온 주문이 없습니다. 서점 주소를 독자에게 공유해 보세요.</div>'}
+function slugMsg(v){if(!v)return['영문 소문자·숫자·하이픈(-) 3~30자.',''];if(!SLUGRE.test(v))return['영문 소문자·숫자·하이픈만 쓰고, 처음과 끝은 하이픈이 아니어야 합니다(3~30자).','err'];if(RESERVED.includes(v))return['이미 예약된 주소입니다. 다른 주소를 정해 주세요.','err'];return['sellthebook.net/@'+v+' 로 열립니다.','ok']}
+$('#stSlug').addEventListener('input',e=>{const t=e.target;const v=t.value.toLowerCase().replace(/[^a-z0-9-]/g,'');if(v!==t.value)t.value=v;const[m,k]=slugMsg(v);const el=$('#stSlugMsg');el.textContent=m;el.style.color=k==='err'?'var(--err)':k==='ok'?'var(--brand)':''});
+$('#stSave').addEventListener('click',()=>{const s=getStore(),slug=$('#stSlug').value.trim(),name=$('#stName').value.trim(),er=$('#stErr');
+  const[m,k]=slugMsg(slug);if(k!=='ok'){er.textContent=slug?m:'서점 주소를 정해 주세요.';return}if(!name){er.textContent='서점 이름을 입력해 주세요.';return}
+  const c=document.querySelector('input[name=stc]:checked');s.slug=slug;s.name=name;s.intro=$('#stIntro').value.trim();s.color=c?+c.value:0;
+  s.shelf=$$('#stBooks [data-shelf]:checked').map(x=>x.dataset.shelf);S.set('store',s);er.textContent='';const b=$('#stSave');b.textContent='저장됨';setTimeout(()=>b.textContent='저장',1500)});
+$('#stCopy').addEventListener('click',async()=>{const s=getStore(),b=$('#stCopy');if(!s.slug){$('#stErr').textContent='서점 주소를 먼저 저장해 주세요.';return}try{await navigator.clipboard.writeText('https://sellthebook.net/@'+s.slug);b.textContent='복사됨'}catch(e){b.textContent='복사 실패'}setTimeout(()=>b.textContent='주소 복사',1500)});
+function renderStore(){const s=getStore(),bks=myBooks().filter(b=>s.shelf.includes(String(b.id))),col=SCOL[s.color]||SCOL[0];
+  const head=$('#stHead');head.style.background=col;
+  if(!s.slug||!s.name){head.innerHTML='<div class="wrap"><div><span class="chip">내 서점</span><h1 style="margin:12px 0 0">아직 서점을 열지 않았습니다</h1><p>서점 주소와 이름을 정하면 이 페이지가 독자에게 보이는 판매 페이지가 됩니다.</p></div><a class="btn" href="#mystore">서점 설정하기</a></div>';$('#stShelf').innerHTML='';return}
+  head.innerHTML='<div class="wrap"><div><div class="url">sellthebook.net/@'+esc(s.slug)+'</div><h1 style="margin:8px 0 0">'+esc(s.name)+'</h1>'+(s.intro?'<p>'+esc(s.intro)+'</p>':'')+'</div><div class="note" style="color:rgba(255,255,255,.75)">셀더북 내 서점 · 미리보기</div></div>';
+  $('#stShelf').innerHTML=bks.length?bks.map(b=>'<div class="bk"><div class="cvb" style="background:'+coverBg(b)+'"><span>'+esc(b.t)+'</span><small>'+esc(b.a)+'</small></div><b>'+esc(b.t)+(b.demo?' <span class="badge">예시</span>':'')+'</b><span class="note">'+esc(b.a)+' · '+esc(b.size)+' · '+b.pages+'쪽</span><span class="won">'+won(b.price)+'</span><span class="note">10권부터 주문</span><button class="btn p" type="button" data-buy="'+esc(b.id)+'" style="margin-top:6px">주문하기</button></div>').join(''):'<div class="empty" style="grid-column:1/-1">진열한 책이 없습니다.</div>'}
+function buyTotal(){const b=window.__buy,q=Math.max(MINQ,Math.round(+$('#bQty').value||MINQ));$('#bTot').textContent=won(b.price*q);return q}
+document.addEventListener('click',e=>{const bb=e.target.closest('[data-buy]');
+  if(bb){const b=myBooks().find(x=>String(x.id)===bb.dataset.buy);if(!b)return;window.__buy=b;
+    modal('<h2 id="mdT">주문하기</h2><div class="buy"><div class="cvb" style="background:'+coverBg(b)+'"><span>'+esc(b.t)+'</span><small>'+esc(b.a)+'</small></div><div><b>'+esc(b.t)+'</b><p class="note" style="margin:2px 0 8px">'+esc(b.a)+' · '+esc(b.size)+' · '+b.pages+'쪽 · 1권 '+won(b.price)+'</p><label class="f" for="bQty" style="margin-top:0">수량 (10권부터)</label><div class="qty"><button type="button" data-q="-1" aria-label="1권 줄이기">−</button><input id="bQty" type="number" min="10" max="1000" value="10" inputmode="numeric"><button type="button" data-q="1" aria-label="1권 늘리기">+</button></div></div></div>'+
+     '<div style="display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--line);margin-top:16px;padding-top:12px"><span>결제 금액 <small class="note">배송비 별도</small></span><b id="bTot" style="font-size:24px;color:var(--brand)"></b></div>'+
+     '<label class="f" for="bName">주문자 *</label><input id="bName" autocomplete="name"><label class="f" for="bTel">연락처 *</label><input id="bTel" type="tel" inputmode="tel" autocomplete="tel"><label class="f" for="bAddr">받는 주소 *</label><input id="bAddr" autocomplete="street-address"><label class="f" for="bMemo">요청 사항</label><input id="bMemo">'+
+     '<label class="f">결제 수단</label><div class="paym"><label><input type="radio" name="pm" value="카드" checked>카드</label><label><input type="radio" name="pm" value="계좌이체">계좌이체</label><label><input type="radio" name="pm" value="간편결제">간편결제</label></div>'+
+     '<label style="display:flex;gap:10px;align-items:flex-start;margin-top:16px;cursor:pointer;font-size:14px"><input type="checkbox" id="bAgree" style="width:20px;min-height:20px;margin-top:2px"><span>판매자 셀더북(OHK)에게 결제하며, 주문 후 인쇄하는 책이라 인쇄가 시작되면 취소가 어렵다는 점을 확인했습니다.</span></label>'+
+     '<p class="err" id="bErr" role="alert"></p><button class="btn p" type="button" id="bPay" style="width:100%">결제하기</button><p class="note" style="text-align:center">결제는 PG 연동 후 작동합니다. 지금은 주문 흐름만 확인할 수 있습니다.</p>');
+    buyTotal();return}
+  const qb=e.target.closest('[data-q]');if(qb){const i=$('#bQty');i.value=Math.min(1000,Math.max(MINQ,(+i.value||MINQ)+ +qb.dataset.q));buyTotal();return}
+  if(e.target.closest('#bPay')){const v=id=>$('#'+id).value.trim(),er=$('#bErr'),raw=+$('#bQty').value||0;
+    if(raw<MINQ){er.textContent='10권부터 주문할 수 있습니다.';$('#bQty').value=MINQ;buyTotal();return}
+    if(!v('bName')||!v('bTel')||!v('bAddr')){er.textContent='주문자, 연락처, 받는 주소를 입력해 주세요.';return}
+    if(!$('#bAgree').checked){er.textContent='주문 확인 항목에 동의해 주세요.';return}
+    const q=buyTotal(),b=window.__buy,d=new Date(),no='STB'+d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')+'-'+String(Math.floor(Math.random()*9000)+1000);
+    const od=S.get('store_orders',[]);od.unshift({no,d:today(),t:b.t,qty:q,amount:b.price*q,st:'결제 완료',pay:document.querySelector('input[name=pm]:checked').value});S.set('store_orders',od);counts();
+    $('#mdB').innerHTML='<h2 id="mdT">주문이 접수되었습니다</h2><p>주문번호 <b>'+no+'</b></p><p class="muted">'+esc(b.t)+' '+q+'권 · '+won(b.price*q)+'</p><p class="muted">셀더북이 인쇄해 받는 주소로 보내 드립니다. 진행 상황은 문자로 안내합니다.</p><button class="btn p" type="button" id="bDone" style="width:100%">확인</button>';$('#bDone').addEventListener('click',closeM)}});
+document.addEventListener('input',e=>{if(e.target.id==='bQty')buyTotal()});
+
+/* ---- 규격 계산기 ---- */
+$('#kSize').innerHTML=C.sizes.map(s=>'<option value="'+s.id+'"'+(s.id==='a5'?' selected':'')+'>'+s.name+' ('+s.w+'×'+s.h+'mm)</option>').join('');
+$('#qSize').innerHTML=C.sizes.map(s=>'<option>'+s.name+' ('+s.w+'×'+s.h+'mm)</option>').join('')+'<option>미정·상담</option>';
+['kSize','kPages','kWing'].forEach(id=>$('#'+id).addEventListener('input',drawSpec));
+const kSvg=$('#kSvg');
+function drawSpec(){const sz=sizeOf($('#kSize').value);let p=Math.min(800,Math.max(24,+$('#kPages').value||24));if(p%2)p++;const w=$('#kWing').value==='1';
+  const sp=spineOf(p),wg=w?C.wingW:0,B=C.bleed,TW=sz.w*2+sp+wg*2,TH=sz.h;
+  $('#kDoc').textContent=(sz.w+6)+'×'+(sz.h+6)+'mm';$('#kSp').textContent=sp+'mm';$('#kAll').textContent=coverW(sz,p,w)+'×'+(sz.h+6)+'mm';
+  const W2=kSvg.clientWidth,H2=kSvg.clientHeight;if(!W2)return;const pad=W2<520?16:30,k=Math.min((W2-pad*2)/(TW+B*2),(H2-pad*2-28)/(TH+B*2)),ox=(W2-(TW+B*2)*k)/2,oy=(H2-(TH+B*2)*k)/2+10;
+  const parts=[];if(w)parts.push(['뒷날개',wg,'#d6d8dc']);parts.push(['뒤표지',sz.w,'#e9eaec'],['책등',sp,'#111111'],['앞표지',sz.w,'#017cb7']);if(w)parts.push(['앞날개',wg,'#d6d8dc']);
+  let x=ox+B*k,h='<rect x="'+ox+'" y="'+oy+'" width="'+(TW+B*2)*k+'" height="'+(TH+B*2)*k+'" fill="none" stroke="currentColor" stroke-opacity=".35"/>';
+  parts.forEach(([n,mm,c])=>{const pw=mm*k;h+='<rect x="'+x+'" y="'+(oy+B*k)+'" width="'+pw+'" height="'+TH*k+'" fill="'+c+'"/>';
+    const dark=c==='#017cb7'||c==='#111111',fs=W2<520?11:13;
+    if(pw>34)h+='<text x="'+(x+pw/2)+'" y="'+(oy+B*k+TH*k/2)+'" text-anchor="middle" font-size="'+fs+'" font-weight="700" fill="'+(dark?'#fff':'#111')+'">'+n+'</text><text x="'+(x+pw/2)+'" y="'+(oy+B*k+TH*k/2+fs+4)+'" text-anchor="middle" font-size="'+(fs-1)+'" fill="'+(dark?'#fff':'#5f6368')+'">'+mm+'mm</text>';
+    x+=pw});
+  h+='<rect x="'+(ox+B*k)+'" y="'+(oy+B*k)+'" width="'+TW*k+'" height="'+TH*k+'" fill="none" stroke="currentColor" stroke-dasharray="5 4"/>';
+  h+='<text x="'+ox+'" y="'+(oy-8)+'" font-size="12" fill="currentColor">전체 '+coverW(sz,p,w)+' × '+(sz.h+6)+'mm (재단 여유 포함)</text>';
+  if(sp*k<=34)h+='<text x="'+(ox+B*k+(wg+sz.w+sp/2)*k)+'" y="'+(oy+B*k+TH*k+18)+'" text-anchor="middle" font-size="12" fill="currentColor">책등 '+sp+'mm</text>';
+  kSvg.innerHTML=h}
+const kRo=new ResizeObserver(drawSpec);kRo.observe(kSvg);
+
+/* ---- 도움말 ---- */
+function renderNotice(){$('#noticeList').innerHTML=postList(NOTICE)}
+function renderHelp(){$('#startTiles').innerHTML=START.map((s,i)=>'<button type="button" data-faq="'+s.c+'"><small>'+(i+1)+'</small><b>'+esc(s.k)+'</b></button>').join('');
+  $('#cNotice').innerHTML=postList(NOTICE.slice(0,3));const lq=S.get('qa_lounge',[]).slice(0,3);$('#cFree').innerHTML=lq.length?lq.map(p=>'<a href="#lounge"><span>'+esc(p.t)+'</span><time>'+(p.r.length?'답변 완료':'답변 대기')+'</time></a>').join(''):'<div class="empty">첫 질문을 남겨 보세요.</div>'}
+function renderFaq(){const cs=['전체',...new Set(FAQ.map(f=>f.c))];if(!cs.includes(faqC))faqC='전체';
+  $('#faqCat').innerHTML=cs.map(c=>'<button type="button" class="btn'+(c===faqC?' p':'')+'" data-fc="'+c+'">'+c+'</button>').join('');
+  $('#faqList').innerHTML=postList(FAQ.filter(f=>faqC==='전체'||f.c===faqC).map(f=>({t:f.q,d:f.c,b:f.a,open:faqC!=='전체'})))}
+$('#faqCat').addEventListener('click',e=>{const b=e.target.closest('[data-fc]');if(b){faqC=b.dataset.fc;renderFaq()}});
+function renderAsk(){$('#askList').innerHTML=postList(S.get('ask',[]).map(a=>({...a,badge:'<span class="badge w">답변 준비 중</span><span class="badge">'+esc(a.c)+'</span>'})),{empty:'남긴 문의가 없습니다.'})}
+$('#aGo').addEventListener('click',()=>{const t=$('#aTitle').value.trim(),b=$('#aBody').value.trim();if(!t||!b){$('#aErr').textContent='제목과 내용을 입력해 주세요.';return}
+  const a=S.get('ask',[]);a.unshift({t,b,c:$('#aCat').value,d:today()});S.set('ask',a);$('#askForm').reset();$('#aErr').textContent='';renderAsk()});
+/* ---- 질문·답변 게시판 (이미지 첨부) ---- */
+const MAXIMG=4,openQ={};
+const imgOk=s=>typeof s==='string'&&/^data:image\/(jpeg|png|webp);base64,/.test(s);
+const thumbs=(arr,rm)=>arr&&arr.length?'<div class="thumbs">'+arr.filter(imgOk).map((s,i)=>'<figure><img src="'+s+'" alt="첨부 이미지 '+(i+1)+'" data-zoom>'+(rm?'<button type="button" class="rm" data-rm="'+i+'" aria-label="이미지 '+(i+1)+' 빼기">×</button>':'')+'</figure>').join('')+'</div>':'';
+function toImg(f){return new Promise((res,rej)=>{if(!/^image\//.test(f.type))return rej(new Error('type'));const u=URL.createObjectURL(f),im=new Image();
+  im.onload=()=>{const s=Math.min(1,1000/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',.72))};
+  im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('load'))};im.src=u})}
+function save(k,v){try{localStorage.setItem('stb_'+k,JSON.stringify(v));return true}catch(e){return false}}
+const maskName=n=>{n=String(n||'').trim();return !n?'회원':n.length<=2?n[0]+'*':n[0]+'*'.repeat(n.length-2)+n[n.length-1]};
+const LEADN=120;
+function renderBoard(name){const box=$('[data-board="'+name+'"]'),list=S.get('qa_'+name,[]),o=openQ[name]||(openQ[name]=new Set()),gate=name==='lounge',m=getMember(),lock=gate&&!m;
+  box.innerHTML='<form class="card qform" hidden onsubmit="return false"><label class="f" for="qt_'+name+'" style="margin-top:0">제목 *</label><input id="qt_'+name+'" class="qt" maxlength="80"><label class="f" for="qb_'+name+'">내용 *</label><textarea id="qb_'+name+'" class="qb" rows="5" maxlength="3000"></textarea><label class="f" for="qi_'+name+'">이미지 첨부 (최대 '+MAXIMG+'장)</label><input id="qi_'+name+'" type="file" class="qi" accept="image/*" multiple><div class="prev"></div>'+(gate?'<p class="qnote">질문 제목과 첫머리는 검색 결과에 노출될 수 있습니다. 원고 본문, 연락처 같은 개인 정보는 적지 말아 주세요.</p>':'')+'<p class="err" role="alert"></p><div class="qrow"><button class="btn p qgo" type="button">등록</button><button class="btn qcancel" type="button">취소</button></div></form>'+
+   (list.length?list.map((p,i)=>{const done=p.r&&p.r.length,op=o.has(i),b=String(p.b||''),lead=gate?b.slice(0,LEADN):b,rest=gate?b.slice(LEADN):'';
+     const reps=(p.r||[]).map(r=>'<div class="qrep"><span class="chip">답변</span> <span class="note">'+(gate&&r.a?esc(maskName(r.a))+' · ':'')+esc(r.d)+'</span><p>'+esc(r.b)+'</p>'+thumbs(r.imgs)+'</div>').join('');
+     const rf='<div class="qrf"><label class="f" for="rb_'+name+i+'">답변 남기기</label><textarea id="rb_'+name+i+'" class="rb" rows="3" maxlength="3000"></textarea><label class="f" for="ri_'+name+i+'">이미지 첨부 (최대 '+MAXIMG+'장)</label><input id="ri_'+name+i+'" type="file" class="ri" accept="image/*" multiple><div class="prev"></div><p class="err" role="alert"></p><button class="btn p rgo" type="button" style="margin-top:10px">답변 등록</button></div>';
+     return '<div class="qpost'+(lock?' gated':'')+'" data-i="'+i+'"><button type="button" class="qhead" aria-expanded="'+op+'"><span><span class="badge '+(done?'d':'w')+'">'+(done?'답변 완료':'답변 대기')+'</span>'+esc(p.t)+(p.imgs&&p.imgs.length?' <span class="note">· 사진 '+p.imgs.length+'</span>':'')+'</span><span class="meta">'+esc(p.d)+(done?' · 답변 '+p.r.length:'')+'</span></button><div class="qbody"'+(op?'':' hidden')+'>'+
+      (gate?'<p class="qwho">'+esc(maskName(p.a))+'</p><p class="qtext'+(rest?' qlead':'')+'">'+esc(lead)+'</p><div class="paywall">'+(rest?'<p class="qtext">'+esc(rest)+'</p>':'')+thumbs(p.imgs)+reps+rf+'</div>'+
+        '<div class="qgate"><b>회원에게 공개된 글입니다</b><span class="muted">회원가입하면 질문 전체와 답변'+(done?' '+p.r.length+'개':'')+'를 볼 수 있습니다.</span><div class="qrow"><button class="btn p" type="button" data-open="join">회원가입</button><button class="btn" type="button" data-open="login">로그인</button></div></div>'
+       :'<p class="qtext">'+esc(b)+'</p>'+thumbs(p.imgs)+reps+rf)+'</div></div>'}).join('')
+   :'<div class="empty">아직 질문이 없습니다. 첫 질문을 남겨 보세요.</div>');
+  if(gate)ldLounge(list)}
+/* 검색엔진용 구조화 데이터: 회원 전용 부분(.paywall)을 구글에 알림 — 클로킹과 구분 */
+function ldLounge(list){let s=document.getElementById('ldLounge');if(!s){s=document.createElement('script');s.type='application/ld+json';s.id='ldLounge';document.head.appendChild(s)}
+  s.textContent=JSON.stringify({'@context':'https://schema.org','@graph':list.slice(0,30).map(p=>({'@type':'DiscussionForumPosting',headline:String(p.t||'').slice(0,110),text:String(p.b||''),author:{'@type':'Person',name:maskName(p.a)},datePublished:String(p.d||'').replace(/\./g,'-'),commentCount:(p.r||[]).length,isAccessibleForFree:false,hasPart:{'@type':'WebPageElement',isAccessibleForFree:false,cssSelector:'.paywall'}}))}).replace(/</g,'\\u003c')}
+const holder=el=>el.closest('.qform,.qrf');
+function drawPrev(h){h.querySelector('.prev').innerHTML=thumbs(h._imgs||[],true)}
+document.addEventListener('click',async e=>{
+  const nw=e.target.closest('[data-qnew]');if(nw){if(nw.dataset.qnew==='lounge'&&!getMember()){modal(AUTHF.join);return}const f=$('[data-board="'+nw.dataset.qnew+'"] .qform');f.hidden=false;f.querySelector('.qt').focus();return}
+  const z=e.target.closest('img[data-zoom]');if(z){modal('<h2 id="mdT" style="font-size:18px">첨부 이미지</h2><img class="qimg" src="'+(imgOk(z.getAttribute('src'))?z.getAttribute('src'):'')+'" alt="첨부 이미지 크게 보기">');return}
+  const board=e.target.closest('[data-board]');if(!board)return;const name=board.dataset.board;
+  const rm=e.target.closest('[data-rm]');if(rm){const h=holder(rm);h._imgs.splice(+rm.dataset.rm,1);drawPrev(h);return}
+  if(e.target.closest('.qcancel')){renderBoard(name);return}
+  const hd=e.target.closest('.qhead');if(hd){const i=+hd.closest('.qpost').dataset.i,o=openQ[name];o.has(i)?o.delete(i):o.add(i);const b=hd.nextElementSibling;b.hidden=!b.hidden;hd.setAttribute('aria-expanded',String(!b.hidden));return}
+  const list=S.get('qa_'+name,[]);
+  if(e.target.closest('.qgo')){const f=e.target.closest('.qform'),t=f.querySelector('.qt').value.trim(),b=f.querySelector('.qb').value.trim(),er=f.querySelector('.err');
+    if(!t||!b){er.textContent='제목과 내용을 입력해 주세요.';return}
+    const me=getMember();if(name==='lounge'&&!me){modal(AUTHF.join);return}list.unshift({t,b,d:today(),imgs:f._imgs||[],r:[],a:me?me.name:''});
+    if(!save('qa_'+name,list)){er.textContent='브라우저 저장 공간이 부족합니다. 이미지 수를 줄여 다시 등록해 주세요.';return}
+    openQ[name]=new Set([...openQ[name]].map(x=>x+1));renderBoard(name);return}
+  if(e.target.closest('.rgo')){const h=e.target.closest('.qrf'),i=+h.closest('.qpost').dataset.i,b=h.querySelector('.rb').value.trim(),er=h.querySelector('.err');
+    if(!b){er.textContent='답변 내용을 입력해 주세요.';return}
+    const me=getMember();if(name==='lounge'&&!me){modal(AUTHF.join);return}(list[i].r=list[i].r||[]).push({b,d:today(),imgs:h._imgs||[],a:me?me.name:''});
+    if(!save('qa_'+name,list)){er.textContent='브라우저 저장 공간이 부족합니다. 이미지 수를 줄여 다시 등록해 주세요.';return}
+    openQ[name].add(i);renderBoard(name)}});
+document.addEventListener('change',async e=>{const inp=e.target.closest('.qi,.ri');if(!inp)return;const h=holder(inp),er=h.querySelector('.err');h._imgs=h._imgs||[];er.textContent='';
+  const files=[...inp.files];inp.value='';const room=MAXIMG-h._imgs.length;if(files.length>room)er.textContent='이미지는 최대 '+MAXIMG+'장까지 첨부할 수 있습니다.';
+  for(const f of files.slice(0,Math.max(0,room))){try{h._imgs.push(await toImg(f))}catch(x){er.textContent='이미지 파일만 첨부할 수 있습니다.'}}
+  drawPrev(h)});
+
+/* ---- 기관 출판 견적 ---- */
+$('#qWork').innerHTML=['원고 집필·대필','편집·교정','표지 디자인','본문 디자인','인쇄·제본만','배송'].map(w=>'<label><input type="checkbox" value="'+w+'"><b>'+w+'</b></label>').join('');
+$('#qGo').addEventListener('click',()=>{const v=id=>$('#'+id).value.trim();
+  if(!v('qOrg')||!v('qName')||!v('qTel')){$('#qErr').textContent='기관·회사명, 담당자, 연락처를 입력해 주세요.';return}
+  if(v('qQty')&&+v('qQty')<10){$('#qErr').textContent='인쇄는 10권부터 가능합니다.';return}$('#qErr').textContent='';
+  const work=$$('#qWork input:checked').map(i=>i.value).join(', ')||'미선택';
+  const txt=['[셀더북 기관 출판 견적 문의]','기관·회사명: '+v('qOrg'),'담당자: '+v('qName'),'연락처: '+v('qTel'),'이메일: '+(v('qMail')||'-'),'도서 종류: '+v('qKind'),'판형: '+v('qSize'),'예상 면수: '+(v('qPages')?v('qPages')+'쪽':'-'),'부수: '+(v('qQty')?v('qQty')+'부':'-'),'희망 납품일: '+(v('qDate')||'-'),'ISBN: '+v('qIsbn'),'필요한 작업: '+work,'요청 사항: '+(v('qMemo')||'-')].join('\n');
+  $('#qTxt').textContent=txt;$('#qOut').hidden=false;$('#qOut').scrollIntoView({block:'nearest'})});
+$('#qCopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('#qTxt').textContent);$('#qCopy').textContent='복사됨'}catch(e){$('#qCopy').textContent='복사 실패: 직접 선택해 복사하세요'}setTimeout(()=>$('#qCopy').textContent='문의서 복사',2000)});
+
+/* ---- 모달 ---- */
+const ov=$('#ov');let lastF=null;
+function modal(html){lastF=document.activeElement;$('#mdB').innerHTML=html;ov.hidden=false;$('#mdX').focus()}
+function closeM(){ov.hidden=true;if(lastF)lastF.focus()}
+$('#mdX').addEventListener('click',closeM);ov.addEventListener('click',e=>{if(e.target===ov)closeM()});addEventListener('keydown',e=>{if(e.key==='Escape'&&!ov.hidden)closeM()});
+const AUTHF={login:'<h2 id="mdT">셀더북 로그인</h2><label class="f" for="lId">이메일</label><input id="lId" type="email" autocomplete="username"><label class="f" for="lPw">비밀번호</label><input id="lPw" type="password" autocomplete="current-password"><p class="err" id="aErr2" role="alert"></p><button class="btn p" type="button" style="width:100%" id="lGo">로그인</button><div style="display:grid;gap:8px;margin-top:10px"><button class="btn" type="button" data-demo>카카오로 시작하기</button><button class="btn" type="button" data-demo>네이버로 시작하기</button></div><p class="note" style="text-align:center">아직 회원이 아니라면 <a href="#" data-open="join">회원가입</a></p><p class="note" id="demoMsg" role="status"></p>',
+ join:'<h2 id="mdT">회원가입</h2><p class="note" style="margin-top:0">가입하면 AI 문체 점검을 무료로 이용할 수 있습니다.</p><label class="f" for="jName">이름(필명) *</label><input id="jName" autocomplete="name" maxlength="20"><label class="f" for="jMail">이메일 *</label><input id="jMail" type="email" autocomplete="email"><label class="f" for="jPw">비밀번호 * <small class="note">8자 이상</small></label><input id="jPw" type="password" autocomplete="new-password"><div style="margin-top:14px;display:grid;gap:8px"><label style="display:flex;gap:8px"><input type="checkbox" id="jA1" style="width:20px;min-height:20px"> 이용약관 동의 (필수) <a href="#terms" class="note">보기</a></label><label style="display:flex;gap:8px"><input type="checkbox" id="jA2" style="width:20px;min-height:20px"> 개인정보 수집·이용 동의 (필수) <a href="#privacy" class="note">보기</a></label><label style="display:flex;gap:8px"><input type="checkbox" style="width:20px;min-height:20px"> 출판 소식 받기 (선택)</label></div><p class="err" id="aErr2" role="alert"></p><button class="btn p" type="button" style="width:100%" id="jGo">가입하기</button><p class="note" id="demoMsg" role="status"></p>'};
+/* ---- 회원(데모): 서버 연동 전까지 이 브라우저에 로그인 상태만 기억. 비밀번호는 저장하지 않음 ---- */
+const getMember=()=>{const m=S.get('member',null);return m&&m.name?m:null};
+const MAILRE=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+function renderAuth(){const m=getMember();
+  $('#acct').innerHTML=m?'<span class="who">'+esc(m.name)+'님</span><button class="btn" type="button" data-logout>로그아웃</button>':'<button class="btn" data-open="login">로그인</button><button class="btn p" data-open="join">회원가입</button>';
+  $('#guestBar').innerHTML=m?'<span>'+esc(m.name)+'님으로 로그인했습니다. 회원 기능은 서버 연동 전이라 작성한 내용이 이 브라우저에만 저장됩니다.</span>':'<span>지금은 둘러보기 화면입니다. 작성한 내용은 이 브라우저에만 임시로 저장됩니다.</span><button class="btn p" data-open="login">로그인</button>';
+  $$('[data-checker]').forEach(box=>{if(!box.querySelector('.ck-lock'))box.insertAdjacentHTML('afterbegin','<div class="ck-lock"><b>회원 전용 기능입니다</b><span class="muted">회원가입하면 AI 문체 점검을 무료로 이용할 수 있습니다.</span><div class="qrow"><button class="btn p" type="button" data-open="join">회원가입</button><button class="btn" type="button" data-open="login">로그인</button></div></div>');
+    box.classList.toggle('locked',!m);box.querySelectorAll('.ck-in,.ck-go,.ck-sample').forEach(el=>el.disabled=!m)});
+  if($('[data-board="lounge"]'))renderBoard('lounge')}
+function signIn(name,email){S.set('member',{name,email});closeM();renderAuth()}
+document.addEventListener('click',e=>{const o=e.target.closest('[data-open]');if(o){e.preventDefault();modal(AUTHF[o.dataset.open]);return}
+  const d=e.target.closest('[data-demo]');if(d){const m=$('#demoMsg');if(m)m.textContent='카카오·네이버 로그인은 연동 후 작동합니다.'}
+  if(e.target.closest('[data-logout]')){try{localStorage.removeItem('stb_member')}catch(x){}renderAuth();return}
+  if(e.target.closest('#jGo')){const n=$('#jName').value.trim(),em=$('#jMail').value.trim(),pw=$('#jPw').value,er=$('#aErr2');
+    if(!n||!em||!pw){er.textContent='이름, 이메일, 비밀번호를 입력해 주세요.';return}if(!MAILRE.test(em)){er.textContent='이메일 형식을 확인해 주세요.';return}if(pw.length<8){er.textContent='비밀번호는 8자 이상이어야 합니다.';return}
+    if(!$('#jA1').checked||!$('#jA2').checked){er.textContent='필수 약관에 동의해 주세요.';return}signIn(n,em);return}
+  if(e.target.closest('#lGo')){const em=$('#lId').value.trim(),pw=$('#lPw').value,er=$('#aErr2');
+    if(!MAILRE.test(em)||!pw){er.textContent='이메일과 비밀번호를 입력해 주세요.';return}signIn(em.split('@')[0],em);return}
+  if(e.target.closest('#mdB a[href^="#"]:not([data-open])'))closeM()});
+renderAuth();
+route();
+}
+</script>
+</body>
+</html>

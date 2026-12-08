@@ -1,0 +1,8 @@
+{
+  // 셀더북 사이트 — Cloudflare Workers 정적 자산 배포 설정
+  "name": "sellthebook",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./public"
+  }
+}
