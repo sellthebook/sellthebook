@@ -313,22 +313,45 @@ mark.ck{background:var(--hl);color:inherit;border-radius:3px;padding:0 2px}
 <div class="area">
   <nav class="side" aria-label="출판하기 메뉴">
     <h4>출판</h4>
-    <a href="#studio" data-p="studio">출판 현황</a>
-    <a href="#new-paper" data-p="new-paper">종이책 출판</a>
-    <a href="#drafts" data-p="drafts">작성 중인 책 <span class="cnt" id="cTemp" hidden></span></a>
-    <h4>관리</h4>
-    <a href="#progress" data-p="progress">진행 상황 <span class="cnt" id="cRev" hidden></span></a>
-    <a href="#mystore" data-p="mystore">내 서점 <span class="cnt" id="cStore" hidden></span></a>
-    <a href="#books" data-p="books">출간 도서</a>
-    <h4>정산</h4>
-    <a href="#sales" data-p="sales">판매·인세</a>
-    <a href="#settle" data-p="settle">정산 내역</a>
+    <a href="#studio" data-p="guest" class="g-only">출판 안내</a>
+    <a href="#studio" data-p="studio" class="m-only">출판 현황</a>
+    <a href="#new-paper" data-p="new-paper" class="m-only">종이책 출판</a>
+    <a href="#drafts" data-p="drafts" class="m-only">작성 중인 책 <span class="cnt" id="cTemp" hidden></span></a>
+    <h4 class="m-only">관리</h4>
+    <a href="#progress" data-p="progress" class="m-only">진행 상황 <span class="cnt" id="cRev" hidden></span></a>
+    <a href="#mystore" data-p="mystore" class="m-only">내 서점 <span class="cnt" id="cStore" hidden></span></a>
+    <a href="#books" data-p="books" class="m-only">출간 도서</a>
+    <h4 class="m-only">정산</h4>
+    <a href="#sales" data-p="sales" class="m-only">판매·인세</a>
+    <a href="#settle" data-p="settle" class="m-only">정산 내역</a>
     <h4>도구</h4>
     <a href="#calc" data-p="calc">규격 계산기</a>
-    <a href="#requests" data-p="requests">편집 의뢰 내역 <span class="cnt" id="cOrd" hidden></span></a>
+    <a href="#pricing" class="g-only">견적 내기</a>
+    <a href="#requests" data-p="requests" class="m-only">편집 의뢰 내역 <span class="cnt" id="cOrd" hidden></span></a>
   </nav>
   <div>
     <div class="guest" id="guestBar"><span>지금은 둘러보기 화면입니다. 작성한 내용은 이 브라우저에만 임시로 저장됩니다.</span><button class="btn p" data-open="login">로그인</button></div>
+
+    <div class="pane" id="p-guest" hidden>
+      <h1>출판하기</h1>
+      <p class="lead" style="margin-top:0">회원가입하면 원고를 올려 바로 책 출판을 시작할 수 있습니다. 가입과 AI 문체 점검, 에디터 기본 검토는 무료입니다.</p>
+      <div class="qrow" style="margin:20px 0 32px"><button class="btn p" type="button" data-open="join">무료로 회원가입</button><button class="btn" type="button" data-open="login">로그인</button></div>
+      <h3>출판은 이렇게 진행됩니다</h3>
+      <ol class="gsteps">
+        <li><b>책 정보</b><span>제목, 저자, 판형을 정합니다.</span></li>
+        <li><b>인쇄 사양</b><span>흑백·컬러와 표지 사양을 고릅니다.</span></li>
+        <li><b>파일 준비</b><span>원고와 표지를 올리거나 디자인을 맡깁니다.</span></li>
+        <li><b>원고 점검</b><span>AI 문체 점검과 에디터 기본 검토를 받습니다.</span></li>
+        <li><b>판매 설정</b><span>정가와 판매처를 정합니다.</span></li>
+        <li><b>검토·신청</b><span>최종 확인 후 출판을 신청합니다.</span></li>
+      </ol>
+      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));margin-top:28px">
+        <div class="card"><span class="chip">종이책</span><h3 style="margin-top:10px">10권부터 인쇄</h3><p class="muted">250쪽 기준 1도 흑백 7,000원, 4도 컬러 9,000원입니다. (부가세 별도)</p></div>
+        <div class="card"><span class="chip">전자책</span><h3 style="margin-top:10px">전자책은 무료</h3><p class="muted">종이책을 출판하면 전자책을 무료로 함께 만들어 드립니다.</p></div>
+        <div class="card"><span class="chip">내 서점</span><h3 style="margin-top:10px">나만의 판매 페이지</h3><p class="muted">고유 주소로 서점을 열고 독자에게 직접 판매합니다. 인세 50%.</p></div>
+      </div>
+      <p class="muted" style="margin-top:28px">가입 전에 비용부터 알아보시려면 <a href="#pricing">견적 내기</a>에서 계산해 보세요.</p>
+    </div>
 
     <div class="pane" id="p-studio">
       <h1>출판 현황</h1>
@@ -347,6 +370,8 @@ mark.ck{background:var(--hl);color:inherit;border-radius:3px;padding:0 2px}
 
 <style>
 .wz-tabs{display:flex;gap:6px;overflow-x:auto;margin:16px 0 20px;padding:0 0 4px;list-style:none}.wz-tabs li{flex:none}.wz-tabs button{white-space:nowrap}.wz-tabs button{flex:none;min-height:44px;border:1px solid var(--line);background:var(--bg);color:var(--mute);border-radius:99px;padding:0 14px;font:600 14px var(--ff);cursor:pointer}.wz-tabs button.on{background:var(--key);border-color:var(--key);color:#fff}.wz-tabs button.done{color:var(--brand);border-color:var(--brand)}
+.gsteps{list-style:none;counter-reset:g;padding:0;margin:14px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:10px}.gsteps li{counter-increment:g;border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:4px}.gsteps li::before{content:counter(g);font-weight:800;color:var(--brand);font-size:14px}.gsteps span{color:var(--mute);font-size:14px}
+body:not(.is-member) .side .m-only,body.is-member .side .g-only{display:none}
 .wz{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:24px;align-items:start}
 .opt{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}.opt label{position:relative;display:block;border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer;min-height:64px}.opt input{position:absolute;opacity:0;pointer-events:none}.opt label:has(input:checked){border-color:var(--key);background:var(--brand2)}.opt label:has(input:disabled){opacity:.45;cursor:not-allowed}.opt b{display:block}.opt small{color:var(--mute);font-size:13px}.opt label:has(input:focus-visible){outline:3px solid var(--brand)}
 .q{font-weight:700;margin:22px 0 10px;font-size:17px}.q:first-child{margin-top:0}
@@ -781,7 +806,7 @@ const SIMPLE={home:'v-home',intro:'v-intro',humantouch:'v-humantouch',design:'v-
 let faqC='전체';
 function route(){
   const h=(location.hash||'#home').slice(1);let view='v-home',g='',pane=null;
-  if(STUDIO.includes(h)){view='v-studio';g='studio';pane=h}else if(HELP.includes(h)){view='v-help';g='help';pane=h}else if(SIMPLE[h]){view=SIMPLE[h];g=h==='quote'?'org':h}
+  if(STUDIO.includes(h)){view='v-studio';g='studio';pane=h;if(!getMember()&&h!=='calc')pane='guest'}else if(HELP.includes(h)){view='v-help';g='help';pane=h}else if(SIMPLE[h]){view=SIMPLE[h];g=h==='quote'?'org':h}
   $$('.view').forEach(v=>v.hidden=v.id!==view);
   $$('.gnb a').forEach(a=>a.classList.toggle('on',a.dataset.g===g));
   if(pane){const sec=$('#'+view);sec.querySelectorAll('.pane').forEach(p=>p.hidden=p.id!=='p-'+pane);sec.querySelectorAll('.side a').forEach(a=>a.classList.toggle('on',a.dataset.p===pane))}
@@ -1073,14 +1098,14 @@ const AUTHF={login:'<h2 id="mdT">셀더북 로그인</h2><label class="f" for="l
  join:'<h2 id="mdT">회원가입</h2><p class="note" style="margin-top:0">가입하면 AI 문체 점검을 무료로 이용할 수 있습니다.</p><label class="f" for="jName">이름(필명) *</label><input id="jName" autocomplete="name" maxlength="20"><label class="f" for="jMail">이메일 *</label><input id="jMail" type="email" autocomplete="email"><label class="f" for="jPw">비밀번호 * <small class="note">8자 이상</small></label><input id="jPw" type="password" autocomplete="new-password"><div style="margin-top:14px;display:grid;gap:8px"><label style="display:flex;gap:8px"><input type="checkbox" id="jA1" style="width:20px;min-height:20px"> 이용약관 동의 (필수) <a href="#terms" class="note">보기</a></label><label style="display:flex;gap:8px"><input type="checkbox" id="jA2" style="width:20px;min-height:20px"> 개인정보 수집·이용 동의 (필수) <a href="#privacy" class="note">보기</a></label><label style="display:flex;gap:8px"><input type="checkbox" id="jA3" style="width:20px;min-height:20px"> 출판 소식 받기 (선택)</label></div><p class="err" id="aErr2" role="alert"></p><button class="btn p" type="button" style="width:100%" id="jGo">가입하기</button><p class="note" id="demoMsg" role="status"></p>'};
 /* ---- 회원: 서버(/api)가 있으면 서버 회원, 없으면(미리보기) 이 브라우저에 로그인 상태만 기억 ---- */
 const getMember=()=>{if(API)return ME;const m=S.get('member',null);return m&&m.name?m:null};
-function renderAuth(){const m=getMember();
+function renderAuth(){const m=getMember();document.body.classList.toggle('is-member',!!m);$('#guestBar').hidden=!m;
   $('#acct').innerHTML=m?'<span class="who">'+esc(m.name)+'님</span><button class="btn" type="button" data-logout>로그아웃</button>':'<button class="btn" data-open="login">로그인</button><button class="btn p" data-open="join">회원가입</button>';
   $('#guestBar').innerHTML=API?(m?'<span>'+esc(m.name)+'님으로 로그인했습니다. 출판 신청과 내 서점은 정식 오픈 전 미리보기라 작성한 내용이 이 브라우저에만 저장됩니다.</span>':'<span>지금은 둘러보기 화면입니다. 출판 신청과 내 서점은 정식 오픈 전 미리보기입니다.</span><button class="btn p" data-open="login">로그인</button>')
     :(m?'<span>'+esc(m.name)+'님으로 로그인했습니다. 회원 기능은 서버 연동 전이라 작성한 내용이 이 브라우저에만 저장됩니다.</span>':'<span>지금은 둘러보기 화면입니다. 작성한 내용은 이 브라우저에만 임시로 저장됩니다.</span><button class="btn p" data-open="login">로그인</button>');
   $$('[data-checker]').forEach(box=>{if(!box.querySelector('.ck-lock'))box.insertAdjacentHTML('afterbegin','<div class="ck-lock"><b>회원 전용 기능입니다</b><span class="muted">회원가입하면 AI 문체 점검을 무료로 이용할 수 있습니다.</span><div class="qrow"><button class="btn p" type="button" data-open="join">회원가입</button><button class="btn" type="button" data-open="login">로그인</button></div></div>');
     box.classList.toggle('locked',!m);box.querySelectorAll('.ck-in,.ck-go,.ck-sample').forEach(el=>el.disabled=!m)});
   refreshPane()}
-function refreshPane(){const h=(location.hash||'#home').slice(1);if(h==='lounge'||h==='pubinfo')renderBoard(h);else if(h==='ask')renderAsk();else if(h==='help')renderHelp()}
+function refreshPane(){const h=(location.hash||'#home').slice(1);if(STUDIO.includes(h)){route();return}if(h==='lounge'||h==='pubinfo')renderBoard(h);else if(h==='ask')renderAsk();else if(h==='help')renderHelp()}
 function signIn(name,email){S.set('member',{name,email});closeM();renderAuth()}
 function authDone(j){ME=j.member||null;closeM();renderAuth()}
 document.addEventListener('click',e=>{const o=e.target.closest('[data-open]');if(o){e.preventDefault();modal(AUTHF[o.dataset.open]);return}
