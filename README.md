@@ -6,3 +6,5 @@
 - `wrangler.jsonc` — Cloudflare Workers 배포 설정
 
 main 브랜치에 올라오면 Cloudflare가 자동으로 sellthebook.net에 배포합니다.
+
+수정 이력은 이 저장소의 커밋 기록에서 확인할 수 있습니다.
