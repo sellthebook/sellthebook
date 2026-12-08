@@ -549,7 +549,7 @@ mark.ck{background:var(--hl);color:inherit;border-radius:3px;padding:0 2px}
           <label class="f" for="aCat">분류</label><select id="aCat"><option>종이책</option><option>전자책</option><option>휴먼터치·편집기획</option><option>표지·내지 디자인</option><option>인쇄·배송</option><option>ISBN·납본</option><option>인세·정산</option><option>기타</option></select>
           <label class="f" for="aTitle">제목 *</label><input id="aTitle" maxlength="80">
           <label class="f" for="aBody">내용 *</label><textarea id="aBody" rows="6" maxlength="2000"></textarea>
-          <p class="err" id="aErr" role="alert"></p><button class="btn p" type="button" id="aGo">문의 등록</button></form>
+          <div id="aGuest" hidden><label class="f" for="aName">이름 *</label><input id="aName" maxlength="20" autocomplete="name"><label class="f" for="aMail">답변 받을 이메일 *</label><input id="aMail" type="email" autocomplete="email"><label style="display:flex;gap:8px;margin-top:12px"><input type="checkbox" id="aAgree" style="width:20px;min-height:20px"> 개인정보 수집·이용 동의 (필수) <a href="#privacy" class="note">보기</a></label></div><p class="err" id="aErr" role="alert"></p><p class="note" id="aOk" role="status"></p><button class="btn p" type="button" id="aGo">문의 등록</button></form>
         <div><div class="card" style="background:var(--soft);border:0"><h3>상담 안내</h3><p style="margin:0">대표전화 <a href="tel:18009386">1800-9386</a><br>이메일 <a href="mailto:soaprecord@gmail.com">soaprecord@gmail.com</a><br>상담 시간 <mark class="tbd">입력 필요</mark></p><p class="note" style="margin-bottom:0"><a href="#guide">출판 가이드</a>에 자주 묻는 내용을 정리해 두었습니다.</p></div>
         <h3 style="margin-top:24px">내 문의</h3><div id="askList"></div></div>
       </div>
@@ -651,6 +651,11 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const won=n=>Math.round(n).toLocaleString('ko-KR')+'원';
 const up100=n=>Math.ceil(n/100)*100;
 const S={get(k,d){try{const v=localStorage.getItem('stb_'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('stb_'+k,JSON.stringify(v))}catch(e){}}};
+const MAILRE=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+let API=false,ME=null;
+async function api(path,body){const o=body===undefined?{credentials:'same-origin'}:{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify(body)};
+  let r;try{r=await fetch('/api'+path,o)}catch(e){throw new Error('서버에 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요.')}
+  let j=null;try{j=await r.json()}catch(e){}if(!r.ok)throw new Error((j&&j.error)||'요청을 처리하지 못했습니다. 잠시 뒤 다시 시도해 주세요.');return j}
 const today=()=>{const d=new Date();return d.getFullYear()+'.'+String(d.getMonth()+1).padStart(2,'0')+'.'+String(d.getDate()).padStart(2,'0')};
 const sizeOf=id=>C.sizes.find(s=>s.id===id)||C.sizes[1];
 const spineOf=p=>Math.round((p*C.sheet+C.coverMm)*10)/10;
@@ -967,17 +972,26 @@ const kRo=new ResizeObserver(drawSpec);kRo.observe(kSvg);
 /* ---- 도움말 ---- */
 function renderNotice(){$('#noticeList').innerHTML=postList(NOTICE)}
 function renderHelp(){$('#startTiles').innerHTML=START.map((s,i)=>'<button type="button" data-faq="'+s.c+'"><small>'+(i+1)+'</small><b>'+esc(s.k)+'</b></button>').join('');
-  $('#cNotice').innerHTML=postList(NOTICE.slice(0,3));const lq=S.get('qa_lounge',[]).slice(0,3);$('#cFree').innerHTML=lq.length?lq.map(p=>'<a href="#lounge"><span>'+esc(p.t)+'</span><time>'+(p.r.length?'답변 완료':'답변 대기')+'</time></a>').join(''):'<div class="empty">첫 질문을 남겨 보세요.</div>'}
+  $('#cNotice').innerHTML=postList(NOTICE.slice(0,3));loadBoard('lounge').then(l=>{const lq=l.slice(0,3);$('#cFree').innerHTML=lq.length?lq.map(p=>'<a href="#lounge"><span>'+esc(p.t)+'</span><time>'+(p.rc?'답변 완료':'답변 대기')+'</time></a>').join(''):'<div class="empty">첫 질문을 남겨 보세요.</div>'}).catch(()=>{$('#cFree').innerHTML='<div class="empty">질문 목록을 불러오지 못했습니다.</div>'})}
 function renderFaq(){const cs=['전체',...new Set(FAQ.map(f=>f.c))];if(!cs.includes(faqC))faqC='전체';
   $('#faqCat').innerHTML=cs.map(c=>'<button type="button" class="btn'+(c===faqC?' p':'')+'" data-fc="'+c+'">'+c+'</button>').join('');
   $('#faqList').innerHTML=postList(FAQ.filter(f=>faqC==='전체'||f.c===faqC).map(f=>({t:f.q,d:f.c,b:f.a,open:faqC!=='전체'})))}
 $('#faqCat').addEventListener('click',e=>{const b=e.target.closest('[data-fc]');if(b){faqC=b.dataset.fc;renderFaq()}});
-function renderAsk(){$('#askList').innerHTML=postList(S.get('ask',[]).map(a=>({...a,badge:'<span class="badge w">답변 준비 중</span><span class="badge">'+esc(a.c)+'</span>'})),{empty:'남긴 문의가 없습니다.'})}
-$('#aGo').addEventListener('click',()=>{const t=$('#aTitle').value.trim(),b=$('#aBody').value.trim();if(!t||!b){$('#aErr').textContent='제목과 내용을 입력해 주세요.';return}
-  const a=S.get('ask',[]);a.unshift({t,b,c:$('#aCat').value,d:today()});S.set('ask',a);$('#askForm').reset();$('#aErr').textContent='';renderAsk()});
+function askRow(a,admin){return {t:a.t,d:a.d,b:a.b+(admin&&a.email?'\n\n보낸 사람: '+a.name+' <'+a.email+'>':''),badge:'<span class="badge w">'+esc(a.s||'답변 준비 중')+'</span><span class="badge">'+esc(a.c)+'</span>'}}
+function renderAsk(){const m=getMember();$('#aGuest').hidden=!(API&&!m);
+  if(!API){$('#askList').innerHTML=postList(S.get('ask',[]).map(a=>askRow(a)),{empty:'남긴 문의가 없습니다.'});return}
+  if(!m){$('#askList').innerHTML='<div class="empty">로그인하면 남긴 문의와 처리 상황을 여기서 확인할 수 있습니다. 비회원 문의는 입력하신 이메일로 답변드립니다.</div>';return}
+  api('/inquiries').then(j=>{$('#askList').innerHTML=postList(j.items.map(a=>askRow(a,j.admin)),{empty:'남긴 문의가 없습니다.'})}).catch(x=>{$('#askList').innerHTML='<div class="empty">'+esc(x.message)+'</div>'})}
+$('#aGo').addEventListener('click',()=>{const t=$('#aTitle').value.trim(),b=$('#aBody').value.trim(),er=$('#aErr'),ok=$('#aOk');er.textContent='';ok.textContent='';if(!t||!b){er.textContent='제목과 내용을 입력해 주세요.';return}
+  if(!API){const a=S.get('ask',[]);a.unshift({t,b,c:$('#aCat').value,d:today()});S.set('ask',a);$('#askForm').reset();renderAsk();return}
+  const m=getMember(),body={title:t,body:b,category:$('#aCat').value};
+  if(!m){body.name=$('#aName').value.trim();body.email=$('#aMail').value.trim();body.agree=$('#aAgree').checked;
+    if(!body.name||!MAILRE.test(body.email)){er.textContent='답변을 받을 이름과 이메일을 확인해 주세요.';return}if(!body.agree){er.textContent='개인정보 수집·이용에 동의해 주세요.';return}}
+  const btn=$('#aGo');btn.disabled=true;
+  api('/inquiries',body).then(()=>{$('#askForm').reset();ok.textContent=m?'문의가 접수되었습니다. 아래 내 문의에서 확인할 수 있습니다.':'문의가 접수되었습니다. 입력하신 이메일로 답변드리겠습니다.';renderAsk()}).catch(x=>{er.textContent=x.message}).finally(()=>{btn.disabled=false})});
 /* ---- 질문·답변 게시판 (이미지 첨부) ---- */
 const MAXIMG=4,openQ={};
-const imgOk=s=>typeof s==='string'&&/^data:image\/(jpeg|png|webp);base64,/.test(s);
+const imgOk=s=>typeof s==='string'&&(/^data:image\/(jpeg|png|webp);base64,/.test(s)||/^\/api\/img\/\d+$/.test(s));
 const thumbs=(arr,rm)=>arr&&arr.length?'<div class="thumbs">'+arr.filter(imgOk).map((s,i)=>'<figure><img src="'+s+'" alt="첨부 이미지 '+(i+1)+'" data-zoom>'+(rm?'<button type="button" class="rm" data-rm="'+i+'" aria-label="이미지 '+(i+1)+' 빼기">×</button>':'')+'</figure>').join('')+'</div>':'';
 function toImg(f){return new Promise((res,rej)=>{if(!/^image\//.test(f.type))return rej(new Error('type'));const u=URL.createObjectURL(f),im=new Image();
   im.onload=()=>{const s=Math.min(1,1000/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',.72))};
@@ -985,38 +999,51 @@ function toImg(f){return new Promise((res,rej)=>{if(!/^image\//.test(f.type))ret
 function save(k,v){try{localStorage.setItem('stb_'+k,JSON.stringify(v));return true}catch(e){return false}}
 const maskName=n=>{n=String(n||'').trim();return !n?'회원':n.length<=2?n[0]+'*':n[0]+'*'.repeat(n.length-2)+n[n.length-1]};
 const LEADN=120;
-function renderBoard(name){const box=$('[data-board="'+name+'"]'),list=S.get('qa_'+name,[]),o=openQ[name]||(openQ[name]=new Set()),gate=name==='lounge',m=getMember(),lock=gate&&!m;
+/* 게시판 데이터: 서버가 있으면 /api, 없으면(미리보기) 이 브라우저 저장소. 두 경우 모두 같은 모양으로 맞춘다 */
+async function loadBoard(name){if(API)return (await api('/boards/'+name)).posts;
+  const locked=name==='lounge'&&!getMember();
+  return S.get('qa_'+name,[]).map((p,i)=>{const b=String(p.b||''),r=p.r||[];return {id:i,t:p.t,d:p.d,a:maskName(p.a),b:locked?b.slice(0,LEADN):b,more:locked&&b.length>LEADN,imgs:locked?[]:(p.imgs||[]),ic:(p.imgs||[]).length,rc:r.length,r:locked?[]:r.map(x=>({b:x.b,d:x.d,a:maskName(x.a),imgs:x.imgs||[]})),locked}})}
+function renderBoard(name){const box=$('[data-board="'+name+'"]');if(!box)return;const seq=(box._seq=(box._seq||0)+1);
+  if(!box.querySelector('.qpost,.empty'))box.innerHTML='<div class="empty">불러오는 중입니다…</div>';
+  loadBoard(name).then(list=>{if(seq===box._seq)drawBoard(name,box,list)}).catch(x=>{if(seq===box._seq)box.innerHTML='<div class="empty">'+esc(x.message)+'</div>'})}
+function drawBoard(name,box,list){const o=openQ[name]||(openQ[name]=new Set()),gate=name==='lounge';
   box.innerHTML='<form class="card qform" hidden onsubmit="return false"><label class="f" for="qt_'+name+'" style="margin-top:0">제목 *</label><input id="qt_'+name+'" class="qt" maxlength="80"><label class="f" for="qb_'+name+'">내용 *</label><textarea id="qb_'+name+'" class="qb" rows="5" maxlength="3000"></textarea><label class="f" for="qi_'+name+'">이미지 첨부 (최대 '+MAXIMG+'장)</label><input id="qi_'+name+'" type="file" class="qi" accept="image/*" multiple><div class="prev"></div>'+(gate?'<p class="qnote">질문 제목과 첫머리는 검색 결과에 노출될 수 있습니다. 원고 본문, 연락처 같은 개인 정보는 적지 말아 주세요.</p>':'')+'<p class="err" role="alert"></p><div class="qrow"><button class="btn p qgo" type="button">등록</button><button class="btn qcancel" type="button">취소</button></div></form>'+
-   (list.length?list.map((p,i)=>{const done=p.r&&p.r.length,op=o.has(i),b=String(p.b||''),lead=gate?b.slice(0,LEADN):b,rest=gate?b.slice(LEADN):'';
-     const reps=(p.r||[]).map(r=>'<div class="qrep"><span class="chip">답변</span> <span class="note">'+(gate&&r.a?esc(maskName(r.a))+' · ':'')+esc(r.d)+'</span><p>'+esc(r.b)+'</p>'+thumbs(r.imgs)+'</div>').join('');
-     const rf='<div class="qrf"><label class="f" for="rb_'+name+i+'">답변 남기기</label><textarea id="rb_'+name+i+'" class="rb" rows="3" maxlength="3000"></textarea><label class="f" for="ri_'+name+i+'">이미지 첨부 (최대 '+MAXIMG+'장)</label><input id="ri_'+name+i+'" type="file" class="ri" accept="image/*" multiple><div class="prev"></div><p class="err" role="alert"></p><button class="btn p rgo" type="button" style="margin-top:10px">답변 등록</button></div>';
-     return '<div class="qpost'+(lock?' gated':'')+'" data-i="'+i+'"><button type="button" class="qhead" aria-expanded="'+op+'"><span><span class="badge '+(done?'d':'w')+'">'+(done?'답변 완료':'답변 대기')+'</span>'+esc(p.t)+(p.imgs&&p.imgs.length?' <span class="note">· 사진 '+p.imgs.length+'</span>':'')+'</span><span class="meta">'+esc(p.d)+(done?' · 답변 '+p.r.length:'')+'</span></button><div class="qbody"'+(op?'':' hidden')+'>'+
-      (gate?'<p class="qwho">'+esc(maskName(p.a))+'</p><p class="qtext'+(rest?' qlead':'')+'">'+esc(lead)+'</p><div class="paywall">'+(rest?'<p class="qtext">'+esc(rest)+'</p>':'')+thumbs(p.imgs)+reps+rf+'</div>'+
-        '<div class="qgate"><b>회원에게 공개된 글입니다</b><span class="muted">회원가입하면 질문 전체와 답변'+(done?' '+p.r.length+'개':'')+'를 볼 수 있습니다.</span><div class="qrow"><button class="btn p" type="button" data-open="join">회원가입</button><button class="btn" type="button" data-open="login">로그인</button></div></div>'
+   (list.length?list.map(p=>{const done=p.rc>0,op=o.has(p.id),b=String(p.b||''),lead=gate&&!p.locked?b.slice(0,LEADN):b,rest=gate&&!p.locked?b.slice(LEADN):'';
+     const reps=(p.r||[]).map(r=>'<div class="qrep"><span class="chip">답변</span> <span class="note">'+(r.a?esc(r.a)+' · ':'')+esc(r.d)+'</span><p>'+esc(r.b)+'</p>'+thumbs(r.imgs)+'</div>').join('');
+     const rf='<div class="qrf"><label class="f" for="rb_'+name+p.id+'">답변 남기기</label><textarea id="rb_'+name+p.id+'" class="rb" rows="3" maxlength="3000"></textarea><label class="f" for="ri_'+name+p.id+'">이미지 첨부 (최대 '+MAXIMG+'장)</label><input id="ri_'+name+p.id+'" type="file" class="ri" accept="image/*" multiple><div class="prev"></div><p class="err" role="alert"></p><button class="btn p rgo" type="button" style="margin-top:10px">답변 등록</button></div>';
+     return '<div class="qpost'+(p.locked?' gated':'')+'" data-i="'+p.id+'"><button type="button" class="qhead" aria-expanded="'+op+'"><span><span class="badge '+(done?'d':'w')+'">'+(done?'답변 완료':'답변 대기')+'</span>'+esc(p.t)+(p.ic?' <span class="note">· 사진 '+p.ic+'</span>':'')+'</span><span class="meta">'+esc(p.d)+(done?' · 답변 '+p.rc:'')+'</span></button><div class="qbody"'+(op?'':' hidden')+'>'+
+      '<p class="qwho">'+esc(p.a)+'</p>'+
+      (gate?'<p class="qtext'+(rest||p.more?' qlead':'')+'">'+esc(lead)+'</p><div class="paywall">'+(rest?'<p class="qtext">'+esc(rest)+'</p>':'')+thumbs(p.imgs)+reps+rf+'</div>'+
+        '<div class="qgate"><b>회원에게 공개된 글입니다</b><span class="muted">회원가입하면 질문 전체와 답변'+(done?' '+p.rc+'개':'')+'를 볼 수 있습니다.</span><div class="qrow"><button class="btn p" type="button" data-open="join">회원가입</button><button class="btn" type="button" data-open="login">로그인</button></div></div>'
        :'<p class="qtext">'+esc(b)+'</p>'+thumbs(p.imgs)+reps+rf)+'</div></div>'}).join('')
    :'<div class="empty">아직 질문이 없습니다. 첫 질문을 남겨 보세요.</div>');
   if(gate)ldLounge(list)}
 /* 검색엔진용 구조화 데이터: 회원 전용 부분(.paywall)을 구글에 알림 — 클로킹과 구분 */
 function ldLounge(list){let s=document.getElementById('ldLounge');if(!s){s=document.createElement('script');s.type='application/ld+json';s.id='ldLounge';document.head.appendChild(s)}
-  s.textContent=JSON.stringify({'@context':'https://schema.org','@graph':list.slice(0,30).map(p=>({'@type':'DiscussionForumPosting',headline:String(p.t||'').slice(0,110),text:String(p.b||''),author:{'@type':'Person',name:maskName(p.a)},datePublished:String(p.d||'').replace(/\./g,'-'),commentCount:(p.r||[]).length,isAccessibleForFree:false,hasPart:{'@type':'WebPageElement',isAccessibleForFree:false,cssSelector:'.paywall'}}))}).replace(/</g,'\\u003c')}
+  s.textContent=JSON.stringify({'@context':'https://schema.org','@graph':list.slice(0,30).map(p=>({'@type':'DiscussionForumPosting',headline:String(p.t||'').slice(0,110),text:String(p.b||''),author:{'@type':'Person',name:String(p.a||'회원')},datePublished:String(p.d||'').replace(/\./g,'-'),commentCount:p.rc||0,isAccessibleForFree:false,hasPart:{'@type':'WebPageElement',isAccessibleForFree:false,cssSelector:'.paywall'}}))}).replace(/</g,'\\u003c')}
 const holder=el=>el.closest('.qform,.qrf');
 function drawPrev(h){h.querySelector('.prev').innerHTML=thumbs(h._imgs||[],true)}
 document.addEventListener('click',async e=>{
-  const nw=e.target.closest('[data-qnew]');if(nw){if(nw.dataset.qnew==='lounge'&&!getMember()){modal(AUTHF.join);return}const f=$('[data-board="'+nw.dataset.qnew+'"] .qform');f.hidden=false;f.querySelector('.qt').focus();return}
+  const nw=e.target.closest('[data-qnew]');if(nw){if((API||nw.dataset.qnew==='lounge')&&!getMember()){modal(AUTHF.join);return}const f=$('[data-board="'+nw.dataset.qnew+'"] .qform');f.hidden=false;f.querySelector('.qt').focus();return}
   const z=e.target.closest('img[data-zoom]');if(z){modal('<h2 id="mdT" style="font-size:18px">첨부 이미지</h2><img class="qimg" src="'+(imgOk(z.getAttribute('src'))?z.getAttribute('src'):'')+'" alt="첨부 이미지 크게 보기">');return}
   const board=e.target.closest('[data-board]');if(!board)return;const name=board.dataset.board;
   const rm=e.target.closest('[data-rm]');if(rm){const h=holder(rm);h._imgs.splice(+rm.dataset.rm,1);drawPrev(h);return}
   if(e.target.closest('.qcancel')){renderBoard(name);return}
   const hd=e.target.closest('.qhead');if(hd){const i=+hd.closest('.qpost').dataset.i,o=openQ[name];o.has(i)?o.delete(i):o.add(i);const b=hd.nextElementSibling;b.hidden=!b.hidden;hd.setAttribute('aria-expanded',String(!b.hidden));return}
-  const list=S.get('qa_'+name,[]);
   if(e.target.closest('.qgo')){const f=e.target.closest('.qform'),t=f.querySelector('.qt').value.trim(),b=f.querySelector('.qb').value.trim(),er=f.querySelector('.err');
     if(!t||!b){er.textContent='제목과 내용을 입력해 주세요.';return}
-    const me=getMember();if(name==='lounge'&&!me){modal(AUTHF.join);return}list.unshift({t,b,d:today(),imgs:f._imgs||[],r:[],a:me?me.name:''});
+    const me=getMember();if((API||name==='lounge')&&!me){modal(AUTHF.join);return}
+    if(API){const btn=e.target.closest('.qgo');btn.disabled=true;er.textContent='';
+      api('/boards/'+name,{title:t,body:b,imgs:f._imgs||[]}).then(j=>{openQ[name].add(j.id);renderBoard(name)}).catch(x=>{er.textContent=x.message;btn.disabled=false});return}
+    const list=S.get('qa_'+name,[]);list.unshift({t,b,d:today(),imgs:f._imgs||[],r:[],a:me?me.name:''});
     if(!save('qa_'+name,list)){er.textContent='브라우저 저장 공간이 부족합니다. 이미지 수를 줄여 다시 등록해 주세요.';return}
-    openQ[name]=new Set([...openQ[name]].map(x=>x+1));renderBoard(name);return}
+    openQ[name]=new Set([0,...[...openQ[name]].map(x=>x+1)]);renderBoard(name);return}
   if(e.target.closest('.rgo')){const h=e.target.closest('.qrf'),i=+h.closest('.qpost').dataset.i,b=h.querySelector('.rb').value.trim(),er=h.querySelector('.err');
     if(!b){er.textContent='답변 내용을 입력해 주세요.';return}
-    const me=getMember();if(name==='lounge'&&!me){modal(AUTHF.join);return}(list[i].r=list[i].r||[]).push({b,d:today(),imgs:h._imgs||[],a:me?me.name:''});
+    const me=getMember();if((API||name==='lounge')&&!me){modal(AUTHF.join);return}
+    if(API){const btn=e.target.closest('.rgo');btn.disabled=true;er.textContent='';
+      api('/boards/'+name+'/'+i+'/replies',{body:b,imgs:h._imgs||[]}).then(()=>{openQ[name].add(i);renderBoard(name)}).catch(x=>{er.textContent=x.message;btn.disabled=false});return}
+    const list=S.get('qa_'+name,[]);(list[i].r=list[i].r||[]).push({b,d:today(),imgs:h._imgs||[],a:me?me.name:''});
     if(!save('qa_'+name,list)){er.textContent='브라우저 저장 공간이 부족합니다. 이미지 수를 줄여 다시 등록해 주세요.';return}
     openQ[name].add(i);renderBoard(name)}});
 document.addEventListener('change',async e=>{const inp=e.target.closest('.qi,.ri');if(!inp)return;const h=holder(inp),er=h.querySelector('.err');h._imgs=h._imgs||[];er.textContent='';
@@ -1040,28 +1067,34 @@ function modal(html){lastF=document.activeElement;$('#mdB').innerHTML=html;ov.hi
 function closeM(){ov.hidden=true;if(lastF)lastF.focus()}
 $('#mdX').addEventListener('click',closeM);ov.addEventListener('click',e=>{if(e.target===ov)closeM()});addEventListener('keydown',e=>{if(e.key==='Escape'&&!ov.hidden)closeM()});
 const AUTHF={login:'<h2 id="mdT">셀더북 로그인</h2><label class="f" for="lId">이메일</label><input id="lId" type="email" autocomplete="username"><label class="f" for="lPw">비밀번호</label><input id="lPw" type="password" autocomplete="current-password"><p class="err" id="aErr2" role="alert"></p><button class="btn p" type="button" style="width:100%" id="lGo">로그인</button><div style="display:grid;gap:8px;margin-top:10px"><button class="btn" type="button" data-demo>카카오로 시작하기</button><button class="btn" type="button" data-demo>네이버로 시작하기</button></div><p class="note" style="text-align:center">아직 회원이 아니라면 <a href="#" data-open="join">회원가입</a></p><p class="note" id="demoMsg" role="status"></p>',
- join:'<h2 id="mdT">회원가입</h2><p class="note" style="margin-top:0">가입하면 AI 문체 점검을 무료로 이용할 수 있습니다.</p><label class="f" for="jName">이름(필명) *</label><input id="jName" autocomplete="name" maxlength="20"><label class="f" for="jMail">이메일 *</label><input id="jMail" type="email" autocomplete="email"><label class="f" for="jPw">비밀번호 * <small class="note">8자 이상</small></label><input id="jPw" type="password" autocomplete="new-password"><div style="margin-top:14px;display:grid;gap:8px"><label style="display:flex;gap:8px"><input type="checkbox" id="jA1" style="width:20px;min-height:20px"> 이용약관 동의 (필수) <a href="#terms" class="note">보기</a></label><label style="display:flex;gap:8px"><input type="checkbox" id="jA2" style="width:20px;min-height:20px"> 개인정보 수집·이용 동의 (필수) <a href="#privacy" class="note">보기</a></label><label style="display:flex;gap:8px"><input type="checkbox" style="width:20px;min-height:20px"> 출판 소식 받기 (선택)</label></div><p class="err" id="aErr2" role="alert"></p><button class="btn p" type="button" style="width:100%" id="jGo">가입하기</button><p class="note" id="demoMsg" role="status"></p>'};
-/* ---- 회원(데모): 서버 연동 전까지 이 브라우저에 로그인 상태만 기억. 비밀번호는 저장하지 않음 ---- */
-const getMember=()=>{const m=S.get('member',null);return m&&m.name?m:null};
-const MAILRE=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+ join:'<h2 id="mdT">회원가입</h2><p class="note" style="margin-top:0">가입하면 AI 문체 점검을 무료로 이용할 수 있습니다.</p><label class="f" for="jName">이름(필명) *</label><input id="jName" autocomplete="name" maxlength="20"><label class="f" for="jMail">이메일 *</label><input id="jMail" type="email" autocomplete="email"><label class="f" for="jPw">비밀번호 * <small class="note">8자 이상</small></label><input id="jPw" type="password" autocomplete="new-password"><div style="margin-top:14px;display:grid;gap:8px"><label style="display:flex;gap:8px"><input type="checkbox" id="jA1" style="width:20px;min-height:20px"> 이용약관 동의 (필수) <a href="#terms" class="note">보기</a></label><label style="display:flex;gap:8px"><input type="checkbox" id="jA2" style="width:20px;min-height:20px"> 개인정보 수집·이용 동의 (필수) <a href="#privacy" class="note">보기</a></label><label style="display:flex;gap:8px"><input type="checkbox" id="jA3" style="width:20px;min-height:20px"> 출판 소식 받기 (선택)</label></div><p class="err" id="aErr2" role="alert"></p><button class="btn p" type="button" style="width:100%" id="jGo">가입하기</button><p class="note" id="demoMsg" role="status"></p>'};
+/* ---- 회원: 서버(/api)가 있으면 서버 회원, 없으면(미리보기) 이 브라우저에 로그인 상태만 기억 ---- */
+const getMember=()=>{if(API)return ME;const m=S.get('member',null);return m&&m.name?m:null};
 function renderAuth(){const m=getMember();
   $('#acct').innerHTML=m?'<span class="who">'+esc(m.name)+'님</span><button class="btn" type="button" data-logout>로그아웃</button>':'<button class="btn" data-open="login">로그인</button><button class="btn p" data-open="join">회원가입</button>';
-  $('#guestBar').innerHTML=m?'<span>'+esc(m.name)+'님으로 로그인했습니다. 회원 기능은 서버 연동 전이라 작성한 내용이 이 브라우저에만 저장됩니다.</span>':'<span>지금은 둘러보기 화면입니다. 작성한 내용은 이 브라우저에만 임시로 저장됩니다.</span><button class="btn p" data-open="login">로그인</button>';
+  $('#guestBar').innerHTML=API?(m?'<span>'+esc(m.name)+'님으로 로그인했습니다. 출판 신청과 내 서점은 정식 오픈 전 미리보기라 작성한 내용이 이 브라우저에만 저장됩니다.</span>':'<span>지금은 둘러보기 화면입니다. 출판 신청과 내 서점은 정식 오픈 전 미리보기입니다.</span><button class="btn p" data-open="login">로그인</button>')
+    :(m?'<span>'+esc(m.name)+'님으로 로그인했습니다. 회원 기능은 서버 연동 전이라 작성한 내용이 이 브라우저에만 저장됩니다.</span>':'<span>지금은 둘러보기 화면입니다. 작성한 내용은 이 브라우저에만 임시로 저장됩니다.</span><button class="btn p" data-open="login">로그인</button>');
   $$('[data-checker]').forEach(box=>{if(!box.querySelector('.ck-lock'))box.insertAdjacentHTML('afterbegin','<div class="ck-lock"><b>회원 전용 기능입니다</b><span class="muted">회원가입하면 AI 문체 점검을 무료로 이용할 수 있습니다.</span><div class="qrow"><button class="btn p" type="button" data-open="join">회원가입</button><button class="btn" type="button" data-open="login">로그인</button></div></div>');
     box.classList.toggle('locked',!m);box.querySelectorAll('.ck-in,.ck-go,.ck-sample').forEach(el=>el.disabled=!m)});
-  if($('[data-board="lounge"]'))renderBoard('lounge')}
+  refreshPane()}
+function refreshPane(){const h=(location.hash||'#home').slice(1);if(h==='lounge'||h==='pubinfo')renderBoard(h);else if(h==='ask')renderAsk();else if(h==='help')renderHelp()}
 function signIn(name,email){S.set('member',{name,email});closeM();renderAuth()}
+function authDone(j){ME=j.member||null;closeM();renderAuth()}
 document.addEventListener('click',e=>{const o=e.target.closest('[data-open]');if(o){e.preventDefault();modal(AUTHF[o.dataset.open]);return}
   const d=e.target.closest('[data-demo]');if(d){const m=$('#demoMsg');if(m)m.textContent='카카오·네이버 로그인은 연동 후 작동합니다.'}
-  if(e.target.closest('[data-logout]')){try{localStorage.removeItem('stb_member')}catch(x){}renderAuth();return}
+  if(e.target.closest('[data-logout]')){if(API){api('/auth/logout',{}).catch(()=>{}).finally(()=>{ME=null;renderAuth()});return}try{localStorage.removeItem('stb_member')}catch(x){}renderAuth();return}
   if(e.target.closest('#jGo')){const n=$('#jName').value.trim(),em=$('#jMail').value.trim(),pw=$('#jPw').value,er=$('#aErr2');
     if(!n||!em||!pw){er.textContent='이름, 이메일, 비밀번호를 입력해 주세요.';return}if(!MAILRE.test(em)){er.textContent='이메일 형식을 확인해 주세요.';return}if(pw.length<8){er.textContent='비밀번호는 8자 이상이어야 합니다.';return}
-    if(!$('#jA1').checked||!$('#jA2').checked){er.textContent='필수 약관에 동의해 주세요.';return}signIn(n,em);return}
+    if(!$('#jA1').checked||!$('#jA2').checked){er.textContent='필수 약관에 동의해 주세요.';return}
+    if(API){const b=$('#jGo');b.disabled=true;api('/auth/signup',{name:n,email:em,password:pw,agree:true,marketing:$('#jA3').checked}).then(authDone).catch(x=>{er.textContent=x.message;b.disabled=false});return}
+    signIn(n,em);return}
   if(e.target.closest('#lGo')){const em=$('#lId').value.trim(),pw=$('#lPw').value,er=$('#aErr2');
-    if(!MAILRE.test(em)||!pw){er.textContent='이메일과 비밀번호를 입력해 주세요.';return}signIn(em.split('@')[0],em);return}
+    if(!MAILRE.test(em)||!pw){er.textContent='이메일과 비밀번호를 입력해 주세요.';return}
+    if(API){const b=$('#lGo');b.disabled=true;api('/auth/login',{email:em,password:pw}).then(authDone).catch(x=>{er.textContent=x.message;b.disabled=false});return}
+    signIn(em.split('@')[0],em);return}
   if(e.target.closest('#mdB a[href^="#"]:not([data-open])'))closeM()});
-renderAuth();
-route();
+(async()=>{try{const r=await fetch('/api/me',{credentials:'same-origin'});if(r.ok&&(r.headers.get('content-type')||'').includes('application/json')){const j=await r.json();API=true;ME=j.member||null}}catch(e){}
+  renderAuth();route()})();
 }
 </script>
 </body>

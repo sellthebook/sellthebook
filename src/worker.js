@@ -1,0 +1,239 @@
+// 셀더북 서버 — 회원·게시판·문의 API (Cloudflare Workers + D1)
+// /api/* 요청은 이 코드가 처리하고, 나머지는 public/ 정적 파일을 그대로 보낸다.
+
+const LEADN = 120;            // 비회원에게 보여 주는 라운지 글 첫머리 길이
+const SESSION_DAYS = 30;
+const BOARDS = ['lounge', 'pubinfo'];
+const MAX_IMGS = 4, MAX_IMG_B64 = 700000;
+const MAILRE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const SCHEMA = [
+  `CREATE TABLE IF NOT EXISTS members(id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT UNIQUE NOT NULL, name TEXT NOT NULL, pw_hash TEXT NOT NULL, pw_salt TEXT NOT NULL, marketing INTEGER NOT NULL DEFAULT 0, agreed_at TEXT NOT NULL, created_at TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS sessions(token_hash TEXT PRIMARY KEY, member_id INTEGER NOT NULL, expires_at INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS posts(id INTEGER PRIMARY KEY AUTOINCREMENT, board TEXT NOT NULL, member_id INTEGER NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL, created_at TEXT NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS posts_board ON posts(board, id)`,
+  `CREATE TABLE IF NOT EXISTS replies(id INTEGER PRIMARY KEY AUTOINCREMENT, post_id INTEGER NOT NULL, member_id INTEGER NOT NULL, body TEXT NOT NULL, created_at TEXT NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS replies_post ON replies(post_id, id)`,
+  `CREATE TABLE IF NOT EXISTS images(id INTEGER PRIMARY KEY AUTOINCREMENT, owner_type TEXT NOT NULL, owner_id INTEGER NOT NULL, mime TEXT NOT NULL, data TEXT NOT NULL, created_at TEXT NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS images_owner ON images(owner_type, owner_id)`,
+  `CREATE TABLE IF NOT EXISTS inquiries(id INTEGER PRIMARY KEY AUTOINCREMENT, member_id INTEGER, name TEXT NOT NULL, email TEXT NOT NULL, category TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL, status TEXT NOT NULL DEFAULT '접수', created_at TEXT NOT NULL)`
+];
+let ready = false;
+async function ensureSchema(db) {
+  if (ready) return;
+  await db.batch(SCHEMA.map(s => db.prepare(s)));
+  ready = true;
+}
+
+/* ---------- 공통 도우미 ---------- */
+class HttpError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
+const json = (data, status = 200, headers = {}) =>
+  new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers } });
+const nowIso = () => new Date().toISOString();
+function kst(iso) { const d = new Date(new Date(iso).getTime() + 9 * 3600e3); return d.getUTCFullYear() + '.' + String(d.getUTCMonth() + 1).padStart(2, '0') + '.' + String(d.getUTCDate()).padStart(2, '0'); }
+const b64e = u8 => { let s = ''; for (let i = 0; i < u8.length; i++) s += String.fromCharCode(u8[i]); return btoa(s); };
+const b64d = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const hex = u8 => [...u8].map(b => b.toString(16).padStart(2, '0')).join('');
+async function sha256(s) { return hex(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))); }
+function safeEq(a, b) { if (a.length !== b.length) return false; let r = 0; for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i); return r === 0; }
+async function hashPw(pw, saltB64) {
+  const salt = saltB64 ? b64d(saltB64) : crypto.getRandomValues(new Uint8Array(16));
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: 100000 }, key, 256);
+  return { hash: b64e(new Uint8Array(bits)), salt: b64e(salt) };
+}
+const adminSet = env => new Set(String(env.ADMIN_EMAILS || '').toLowerCase().split(',').map(s => s.trim()).filter(Boolean));
+const isAdmin = (env, email) => adminSet(env).has(String(email || '').toLowerCase());
+function maskName(n) { n = String(n || '').trim(); if (!n) return '회원'; if (n.length <= 2) return n[0] + '*'; return n[0] + '*'.repeat(n.length - 2) + n[n.length - 1]; }
+const shownName = (env, name, email) => isAdmin(env, email) ? '셀더북 편집팀' : maskName(name);
+const clean = (v, max) => String(v ?? '').replace(/\r\n/g, '\n').trim().slice(0, max);
+const cookieOf = (req, k) => { const m = (req.headers.get('cookie') || '').match(new RegExp('(?:^|;\\s*)' + k + '=([^;]+)')); return m ? m[1] : null; };
+const sessionCookie = (token, maxAge) => `sid=${token}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
+const memberOut = (env, m) => m ? { name: m.name, email: m.email, admin: isAdmin(env, m.email) } : null;
+
+async function currentMember(req, env) {
+  const token = cookieOf(req, 'sid'); if (!token || !/^[a-f0-9]{64}$/.test(token)) return null;
+  const row = await env.DB.prepare('SELECT m.id, m.name, m.email FROM sessions s JOIN members m ON m.id = s.member_id WHERE s.token_hash = ? AND s.expires_at > ?')
+    .bind(await sha256(token), Date.now()).first();
+  return row || null;
+}
+async function startSession(env, memberId) {
+  const token = hex(crypto.getRandomValues(new Uint8Array(32)));
+  await env.DB.prepare('INSERT INTO sessions(token_hash, member_id, expires_at) VALUES (?, ?, ?)')
+    .bind(await sha256(token), memberId, Date.now() + SESSION_DAYS * 864e5).run();
+  return sessionCookie(token, SESSION_DAYS * 86400);
+}
+async function readBody(req) {
+  try { return await req.json(); } catch (e) { throw new HttpError(400, '요청 형식이 올바르지 않습니다.'); }
+}
+function parseImgs(arr) {
+  if (!Array.isArray(arr)) return [];
+  if (arr.length > MAX_IMGS) throw new HttpError(400, `이미지는 최대 ${MAX_IMGS}장까지 첨부할 수 있습니다.`);
+  return arr.map(s => {
+    const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(s));
+    if (!m) throw new HttpError(400, '이미지 파일만 첨부할 수 있습니다.');
+    if (m[2].length > MAX_IMG_B64) throw new HttpError(400, '이미지 용량이 너무 큽니다.');
+    return { mime: m[1], data: m[2] };
+  });
+}
+async function saveImgs(env, type, ownerId, imgs) {
+  if (!imgs.length) return;
+  const t = nowIso();
+  await env.DB.batch(imgs.map(im => env.DB.prepare('INSERT INTO images(owner_type, owner_id, mime, data, created_at) VALUES (?, ?, ?, ?, ?)').bind(type, ownerId, im.mime, im.data, t)));
+}
+
+/* ---------- 회원 ---------- */
+async function signup(req, env) {
+  const b = await readBody(req);
+  const name = clean(b.name, 20), email = clean(b.email, 120).toLowerCase(), pw = String(b.password || '');
+  if (!name || !email || !pw) throw new HttpError(400, '이름, 이메일, 비밀번호를 입력해 주세요.');
+  if (!MAILRE.test(email)) throw new HttpError(400, '이메일 형식을 확인해 주세요.');
+  if (pw.length < 8 || pw.length > 200) throw new HttpError(400, '비밀번호는 8자 이상이어야 합니다.');
+  if (b.agree !== true) throw new HttpError(400, '필수 약관에 동의해 주세요.');
+  const exists = await env.DB.prepare('SELECT id FROM members WHERE email = ?').bind(email).first();
+  if (exists) throw new HttpError(409, '이미 가입된 이메일입니다. 로그인해 주세요.');
+  const { hash, salt } = await hashPw(pw);
+  const t = nowIso();
+  const r = await env.DB.prepare('INSERT INTO members(email, name, pw_hash, pw_salt, marketing, agreed_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .bind(email, name, hash, salt, b.marketing === true ? 1 : 0, t, t).run();
+  const id = r.meta.last_row_id;
+  return json({ member: memberOut(env, { name, email }) }, 200, { 'set-cookie': await startSession(env, id) });
+}
+async function login(req, env) {
+  const b = await readBody(req);
+  const email = clean(b.email, 120).toLowerCase(), pw = String(b.password || '');
+  if (!MAILRE.test(email) || !pw) throw new HttpError(400, '이메일과 비밀번호를 입력해 주세요.');
+  const m = await env.DB.prepare('SELECT id, name, email, pw_hash, pw_salt FROM members WHERE email = ?').bind(email).first();
+  const { hash } = await hashPw(pw, m ? m.pw_salt : undefined);
+  if (!m || !safeEq(hash, m.pw_hash)) throw new HttpError(401, '이메일 또는 비밀번호가 맞지 않습니다.');
+  await env.DB.prepare('DELETE FROM sessions WHERE member_id = ? AND expires_at < ?').bind(m.id, Date.now()).run();
+  return json({ member: memberOut(env, m) }, 200, { 'set-cookie': await startSession(env, m.id) });
+}
+async function logout(req, env) {
+  const token = cookieOf(req, 'sid');
+  if (token && /^[a-f0-9]{64}$/.test(token)) await env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(await sha256(token)).run();
+  return json({ ok: true }, 200, { 'set-cookie': sessionCookie('', 0) });
+}
+
+/* ---------- 게시판 ---------- */
+async function listPosts(env, board, me) {
+  const locked = board === 'lounge' && !me;
+  const sub = 'SELECT id FROM posts WHERE board = ? ORDER BY id DESC LIMIT 50';
+  const [posts, replies, imgs] = await env.DB.batch([
+    env.DB.prepare('SELECT p.id, p.title, p.body, p.created_at, m.name, m.email FROM posts p JOIN members m ON m.id = p.member_id WHERE p.board = ? ORDER BY p.id DESC LIMIT 50').bind(board),
+    env.DB.prepare(`SELECT r.id, r.post_id, r.body, r.created_at, m.name, m.email FROM replies r JOIN members m ON m.id = r.member_id WHERE r.post_id IN (${sub}) ORDER BY r.id`).bind(board),
+    env.DB.prepare(`SELECT id, owner_type, owner_id FROM images WHERE (owner_type = 'post' AND owner_id IN (${sub})) OR (owner_type = 'reply' AND owner_id IN (SELECT id FROM replies WHERE post_id IN (${sub}))) ORDER BY id`).bind(board, board)
+  ]);
+  const imgOf = {};
+  for (const im of imgs.results) (imgOf[im.owner_type + im.owner_id] ||= []).push('/api/img/' + im.id);
+  const repOf = {};
+  for (const r of replies.results) (repOf[r.post_id] ||= []).push({ b: r.body, d: kst(r.created_at), a: shownName(env, r.name, r.email), imgs: imgOf['reply' + r.id] || [] });
+  return posts.results.map(p => {
+    const reps = repOf[p.id] || [], pi = imgOf['post' + p.id] || [];
+    return {
+      id: p.id, t: p.title, d: kst(p.created_at), a: shownName(env, p.name, p.email),
+      b: locked ? p.body.slice(0, LEADN) : p.body, more: locked && p.body.length > LEADN,
+      imgs: locked ? [] : pi, ic: pi.length, rc: reps.length, r: locked ? [] : reps, locked
+    };
+  });
+}
+async function createPost(req, env, board, me) {
+  if (!me) throw new HttpError(401, '로그인한 회원만 글을 쓸 수 있습니다.');
+  const b = await readBody(req);
+  const title = clean(b.title, 80), body = clean(b.body, 3000);
+  if (!title || !body) throw new HttpError(400, '제목과 내용을 입력해 주세요.');
+  const imgs = parseImgs(b.imgs);
+  const r = await env.DB.prepare('INSERT INTO posts(board, member_id, title, body, created_at) VALUES (?, ?, ?, ?, ?)').bind(board, me.id, title, body, nowIso()).run();
+  const id = r.meta.last_row_id;
+  await saveImgs(env, 'post', id, imgs);
+  return json({ id });
+}
+async function createReply(req, env, board, postId, me) {
+  if (!me) throw new HttpError(401, '로그인한 회원만 답변을 남길 수 있습니다.');
+  const post = await env.DB.prepare('SELECT id FROM posts WHERE id = ? AND board = ?').bind(postId, board).first();
+  if (!post) throw new HttpError(404, '글을 찾을 수 없습니다.');
+  const b = await readBody(req);
+  const body = clean(b.body, 3000);
+  if (!body) throw new HttpError(400, '답변 내용을 입력해 주세요.');
+  const imgs = parseImgs(b.imgs);
+  const r = await env.DB.prepare('INSERT INTO replies(post_id, member_id, body, created_at) VALUES (?, ?, ?, ?)').bind(postId, me.id, body, nowIso()).run();
+  await saveImgs(env, 'reply', r.meta.last_row_id, imgs);
+  return json({ id: postId });
+}
+async function serveImg(env, id, me) {
+  const im = await env.DB.prepare(`SELECT i.mime, i.data,
+      CASE i.owner_type WHEN 'post' THEN (SELECT board FROM posts WHERE id = i.owner_id)
+                        ELSE (SELECT p.board FROM replies r JOIN posts p ON p.id = r.post_id WHERE r.id = i.owner_id) END AS board
+      FROM images i WHERE i.id = ?`).bind(id).first();
+  if (!im) return new Response('Not found', { status: 404 });
+  if (im.board === 'lounge' && !me) return new Response('회원 전용 이미지입니다.', { status: 403 });
+  return new Response(b64d(im.data), { headers: { 'content-type': im.mime, 'cache-control': im.board === 'lounge' ? 'private, max-age=3600' : 'public, max-age=86400', 'x-content-type-options': 'nosniff' } });
+}
+
+/* ---------- 문의 ---------- */
+const CATS = ['종이책', '전자책', '휴먼터치·편집기획', '표지·내지 디자인', '인쇄·배송', 'ISBN·납본', '인세·정산', '기타'];
+async function createInquiry(req, env, me) {
+  const b = await readBody(req);
+  const title = clean(b.title, 80), body = clean(b.body, 2000), category = CATS.includes(b.category) ? b.category : '기타';
+  if (!title || !body) throw new HttpError(400, '제목과 내용을 입력해 주세요.');
+  let name, email;
+  if (me) { name = me.name; email = me.email; }
+  else {
+    name = clean(b.name, 20); email = clean(b.email, 120).toLowerCase();
+    if (!name || !MAILRE.test(email)) throw new HttpError(400, '답변을 받을 이름과 이메일을 확인해 주세요.');
+    if (b.agree !== true) throw new HttpError(400, '개인정보 수집·이용에 동의해 주세요.');
+  }
+  await env.DB.prepare('INSERT INTO inquiries(member_id, name, email, category, title, body, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .bind(me ? me.id : null, name, email, category, title, body, nowIso()).run();
+  return json({ ok: true });
+}
+async function listInquiries(env, me) {
+  if (!me) throw new HttpError(401, '로그인해 주세요.');
+  const admin = isAdmin(env, me.email);
+  const q = admin
+    ? env.DB.prepare('SELECT * FROM inquiries ORDER BY id DESC LIMIT 200')
+    : env.DB.prepare('SELECT * FROM inquiries WHERE member_id = ? ORDER BY id DESC LIMIT 50').bind(me.id);
+  const rows = (await q.all()).results;
+  return json({ admin, items: rows.map(r => ({ t: r.title, b: r.body, c: r.category, d: kst(r.created_at), s: r.status, ...(admin ? { name: r.name, email: r.email } : {}) })) });
+}
+
+/* ---------- 라우터 ---------- */
+async function handleApi(req, env, url) {
+  const p = url.pathname, method = req.method;
+  if (method === 'POST') {
+    const origin = req.headers.get('origin');
+    if (origin && new URL(origin).host !== url.host) throw new HttpError(403, '허용되지 않은 요청입니다.');
+    if (!(req.headers.get('content-type') || '').startsWith('application/json')) throw new HttpError(415, '요청 형식이 올바르지 않습니다.');
+  }
+  await ensureSchema(env.DB);
+  const me = await currentMember(req, env);
+  let m;
+  if (p === '/api/me' && method === 'GET') return json({ member: memberOut(env, me) });
+  if (p === '/api/auth/signup' && method === 'POST') return signup(req, env);
+  if (p === '/api/auth/login' && method === 'POST') return login(req, env);
+  if (p === '/api/auth/logout' && method === 'POST') return logout(req, env);
+  if ((m = p.match(/^\/api\/boards\/(\w+)$/)) && BOARDS.includes(m[1])) {
+    if (method === 'GET') return json({ posts: await listPosts(env, m[1], me) });
+    if (method === 'POST') return createPost(req, env, m[1], me);
+  }
+  if ((m = p.match(/^\/api\/boards\/(\w+)\/(\d+)\/replies$/)) && BOARDS.includes(m[1]) && method === 'POST') return createReply(req, env, m[1], +m[2], me);
+  if ((m = p.match(/^\/api\/img\/(\d+)$/)) && method === 'GET') return serveImg(env, +m[1], me);
+  if (p === '/api/inquiries') {
+    if (method === 'GET') return listInquiries(env, me);
+    if (method === 'POST') return createInquiry(req, env, me);
+  }
+  throw new HttpError(404, '찾을 수 없는 주소입니다.');
+}
+
+export default {
+  async fetch(req, env) {
+    const url = new URL(req.url);
+    if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
+    try { return await handleApi(req, env, url); }
+    catch (e) {
+      if (e instanceof HttpError) return json({ error: e.message }, e.status);
+      console.error(e);
+      return json({ error: '요청을 처리하지 못했습니다. 잠시 뒤 다시 시도해 주세요.' }, 500);
+    }
+  }
+};
