@@ -174,20 +174,30 @@ async function listPosts(env, board, me) {
   const locked = board === 'lounge' && !me;
   const sub = 'SELECT id FROM posts WHERE board = ? ORDER BY id DESC LIMIT 50';
   const [posts, replies, imgs] = await env.DB.batch([
-    env.DB.prepare('SELECT p.id, p.title, p.body, p.created_at, m.name, m.email FROM posts p JOIN members m ON m.id = p.member_id WHERE p.board = ? ORDER BY p.id DESC LIMIT 50').bind(board),
-    env.DB.prepare(`SELECT r.id, r.post_id, r.body, r.created_at, m.name, m.email FROM replies r JOIN members m ON m.id = r.member_id WHERE r.post_id IN (${sub}) ORDER BY r.id`).bind(board),
+    env.DB.prepare('SELECT p.id, p.member_id, p.title, p.body, p.created_at, m.name, m.email FROM posts p JOIN members m ON m.id = p.member_id WHERE p.board = ? ORDER BY p.id DESC LIMIT 50').bind(board),
+    env.DB.prepare(`SELECT r.id, r.post_id, r.member_id, r.body, r.created_at, m.name, m.email FROM replies r JOIN members m ON m.id = r.member_id WHERE r.post_id IN (${sub}) ORDER BY r.id`).bind(board),
     env.DB.prepare(`SELECT id, owner_type, owner_id FROM images WHERE (owner_type = 'post' AND owner_id IN (${sub})) OR (owner_type = 'reply' AND owner_id IN (SELECT id FROM replies WHERE post_id IN (${sub}))) ORDER BY id`).bind(board, board)
   ]);
   const imgOf = {};
   for (const im of imgs.results) (imgOf[im.owner_type + im.owner_id] ||= []).push('/api/img/' + im.id);
   const repOf = {};
-  for (const r of replies.results) (repOf[r.post_id] ||= []).push({ b: r.body, d: kst(r.created_at), a: shownName(env, r.name, r.email), imgs: imgOf['reply' + r.id] || [] });
+  const staffAns = {}, authorOf = {};
+  for (const p of posts.results) authorOf[p.id] = p.member_id;
+  for (const r of replies.results) {
+    const staff = isAdmin(env, r.email);
+    if (staff) staffAns[r.post_id] = true;
+    (repOf[r.post_id] ||= []).push({ b: r.body, d: kst(r.created_at), a: shownName(env, r.name, r.email), imgs: imgOf['reply' + r.id] || [], k: staff ? 'staff' : (r.member_id === authorOf[r.post_id] ? 'author' : 'member') });
+  }
+  const meAdmin = me && isAdmin(env, me.email);
   return posts.results.map(p => {
     const reps = repOf[p.id] || [], pi = imgOf['post' + p.id] || [];
     return {
       id: p.id, t: p.title, d: kst(p.created_at), a: shownName(env, p.name, p.email),
       b: locked ? p.body.slice(0, LEADN) : p.body, more: locked && p.body.length > LEADN,
-      imgs: locked ? [] : pi, ic: pi.length, rc: reps.length, r: locked ? [] : reps, locked
+      imgs: locked ? [] : pi, ic: pi.length, rc: reps.length, r: locked ? [] : reps, locked,
+      // 문의하기(pubinfo)는 편집팀 답변이 달려야 '답변 완료', 답변은 편집팀과 질문한 본인만
+      done: board === 'pubinfo' ? !!staffAns[p.id] : reps.length > 0,
+      canReply: !!me && (board !== 'pubinfo' || meAdmin || p.member_id === me.id)
     };
   });
 }
@@ -204,8 +214,9 @@ async function createPost(req, env, board, me) {
 }
 async function createReply(req, env, board, postId, me) {
   if (!me) throw new HttpError(401, '로그인한 회원만 답변을 남길 수 있습니다.');
-  const post = await env.DB.prepare('SELECT id FROM posts WHERE id = ? AND board = ?').bind(postId, board).first();
+  const post = await env.DB.prepare('SELECT id, member_id FROM posts WHERE id = ? AND board = ?').bind(postId, board).first();
   if (!post) throw new HttpError(404, '글을 찾을 수 없습니다.');
+  if (board === 'pubinfo' && !isAdmin(env, me.email) && post.member_id !== me.id) throw new HttpError(403, '문의 답변은 셀더북 편집팀과 질문하신 분만 남길 수 있습니다.');
   const b = await readBody(req);
   const body = clean(b.body, 3000);
   if (!body) throw new HttpError(400, '답변 내용을 입력해 주세요.');
