@@ -145,7 +145,7 @@ table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:10px 8px
   </div></div>
 
   <div class="band"><div class="wrap grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:40px">
-    <div><div style="display:flex;justify-content:space-between;align-items:baseline"><h2>공지</h2><a href="#notice" class="note">전체 보기</a></div><div class="newslist" id="homeNotice"></div></div>
+    <div><div style="display:flex;justify-content:space-between;align-items:baseline"><h2>출판 노하우</h2><a href="#knowhow" class="note">전체 보기</a></div><div class="newslist" id="homeNotice"></div></div>
     <div><div style="display:flex;justify-content:space-between;align-items:baseline"><h2>출판 가이드</h2><a href="#guide" class="note">전체 보기</a></div><div class="newslist" id="homeFaq"></div></div>
   </div></div>
 </section>
@@ -542,7 +542,8 @@ body:not(.is-member) .side .m-only,body.is-member .side .g-only{display:none}
 .qform{margin:0 0 20px}.qrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .thumbs{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.thumbs figure{margin:0;position:relative}.thumbs img{display:block;width:96px;height:96px;object-fit:cover;border-radius:8px;border:1px solid var(--line);cursor:zoom-in;background:var(--soft)}.thumbs .rm{position:absolute;top:-8px;right:-8px;width:28px;height:28px;border-radius:50%;border:0;background:var(--deep);color:#fff;cursor:pointer;font-size:15px;line-height:1}
 .qpost{border-bottom:1px solid var(--line)}.qhead{width:100%;display:flex;gap:12px;justify-content:space-between;align-items:center;background:none;border:0;padding:14px 4px;font:inherit;color:inherit;text-align:left;cursor:pointer;min-height:52px}.qhead>span:first-child{font-weight:600}.qhead .meta{color:var(--mute);font-size:14px;white-space:nowrap}
-.qbody{padding:0 4px 20px}.qwho{color:var(--mute);font-size:14px;margin:0 0 8px}.qgate{display:none}.qpost.gated .paywall{display:none}.qpost.gated .qgate{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;margin-top:14px;padding:22px 16px;border-radius:12px;background:var(--soft)}.qpost.gated .qgate .qrow{justify-content:center;margin:0}.qpost.gated .qlead::after{content:" …"}.qnote{font-size:14px;color:var(--mute);margin:8px 0 0}.qtext{white-space:pre-wrap;margin:0}.qrep{margin-top:16px;padding:14px 16px;border-radius:12px;background:var(--soft)}.qrep p{white-space:pre-wrap;margin:6px 0 0}.qrf{margin-top:16px}
+.qbody{padding:0 4px 20px}.qsec{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:14px;font-weight:600}.qsec input{width:20px;min-height:20px}.pinned .post{background:var(--soft);border-radius:10px;margin-bottom:6px;border:0}.pinned .post>button{padding-left:12px;padding-right:12px}.pinned .post .body{padding:0 12px 14px}.badge.pin{background:var(--key);color:#fff}.qpost.col .qhead>span:first-child{font-size:17px}.qpost.col .qtext{line-height:1.85}body:not(.is-admin) .admin-only{display:none}
+.qwho{color:var(--mute);font-size:14px;margin:0 0 8px}.qgate{display:none}.qpost.gated .paywall{display:none}.qpost.gated .qgate{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;margin-top:14px;padding:22px 16px;border-radius:12px;background:var(--soft)}.qpost.gated .qgate .qrow{justify-content:center;margin:0}.qpost.gated .qlead::after{content:" …"}.qnote{font-size:14px;color:var(--mute);margin:8px 0 0}.qtext{white-space:pre-wrap;margin:0}.qrep{margin-top:16px;padding:14px 16px;border-radius:12px;background:var(--soft)}.qrep p{white-space:pre-wrap;margin:6px 0 0}.qrf{margin-top:16px}
 .qimg{max-width:100%;max-height:75vh;display:block;margin:0 auto;border-radius:8px}
 @media(max-width:900px){.start{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:480px){.start{grid-template-columns:1fr}}
 </style>
@@ -552,22 +553,25 @@ body:not(.is-member) .side .m-only,body.is-member .side .g-only{display:none}
     <h4>도움말</h4>
     <a href="#help" data-p="help">처음 오셨나요</a>
     <a href="#guide" data-p="guide">출판 가이드</a>
-    <a href="#notice" data-p="notice">공지</a>
+    <a href="#knowhow" data-p="knowhow">출판 노하우</a>
     <a href="#ask" data-p="ask">문의하기</a>
   </nav>
   <div>
     <div class="pane" id="p-help"><h1>처음 출판하시나요</h1><p class="muted">많이 묻는 네 가지부터 확인해 보세요.</p>
       <div class="start" id="startTiles"></div>
       <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:32px;margin-top:32px">
-        <div><div style="display:flex;justify-content:space-between"><h3>공지</h3><a class="note" href="#notice">전체 보기</a></div><div id="cNotice"></div></div>
+        <div><div style="display:flex;justify-content:space-between"><h3>출판 노하우</h3><a class="note" href="#knowhow">전체 보기</a></div><div class="newslist" id="cNotice"></div></div>
         <div><div style="display:flex;justify-content:space-between"><h3>최근 문의</h3><a class="note" href="#ask">전체 보기</a></div><div class="newslist" id="cFree"></div></div>
       </div>
     </div>
     <div class="pane" id="p-guide" hidden><h1>출판 가이드</h1><div class="faqcat" id="faqCat"></div><div id="faqList"></div></div>
-    <div class="pane" id="p-notice" hidden><h1>공지</h1><p class="note">아래 공지는 예시 문안입니다.</p><div id="noticeList"></div></div>
+    <div class="pane" id="p-knowhow" hidden><div class="bh"><h1 style="margin:0">출판 노하우</h1><button class="btn p admin-only" type="button" data-qnew="column">칼럼 쓰기</button></div>
+      <p class="muted">셀더북 편집팀이 원고 쓰기부터 편집, 디자인, 인쇄, 출간 뒤 홍보까지 책을 만들며 쌓은 노하우를 나눕니다.</p>
+      <div data-board="column"></div></div>
     <div class="pane" id="p-ask" hidden><div class="bh"><h1 style="margin:0">문의하기</h1><button class="btn p" type="button" data-qnew="pubinfo">질문하기</button></div>
       <p class="muted">판형, 파일 준비, 인쇄, ISBN, 유통, 비용 등 셀더북 출판에 관해 궁금한 점을 남겨 주세요. 셀더북 편집팀이 답변드립니다. 사진이나 화면 캡처를 함께 올릴 수 있습니다.</p>
       <p class="note">급한 문의는 대표전화 <a href="tel:18009386">1800-9386</a> 또는 <a href="mailto:soaprecord@gmail.com">soaprecord@gmail.com</a>으로 연락해 주세요.</p>
+      <div class="pinned" id="askPinned"></div>
       <div data-board="pubinfo"></div></div>
   </div>
 </div>
@@ -635,7 +639,7 @@ footer{background:var(--soft);border-top:1px solid var(--line);font-size:14px;co
 @media(max-width:700px){footer .wrap{grid-template-columns:1fr}}
 </style>
 <footer class="band"><div class="wrap">
-  <div><a class="logo" href="#home" style="margin-bottom:12px" aria-label="셀더북 홈"><svg class="lgF" viewBox="0 0 1489 470" role="img" aria-label="셀더북 SELL THE BOOK"><use href="#lg-ic" y="29" width="420" height="412"/><use href="#lg-word" x="560" y="0" width="929" height="288"/><use href="#lg-tag" x="566" y="374" width="772" height="59"/></svg></a><p>리퍼블릭미디어(OHK출판사)가 운영하는 POD 출판 플랫폼</p><nav><a href="#intro">셀더북 소개</a><a href="#humantouch">휴먼터치</a><a href="#pricing">견적 내기</a><a href="#org">기관 출판</a><a href="#notice">공지</a><a href="#guide">출판 가이드</a><a href="#ask">문의하기</a><a href="#terms">이용약관</a><a href="#privacy"><b>개인정보 처리방침</b></a></nav></div>
+  <div><a class="logo" href="#home" style="margin-bottom:12px" aria-label="셀더북 홈"><svg class="lgF" viewBox="0 0 1489 470" role="img" aria-label="셀더북 SELL THE BOOK"><use href="#lg-ic" y="29" width="420" height="412"/><use href="#lg-word" x="560" y="0" width="929" height="288"/><use href="#lg-tag" x="566" y="374" width="772" height="59"/></svg></a><p>리퍼블릭미디어(OHK출판사)가 운영하는 POD 출판 플랫폼</p><nav><a href="#intro">셀더북 소개</a><a href="#humantouch">휴먼터치</a><a href="#pricing">견적 내기</a><a href="#org">기관 출판</a><a href="#knowhow">출판 노하우</a><a href="#guide">출판 가이드</a><a href="#ask">문의하기</a><a href="#terms">이용약관</a><a href="#privacy"><b>개인정보 처리방침</b></a></nav></div>
   <dl><dt>상호</dt><dd>OHK</dd><dt>대표</dt><dd>오혜교</dd><dt>사업자등록번호</dt><dd>207-42-00085</dd><dt>통신판매업</dt><dd>제2022-서울강남-05499호</dd><dt>주소</dt><dd>경기도 김포시 양촌읍 양촌로 495, 6층</dd><dt>대표전화</dt><dd><a href="tel:18009386">1800-9386</a></dd><dt>이메일</dt><dd><a href="mailto:soaprecord@gmail.com">soaprecord@gmail.com</a></dd></dl>
 </div><div class="wrap"><p style="margin:24px 0 0">© 셀더북. All rights reserved.</p></div></footer>
 
@@ -785,17 +789,17 @@ const ETC=[{t:'서점용 보도자료 작성',d:'책값, 쪽수, 발행일, 규�
 
 /* ---- 라우팅 ---- */
 const STUDIO=['studio','drafts','new-paper','progress','mystore','books','sales','settle','calc','requests'];
-const HELP=['help','guide','notice','ask'];
+const HELP=['help','guide','knowhow','ask'];
 const SIMPLE={home:'v-home',intro:'v-intro',humantouch:'v-humantouch',design:'v-design',pricing:'v-pricing',org:'v-org',quote:'v-org',store:'v-store',terms:'v-terms',privacy:'v-privacy'};
 let faqC='전체';
 function route(){
-  const h=(location.hash||'#home').slice(1);let view='v-home',g='',pane=null;if(h==='pubinfo'||h==='lounge'){location.replace('#ask');return}
+  const h=(location.hash||'#home').slice(1);let view='v-home',g='',pane=null;if(h==='pubinfo'||h==='lounge'){location.replace('#ask');return}if(h==='notice'){location.replace('#knowhow');return}
   if(STUDIO.includes(h)){view='v-studio';g='studio';pane=h;if(!getMember()&&h!=='calc')pane='guest'}else if(HELP.includes(h)){view='v-help';g='help';pane=h}else if(SIMPLE[h]){view=SIMPLE[h];g=h==='quote'?'org':h}
   $$('.view').forEach(v=>v.hidden=v.id!==view);
   $$('.gnb a').forEach(a=>a.classList.toggle('on',a.dataset.g===g));
   if(pane){const sec=$('#'+view);sec.querySelectorAll('.pane').forEach(p=>p.hidden=p.id!=='p-'+pane);sec.querySelectorAll('.side a').forEach(a=>a.classList.toggle('on',a.dataset.p===pane))}
   if(h==='quote')$('#quote').scrollIntoView();else window.scrollTo(0,0);
-  const r={store:renderStore,mystore:renderMyStore,drafts:renderTemp,progress:renderRev,requests:renderOrd,calc:drawSpec,notice:renderNotice,help:renderHelp,guide:renderFaq,ask:()=>renderBoard('pubinfo'),'new-paper':wzRender,pricing:est}[pane||h];
+  const r={store:renderStore,mystore:renderMyStore,drafts:renderTemp,progress:renderRev,requests:renderOrd,calc:drawSpec,knowhow:()=>renderBoard('column'),home:()=>colPreview($('#homeNotice')),help:renderHelp,guide:renderFaq,ask:()=>{renderPinned();renderBoard('pubinfo')},'new-paper':wzRender,pricing:est}[pane||h];
   if(r)r();counts();
 }
 addEventListener('hashchange',route);
@@ -806,7 +810,7 @@ function postList(arr,opt={}){if(!arr.length)return '<div class="empty">'+(opt.e
 document.addEventListener('click',e=>{const b=e.target.closest('.post>button');if(!b)return;const body=b.nextElementSibling;body.hidden=!body.hidden;b.setAttribute('aria-expanded',String(!body.hidden))});
 function counts(){const t=S.get('drafts',[]).length,r=S.get('reviews',[]).length,o=S.get('orders',[]).length,so=S.get('store_orders',[]).length;
   [['#cTemp',t],['#cRev',r],['#cOrd',o],['#cStore',so]].forEach(([s,n])=>{const el=$(s);el.hidden=!n;el.textContent=n});$('#kpiWork').textContent=(t+r)+'권'}
-$('#homeNotice').innerHTML=NOTICE.map(n=>'<a href="#notice"><span>'+esc(n.t)+'</span><time>'+n.d+'</time></a>').join('')+'<p class="note">예시 공지입니다.</p>';
+function colPreview(el){loadBoard('column').then(l=>{el.innerHTML=l.length?l.slice(0,3).map(p=>'<a href="#knowhow"><span>'+esc(p.t)+'</span><time>'+esc(p.d)+'</time></a>').join(''):'<div class="empty">첫 칼럼을 준비하고 있습니다.</div>'}).catch(()=>{el.innerHTML='<div class="empty">칼럼을 불러오지 못했습니다.</div>'})}
 $('#homeFaq').innerHTML=START.map(s=>'<a href="#guide" data-faq="'+s.c+'"><span>'+esc(FAQ[s.i].q)+'</span><time>'+esc(s.c)+'</time></a>').join('');
 document.addEventListener('click',e=>{const a=e.target.closest('[data-faq]');if(a){faqC=a.dataset.faq;if(location.hash==='#guide')renderFaq();else location.hash='guide'}});
 
@@ -980,9 +984,9 @@ function drawSpec(){const sz=sizeOf($('#kSize').value);let p=Math.min(800,Math.m
 const kRo=new ResizeObserver(drawSpec);kRo.observe(kSvg);
 
 /* ---- 도움말 ---- */
-function renderNotice(){$('#noticeList').innerHTML=postList(NOTICE)}
+function renderPinned(){$('#askPinned').innerHTML=postList(NOTICE.map(n=>({t:n.t,d:n.d,b:n.b,badge:'<span class="badge pin">공지</span>'})))}
 function renderHelp(){$('#startTiles').innerHTML=START.map((s,i)=>'<button type="button" data-faq="'+s.c+'"><small>'+(i+1)+'</small><b>'+esc(s.k)+'</b></button>').join('');
-  $('#cNotice').innerHTML=postList(NOTICE.slice(0,3));loadBoard('pubinfo').then(l=>{const lq=l.slice(0,3);$('#cFree').innerHTML=lq.length?lq.map(p=>'<a href="#ask"><span>'+esc(p.t)+'</span><time>'+((p.done!==undefined?p.done:p.rc>0)?'답변 완료':'답변 대기')+'</time></a>').join(''):'<div class="empty">첫 질문을 남겨 보세요.</div>'}).catch(()=>{$('#cFree').innerHTML='<div class="empty">질문 목록을 불러오지 못했습니다.</div>'})}
+  colPreview($('#cNotice'));loadBoard('pubinfo').then(l=>{const lq=l.slice(0,3);$('#cFree').innerHTML=lq.length?lq.map(p=>'<a href="#ask"><span>'+esc(p.t)+'</span><time>'+((p.done!==undefined?p.done:p.rc>0)?'답변 완료':'답변 대기')+'</time></a>').join(''):'<div class="empty">첫 질문을 남겨 보세요.</div>'}).catch(()=>{$('#cFree').innerHTML='<div class="empty">질문 목록을 불러오지 못했습니다.</div>'})}
 function renderFaq(){const cs=['전체',...new Set(FAQ.map(f=>f.c))];if(!cs.includes(faqC))faqC='전체';
   $('#faqCat').innerHTML=cs.map(c=>'<button type="button" class="btn'+(c===faqC?' p':'')+'" data-fc="'+c+'">'+c+'</button>').join('');
   $('#faqList').innerHTML=postList(FAQ.filter(f=>faqC==='전체'||f.c===faqC).map(f=>({t:f.q,d:f.c,b:f.a,open:faqC!=='전체'})))}
@@ -997,28 +1001,27 @@ function toImg(f){return new Promise((res,rej)=>{if(!/^image\//.test(f.type))ret
 function save(k,v){try{localStorage.setItem('stb_'+k,JSON.stringify(v));return true}catch(e){return false}}
 const maskName=n=>{n=String(n||'').trim();return !n?'회원':n.length<=2?n[0]+'*':n[0]+'*'.repeat(n.length-2)+n[n.length-1]};
 const LEADN=120;
-/* 게시판 데이터: 서버가 있으면 /api, 없으면(미리보기) 이 브라우저 저장소. 두 경우 모두 같은 모양으로 맞춘다 */
+/* 게시판: pubinfo = 문의하기(Q&A, 비밀글), column = 출판 노하우(편집팀 칼럼).
+   서버(/api)가 있으면 서버, 없으면(미리보기) 이 브라우저 저장소를 쓰고 같은 모양으로 맞춘다 */
 async function loadBoard(name){if(API)return (await api('/boards/'+name)).posts;
-  const locked=name==='lounge'&&!getMember();
-  return S.get('qa_'+name,[]).map((p,i)=>{const b=String(p.b||''),r=p.r||[];return {id:i,t:p.t,d:p.d,a:maskName(p.a),b:locked?b.slice(0,LEADN):b,more:locked&&b.length>LEADN,imgs:locked?[]:(p.imgs||[]),ic:(p.imgs||[]).length,rc:r.length,r:locked?[]:r.map(x=>({b:x.b,d:x.d,a:maskName(x.a),imgs:x.imgs||[]})),locked}})}
+  return S.get('qa_'+name,[]).map((p,i)=>{const r=p.r||[];return {id:i,t:p.t,d:p.d,a:name==='column'?'셀더북 편집팀':maskName(p.a),b:String(p.b||''),imgs:p.imgs||[],ic:(p.imgs||[]).length,rc:r.length,secret:!!p.s,
+    r:r.map(x=>({b:x.b,d:x.d,a:maskName(x.a),imgs:x.imgs||[],k:x.a===p.a?'author':'staff'})),done:r.some(x=>x.a!==p.a),canReply:name==='pubinfo'&&!!getMember()}})}
 function renderBoard(name){const box=$('[data-board="'+name+'"]');if(!box)return;const seq=(box._seq=(box._seq||0)+1);
   if(!box.querySelector('.qpost,.empty'))box.innerHTML='<div class="empty">불러오는 중입니다…</div>';
   loadBoard(name).then(list=>{if(seq===box._seq)drawBoard(name,box,list)}).catch(x=>{if(seq===box._seq)box.innerHTML='<div class="empty">'+esc(x.message)+'</div>'})}
-function drawBoard(name,box,list){const o=openQ[name]||(openQ[name]=new Set()),gate=name==='lounge';
-  box.innerHTML='<form class="card qform" hidden onsubmit="return false"><label class="f" for="qt_'+name+'" style="margin-top:0">제목 *</label><input id="qt_'+name+'" class="qt" maxlength="80"><label class="f" for="qb_'+name+'">내용 *</label><textarea id="qb_'+name+'" class="qb" rows="5" maxlength="3000"></textarea><label class="f" for="qi_'+name+'">이미지 첨부 (최대 '+MAXIMG+'장)</label><input id="qi_'+name+'" type="file" class="qi" accept="image/*" multiple><div class="prev"></div>'+'<p class="qnote">'+(gate?'질문 제목과 첫머리는 검색 결과에 노출될 수 있습니다. 원고 본문, 연락처 같은 개인 정보는 적지 말아 주세요.':'질문과 답변은 누구나 볼 수 있습니다. 연락처, 계약 조건 같은 개인 정보는 적지 말아 주세요.')+'</p>'+'<p class="err" role="alert"></p><div class="qrow"><button class="btn p qgo" type="button">등록</button><button class="btn qcancel" type="button">취소</button></div></form>'+
-   (list.length?list.map(p=>{const done=p.done!==undefined?p.done:p.rc>0,op=o.has(p.id),b=String(p.b||''),lead=gate&&!p.locked?b.slice(0,LEADN):b,rest=gate&&!p.locked?b.slice(LEADN):'';
-     const reps=(p.r||[]).map(r=>'<div class="qrep"><span class="chip">'+(r.k==='author'?(gate?'작성자':'추가 문의'):'답변')+'</span> <span class="note">'+(r.a?esc(r.a)+' · ':'')+esc(r.d)+'</span><p>'+esc(r.b)+'</p>'+thumbs(r.imgs)+'</div>').join('');
-     const rf=p.canReply===false?'':'<div class="qrf"><label class="f" for="rb_'+name+p.id+'">답변 남기기</label><textarea id="rb_'+name+p.id+'" class="rb" rows="3" maxlength="3000"></textarea><label class="f" for="ri_'+name+p.id+'">이미지 첨부 (최대 '+MAXIMG+'장)</label><input id="ri_'+name+p.id+'" type="file" class="ri" accept="image/*" multiple><div class="prev"></div><p class="err" role="alert"></p><button class="btn p rgo" type="button" style="margin-top:10px">답변 등록</button></div>';
-     return '<div class="qpost'+(p.locked?' gated':'')+'" data-i="'+p.id+'"><button type="button" class="qhead" aria-expanded="'+op+'"><span><span class="badge '+(done?'d':'w')+'">'+(done?'답변 완료':'답변 대기')+'</span>'+esc(p.t)+(p.ic?' <span class="note">· 사진 '+p.ic+'</span>':'')+'</span><span class="meta">'+esc(p.d)+(done?' · 답변 '+p.rc:'')+'</span></button><div class="qbody"'+(op?'':' hidden')+'>'+
-      '<p class="qwho">'+esc(p.a)+'</p>'+
-      (gate?'<p class="qtext'+(rest||p.more?' qlead':'')+'">'+esc(lead)+'</p><div class="paywall">'+(rest?'<p class="qtext">'+esc(rest)+'</p>':'')+thumbs(p.imgs)+reps+rf+'</div>'+
-        '<div class="qgate"><b>회원에게 공개된 글입니다</b><span class="muted">회원가입하면 질문 전체와 답변'+(done?' '+p.rc+'개':'')+'를 볼 수 있습니다.</span><div class="qrow"><button class="btn p" type="button" data-open="join">회원가입</button><button class="btn" type="button" data-open="login">로그인</button></div></div>'
-       :'<p class="qtext">'+esc(b)+'</p>'+thumbs(p.imgs)+reps+rf)+'</div></div>'}).join('')
-   :'<div class="empty">아직 질문이 없습니다. 첫 질문을 남겨 보세요.</div>');
-  if(gate)ldLounge(list)}
-/* 검색엔진용 구조화 데이터: 회원 전용 부분(.paywall)을 구글에 알림 — 클로킹과 구분 */
-function ldLounge(list){let s=document.getElementById('ldLounge');if(!s){s=document.createElement('script');s.type='application/ld+json';s.id='ldLounge';document.head.appendChild(s)}
-  s.textContent=JSON.stringify({'@context':'https://schema.org','@graph':list.slice(0,30).map(p=>({'@type':'DiscussionForumPosting',headline:String(p.t||'').slice(0,110),text:String(p.b||''),author:{'@type':'Person',name:String(p.a||'회원')},datePublished:String(p.d||'').replace(/\./g,'-'),commentCount:p.rc||0,isAccessibleForFree:false,hasPart:{'@type':'WebPageElement',isAccessibleForFree:false,cssSelector:'.paywall'}}))}).replace(/</g,'\\u003c')}
+function drawBoard(name,box,list){const o=openQ[name]||(openQ[name]=new Set()),col=name==='column';
+  const form='<form class="card qform" hidden onsubmit="return false"><label class="f" for="qt_'+name+'" style="margin-top:0">제목 *</label><input id="qt_'+name+'" class="qt" maxlength="80"><label class="f" for="qb_'+name+'">내용 *</label><textarea id="qb_'+name+'" class="qb" rows="'+(col?14:5)+'" maxlength="'+(col?20000:3000)+'"></textarea><label class="f" for="qi_'+name+'">이미지 첨부 (최대 '+MAXIMG+'장)</label><input id="qi_'+name+'" type="file" class="qi" accept="image/*" multiple><div class="prev"></div>'+
+    (col?'':'<label class="qsec"><input type="checkbox" class="qs"> 비밀글로 쓰기 <span class="note">나와 셀더북 편집팀만 볼 수 있습니다</span></label><p class="qnote">비밀글이 아닌 질문과 답변은 누구나 볼 수 있습니다. 연락처, 계약 조건 같은 개인 정보는 비밀글로 남겨 주세요.</p>')+
+    '<p class="err" role="alert"></p><div class="qrow"><button class="btn p qgo" type="button">'+(col?'칼럼 올리기':'등록')+'</button><button class="btn qcancel" type="button">취소</button></div></form>';
+  box.innerHTML=form+(list.length?list.map(p=>{const op=o.has(p.id),b=String(p.b||'');
+     const badge=col?'':'<span class="badge '+(p.done?'d':'w')+'">'+(p.done?'답변 완료':'답변 대기')+'</span>'+(p.secret&&!p.hidden?'<span class="badge">비밀글</span>':'');
+     const meta=esc(p.d)+(!col&&p.rc?' · 답변 '+p.rc:'');
+     const reps=(p.r||[]).map(r=>'<div class="qrep"><span class="chip">'+(r.k==='author'?'추가 문의':'답변')+'</span> <span class="note">'+(r.a?esc(r.a)+' · ':'')+esc(r.d)+'</span><p>'+esc(r.b)+'</p>'+thumbs(r.imgs)+'</div>').join('');
+     const rf=!p.canReply?'':'<div class="qrf"><label class="f" for="rb_'+name+p.id+'">'+(getMember()&&getMember().admin?'답변 남기기':'추가 문의 남기기')+'</label><textarea id="rb_'+name+p.id+'" class="rb" rows="3" maxlength="3000"></textarea><label class="f" for="ri_'+name+p.id+'">이미지 첨부 (최대 '+MAXIMG+'장)</label><input id="ri_'+name+p.id+'" type="file" class="ri" accept="image/*" multiple><div class="prev"></div><p class="err" role="alert"></p><button class="btn p rgo" type="button" style="margin-top:10px">등록</button></div>';
+     const body=p.hidden?'<p class="muted">작성자와 셀더북 편집팀만 볼 수 있는 비밀글입니다.</p>'
+       :'<p class="qwho">'+esc(p.a)+'</p><p class="qtext">'+esc(b)+'</p>'+thumbs(p.imgs)+reps+rf;
+     return '<div class="qpost'+(col?' col':'')+'" data-i="'+p.id+'"><button type="button" class="qhead" aria-expanded="'+op+'"><span>'+badge+esc(p.t)+(p.ic?' <span class="note">· 사진 '+p.ic+'</span>':'')+'</span><span class="meta">'+meta+'</span></button><div class="qbody"'+(op?'':' hidden')+'>'+body+'</div></div>'}).join('')
+   :'<div class="empty">'+(col?'첫 칼럼을 준비하고 있습니다.':'아직 질문이 없습니다. 첫 질문을 남겨 보세요.')+'</div>')}
 const holder=el=>el.closest('.qform,.qrf');
 function drawPrev(h){h.querySelector('.prev').innerHTML=thumbs(h._imgs||[],true)}
 document.addEventListener('click',async e=>{
@@ -1032,8 +1035,8 @@ document.addEventListener('click',async e=>{
     if(!t||!b){er.textContent='제목과 내용을 입력해 주세요.';return}
     const me=getMember();if(!me){modal(AUTHF.join);return}
     if(API){const btn=e.target.closest('.qgo');btn.disabled=true;er.textContent='';
-      api('/boards/'+name,{title:t,body:b,imgs:f._imgs||[]}).then(j=>{openQ[name].add(j.id);renderBoard(name)}).catch(x=>{er.textContent=x.message;btn.disabled=false});return}
-    const list=S.get('qa_'+name,[]);list.unshift({t,b,d:today(),imgs:f._imgs||[],r:[],a:me?me.name:''});
+      api('/boards/'+name,{title:t,body:b,imgs:f._imgs||[],secret:!!(f.querySelector('.qs')&&f.querySelector('.qs').checked)}).then(j=>{openQ[name].add(j.id);renderBoard(name)}).catch(x=>{er.textContent=x.message;btn.disabled=false});return}
+    const list=S.get('qa_'+name,[]);list.unshift({t,b,d:today(),imgs:f._imgs||[],r:[],a:me?me.name:'',s:!!(f.querySelector('.qs')&&f.querySelector('.qs').checked)});
     if(!save('qa_'+name,list)){er.textContent='브라우저 저장 공간이 부족합니다. 이미지 수를 줄여 다시 등록해 주세요.';return}
     openQ[name]=new Set([0,...[...openQ[name]].map(x=>x+1)]);renderBoard(name);return}
   if(e.target.closest('.rgo')){const h=e.target.closest('.qrf'),i=+h.closest('.qpost').dataset.i,b=h.querySelector('.rb').value.trim(),er=h.querySelector('.err');
@@ -1070,14 +1073,14 @@ const AUTHF={login:'<h2 id="mdT">셀더북 로그인</h2><label class="f" for="l
  join:'<h2 id="mdT">회원가입</h2><p class="note" style="margin-top:0">가입하면 AI 문체 점검을 무료로 이용할 수 있습니다.</p><label class="f" for="jName">이름(필명) *</label><input id="jName" autocomplete="name" maxlength="20"><label class="f" for="jMail">이메일 *</label><input id="jMail" type="email" autocomplete="email"><label class="f" for="jPw">비밀번호 * <small class="note">8자 이상</small></label><input id="jPw" type="password" autocomplete="new-password"><div style="margin-top:14px;display:grid;gap:8px"><label style="display:flex;gap:8px"><input type="checkbox" id="jA1" style="width:20px;min-height:20px"> 이용약관 동의 (필수) <a href="#terms" class="note">보기</a></label><label style="display:flex;gap:8px"><input type="checkbox" id="jA2" style="width:20px;min-height:20px"> 개인정보 수집·이용 동의 (필수) <a href="#privacy" class="note">보기</a></label><label style="display:flex;gap:8px"><input type="checkbox" id="jA3" style="width:20px;min-height:20px"> 출판 소식 받기 (선택)</label></div><p class="err" id="aErr2" role="alert"></p><button class="btn p" type="button" style="width:100%" id="jGo">가입하기</button><p class="note" id="demoMsg" role="status"></p>'};
 /* ---- 회원: 서버(/api)가 있으면 서버 회원, 없으면(미리보기) 이 브라우저에 로그인 상태만 기억 ---- */
 const getMember=()=>{if(API)return ME;const m=S.get('member',null);return m&&m.name?m:null};
-function renderAuth(){const m=getMember();document.body.classList.toggle('is-member',!!m);$('#guestBar').hidden=!m;
+function renderAuth(){const m=getMember();document.body.classList.toggle('is-member',!!m);document.body.classList.toggle('is-admin',!!(m&&m.admin));$('#guestBar').hidden=!m;
   $('#acct').innerHTML=m?'<span class="who">'+esc(m.name)+'님</span><button class="btn" type="button" data-logout>로그아웃</button>':'<button class="btn" data-open="login">로그인</button><button class="btn p" data-open="join">회원가입</button>';
   $('#guestBar').innerHTML=API?(m?'<span>'+esc(m.name)+'님으로 로그인했습니다. 출판 신청과 내 서점은 정식 오픈 전 미리보기라 작성한 내용이 이 브라우저에만 저장됩니다.</span>':'<span>지금은 둘러보기 화면입니다. 출판 신청과 내 서점은 정식 오픈 전 미리보기입니다.</span><button class="btn p" data-open="login">로그인</button>')
     :(m?'<span>'+esc(m.name)+'님으로 로그인했습니다. 회원 기능은 서버 연동 전이라 작성한 내용이 이 브라우저에만 저장됩니다.</span>':'<span>지금은 둘러보기 화면입니다. 작성한 내용은 이 브라우저에만 임시로 저장됩니다.</span><button class="btn p" data-open="login">로그인</button>');
   $$('[data-checker]').forEach(box=>{if(!box.querySelector('.ck-lock'))box.insertAdjacentHTML('afterbegin','<div class="ck-lock"><b>회원 전용 기능입니다</b><span class="muted">회원가입하면 AI 문체 점검을 무료로 이용할 수 있습니다.</span><div class="qrow"><button class="btn p" type="button" data-open="join">회원가입</button><button class="btn" type="button" data-open="login">로그인</button></div></div>');
     box.classList.toggle('locked',!m);box.querySelectorAll('.ck-in,.ck-go,.ck-sample').forEach(el=>el.disabled=!m)});
   refreshPane()}
-function refreshPane(){const h=(location.hash||'#home').slice(1);if(STUDIO.includes(h)){route();return}if(h==='ask')renderBoard('pubinfo');else if(h==='help')renderHelp()}
+function refreshPane(){const h=(location.hash||'#home').slice(1);if(STUDIO.includes(h)){route();return}if(h==='ask'){renderPinned();renderBoard('pubinfo')}else if(h==='knowhow')renderBoard('column');else if(h==='help')renderHelp()}
 function signIn(name,email){S.set('member',{name,email});closeM();renderAuth()}
 function authDone(j){ME=j.member||null;closeM();renderAuth()}
 document.addEventListener('click',e=>{const o=e.target.closest('[data-open]');if(o){e.preventDefault();modal(AUTHF[o.dataset.open]);return}

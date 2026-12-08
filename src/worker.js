@@ -1,9 +1,10 @@
 // 셀더북 서버 — 회원·게시판·문의 API (Cloudflare Workers + D1)
 // /api/* 요청은 이 코드가 처리하고, 나머지는 public/ 정적 파일을 그대로 보낸다.
 
-const LEADN = 120;            // 비회원에게 보여 주는 라운지 글 첫머리 길이
 const SESSION_DAYS = 30;
-const BOARDS = ['pubinfo'];   // 문의하기 Q&A (저자 라운지 'lounge'는 2026-12-08 폐지)
+// pubinfo: 문의하기 Q&A (비밀글 가능) / column: 출판 노하우 칼럼 (편집팀만 작성, 답변 없음)
+// 저자 라운지 'lounge'는 2026-12-08 폐지
+const BOARDS = ['pubinfo', 'column'];
 const MAX_IMGS = 4, MAX_IMG_B64 = 700000;
 const MAILRE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -23,6 +24,8 @@ let ready = false;
 async function ensureSchema(db) {
   if (ready) return;
   await db.batch(SCHEMA.map(s => db.prepare(s)));
+  // 2026-12-08: 문의하기 비밀글 — 기존 표에 열 추가 (이미 있으면 무시)
+  try { await db.prepare('ALTER TABLE posts ADD COLUMN secret INTEGER NOT NULL DEFAULT 0').run(); } catch (e) { /* duplicate column */ }
   ready = true;
 }
 
@@ -170,53 +173,56 @@ async function resetPw(req, env) {
 }
 
 /* ---------- 게시판 ---------- */
+const canSee = (env, me, p) => !p.secret || (me && (me.id === p.member_id || isAdmin(env, me.email)));
 async function listPosts(env, board, me) {
-  const locked = board === 'lounge' && !me;
   const sub = 'SELECT id FROM posts WHERE board = ? ORDER BY id DESC LIMIT 50';
   const [posts, replies, imgs] = await env.DB.batch([
-    env.DB.prepare('SELECT p.id, p.member_id, p.title, p.body, p.created_at, m.name, m.email FROM posts p JOIN members m ON m.id = p.member_id WHERE p.board = ? ORDER BY p.id DESC LIMIT 50').bind(board),
+    env.DB.prepare('SELECT p.id, p.member_id, p.title, p.body, p.secret, p.created_at, m.name, m.email FROM posts p JOIN members m ON m.id = p.member_id WHERE p.board = ? ORDER BY p.id DESC LIMIT 50').bind(board),
     env.DB.prepare(`SELECT r.id, r.post_id, r.member_id, r.body, r.created_at, m.name, m.email FROM replies r JOIN members m ON m.id = r.member_id WHERE r.post_id IN (${sub}) ORDER BY r.id`).bind(board),
     env.DB.prepare(`SELECT id, owner_type, owner_id FROM images WHERE (owner_type = 'post' AND owner_id IN (${sub})) OR (owner_type = 'reply' AND owner_id IN (SELECT id FROM replies WHERE post_id IN (${sub}))) ORDER BY id`).bind(board, board)
   ]);
   const imgOf = {};
   for (const im of imgs.results) (imgOf[im.owner_type + im.owner_id] ||= []).push('/api/img/' + im.id);
-  const repOf = {};
-  const staffAns = {}, authorOf = {};
+  const repOf = {}, staffAns = {}, authorOf = {};
   for (const p of posts.results) authorOf[p.id] = p.member_id;
   for (const r of replies.results) {
     const staff = isAdmin(env, r.email);
     if (staff) staffAns[r.post_id] = true;
     (repOf[r.post_id] ||= []).push({ b: r.body, d: kst(r.created_at), a: shownName(env, r.name, r.email), imgs: imgOf['reply' + r.id] || [], k: staff ? 'staff' : (r.member_id === authorOf[r.post_id] ? 'author' : 'member') });
   }
-  const meAdmin = me && isAdmin(env, me.email);
+  const meAdmin = !!me && isAdmin(env, me.email);
   return posts.results.map(p => {
     const reps = repOf[p.id] || [], pi = imgOf['post' + p.id] || [];
+    const done = board === 'pubinfo' ? !!staffAns[p.id] : reps.length > 0;
+    if (!canSee(env, me, p)) // 비밀글: 작성자·편집팀 외에는 제목·내용·답변을 내려보내지 않는다
+      return { id: p.id, t: '비밀글입니다.', d: kst(p.created_at), a: shownName(env, p.name, p.email), b: '', imgs: [], ic: 0, rc: reps.length, r: [], secret: true, hidden: true, done, canReply: false };
     return {
-      id: p.id, t: p.title, d: kst(p.created_at), a: shownName(env, p.name, p.email),
-      b: locked ? p.body.slice(0, LEADN) : p.body, more: locked && p.body.length > LEADN,
-      imgs: locked ? [] : pi, ic: pi.length, rc: reps.length, r: locked ? [] : reps, locked,
-      // 문의하기(pubinfo)는 편집팀 답변이 달려야 '답변 완료', 답변은 편집팀과 질문한 본인만
-      done: board === 'pubinfo' ? !!staffAns[p.id] : reps.length > 0,
-      canReply: !!me && (board !== 'pubinfo' || meAdmin || p.member_id === me.id)
+      id: p.id, t: p.title, d: kst(p.created_at), a: shownName(env, p.name, p.email), b: p.body,
+      imgs: pi, ic: pi.length, rc: reps.length, r: reps, secret: !!p.secret, done,
+      // 문의하기는 편집팀과 질문한 본인만 답변, 칼럼은 답변 없음
+      canReply: board === 'pubinfo' && !!me && (meAdmin || p.member_id === me.id)
     };
   });
 }
 async function createPost(req, env, board, me) {
   if (!me) throw new HttpError(401, '로그인한 회원만 글을 쓸 수 있습니다.');
+  if (board === 'column' && !isAdmin(env, me.email)) throw new HttpError(403, '출판 노하우는 셀더북 편집팀만 쓸 수 있습니다.');
   const b = await readBody(req);
-  const title = clean(b.title, 80), body = clean(b.body, 3000);
+  const title = clean(b.title, 80), body = clean(b.body, board === 'column' ? 20000 : 3000);
   if (!title || !body) throw new HttpError(400, '제목과 내용을 입력해 주세요.');
   const imgs = parseImgs(b.imgs);
-  const r = await env.DB.prepare('INSERT INTO posts(board, member_id, title, body, created_at) VALUES (?, ?, ?, ?, ?)').bind(board, me.id, title, body, nowIso()).run();
+  const secret = board === 'pubinfo' && b.secret === true ? 1 : 0;
+  const r = await env.DB.prepare('INSERT INTO posts(board, member_id, title, body, secret, created_at) VALUES (?, ?, ?, ?, ?, ?)').bind(board, me.id, title, body, secret, nowIso()).run();
   const id = r.meta.last_row_id;
   await saveImgs(env, 'post', id, imgs);
   return json({ id });
 }
 async function createReply(req, env, board, postId, me) {
   if (!me) throw new HttpError(401, '로그인한 회원만 답변을 남길 수 있습니다.');
+  if (board !== 'pubinfo') throw new HttpError(403, '이 게시판에는 답변을 남길 수 없습니다.');
   const post = await env.DB.prepare('SELECT id, member_id FROM posts WHERE id = ? AND board = ?').bind(postId, board).first();
   if (!post) throw new HttpError(404, '글을 찾을 수 없습니다.');
-  if (board === 'pubinfo' && !isAdmin(env, me.email) && post.member_id !== me.id) throw new HttpError(403, '문의 답변은 셀더북 편집팀과 질문하신 분만 남길 수 있습니다.');
+  if (!isAdmin(env, me.email) && post.member_id !== me.id) throw new HttpError(403, '문의 답변은 셀더북 편집팀과 질문하신 분만 남길 수 있습니다.');
   const b = await readBody(req);
   const body = clean(b.body, 3000);
   if (!body) throw new HttpError(400, '답변 내용을 입력해 주세요.');
@@ -226,13 +232,12 @@ async function createReply(req, env, board, postId, me) {
   return json({ id: postId });
 }
 async function serveImg(env, id, me) {
-  const im = await env.DB.prepare(`SELECT i.mime, i.data,
-      CASE i.owner_type WHEN 'post' THEN (SELECT board FROM posts WHERE id = i.owner_id)
-                        ELSE (SELECT p.board FROM replies r JOIN posts p ON p.id = r.post_id WHERE r.id = i.owner_id) END AS board
-      FROM images i WHERE i.id = ?`).bind(id).first();
+  const im = await env.DB.prepare(`SELECT i.mime, i.data, p.board, p.member_id, p.secret FROM images i
+      JOIN posts p ON p.id = CASE i.owner_type WHEN 'post' THEN i.owner_id ELSE (SELECT post_id FROM replies WHERE id = i.owner_id) END
+      WHERE i.id = ?`).bind(id).first();
   if (!im) return new Response('Not found', { status: 404 });
-  if (im.board === 'lounge' && !me) return new Response('회원 전용 이미지입니다.', { status: 403 });
-  return new Response(b64d(im.data), { headers: { 'content-type': im.mime, 'cache-control': im.board === 'lounge' ? 'private, max-age=3600' : 'public, max-age=86400', 'x-content-type-options': 'nosniff' } });
+  if (!canSee(env, me, im)) return new Response('비밀글 이미지입니다.', { status: 403 });
+  return new Response(b64d(im.data), { headers: { 'content-type': im.mime, 'cache-control': im.secret ? 'private, no-store' : 'public, max-age=86400', 'x-content-type-options': 'nosniff' } });
 }
 
 /* ---------- 문의 ---------- */
