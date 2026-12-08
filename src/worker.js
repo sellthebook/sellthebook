@@ -16,6 +16,7 @@ const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS replies_post ON replies(post_id, id)`,
   `CREATE TABLE IF NOT EXISTS images(id INTEGER PRIMARY KEY AUTOINCREMENT, owner_type TEXT NOT NULL, owner_id INTEGER NOT NULL, mime TEXT NOT NULL, data TEXT NOT NULL, created_at TEXT NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS images_owner ON images(owner_type, owner_id)`,
+  `CREATE TABLE IF NOT EXISTS resets(token_hash TEXT PRIMARY KEY, member_id INTEGER NOT NULL, expires_at INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS inquiries(id INTEGER PRIMARY KEY AUTOINCREMENT, member_id INTEGER, name TEXT NOT NULL, email TEXT NOT NULL, category TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL, status TEXT NOT NULL DEFAULT '접수', created_at TEXT NOT NULL)`
 ];
 let ready = false;
@@ -115,6 +116,59 @@ async function logout(req, env) {
   return json({ ok: true }, 200, { 'set-cookie': sessionCookie('', 0) });
 }
 
+/* ---------- 비밀번호 재설정 ---------- */
+const RESET_MIN = 30;
+const MAIL_FROM = 'noreply@sellthebook.net';
+function resetMail(name, link) {
+  const text = `${name}님, 셀더북 비밀번호 재설정 안내입니다.\n\n아래 링크를 눌러 새 비밀번호를 정해 주세요. 링크는 ${RESET_MIN}분 동안 한 번만 쓸 수 있습니다.\n${link}\n\n비밀번호 재설정을 요청하지 않으셨다면 이 메일은 무시하셔도 됩니다. 기존 비밀번호는 그대로 유지됩니다.\n\n셀더북 | 대표전화 1800-9386 | soaprecord@gmail.com\n이 주소로 보내는 답장은 확인되지 않습니다.`;
+  const e = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const html = `<div style="font-family:Apple SD Gothic Neo,Malgun Gothic,sans-serif;max-width:520px;margin:0 auto;padding:24px;color:#111;line-height:1.7">
+<p style="font-size:20px;font-weight:700;margin:0 0 16px">셀더북 비밀번호 재설정</p>
+<p>${e(name)}님, 아래 버튼을 눌러 새 비밀번호를 정해 주세요.<br>링크는 ${RESET_MIN}분 동안 한 번만 쓸 수 있습니다.</p>
+<p style="margin:24px 0"><a href="${e(link)}" style="display:inline-block;background:#017cb7;color:#fff;text-decoration:none;padding:12px 22px;border-radius:8px;font-weight:700">새 비밀번호 정하기</a></p>
+<p style="font-size:13px;color:#555">버튼이 눌리지 않으면 이 주소를 복사해 브라우저에 붙여 넣으세요.<br><span style="word-break:break-all">${e(link)}</span></p>
+<p style="font-size:13px;color:#555">비밀번호 재설정을 요청하지 않으셨다면 이 메일은 무시하셔도 됩니다. 기존 비밀번호는 그대로 유지됩니다.</p>
+<hr style="border:0;border-top:1px solid #ddd;margin:24px 0">
+<p style="font-size:12px;color:#777">셀더북 · 대표전화 1800-9386 · soaprecord@gmail.com<br>이 주소로 보내는 답장은 확인되지 않습니다.</p></div>`;
+  return { text, html };
+}
+async function forgot(req, env, url) {
+  const b = await readBody(req);
+  const email = clean(b.email, 120).toLowerCase();
+  if (!MAILRE.test(email)) throw new HttpError(400, '이메일 형식을 확인해 주세요.');
+  const m = await env.DB.prepare('SELECT id, name, email FROM members WHERE email = ?').bind(email).first();
+  if (m) {
+    const recent = await env.DB.prepare('SELECT COUNT(*) AS n FROM resets WHERE member_id = ? AND created_at > ?').bind(m.id, Date.now() - 3600e3).first();
+    if (recent.n < 3) {
+      if (!env.EMAIL) throw new HttpError(503, '메일 발송 설정이 아직 끝나지 않았습니다. 고객센터(1800-9386)로 문의해 주세요.');
+      const token = hex(crypto.getRandomValues(new Uint8Array(32)));
+      await env.DB.prepare('INSERT INTO resets(token_hash, member_id, expires_at, created_at) VALUES (?, ?, ?, ?)')
+        .bind(await sha256(token), m.id, Date.now() + RESET_MIN * 60e3, Date.now()).run();
+      const link = `${url.origin}/?reset=${token}`;
+      const { text, html } = resetMail(m.name, link);
+      try { await env.EMAIL.send({ to: m.email, from: MAIL_FROM, subject: '[셀더북] 비밀번호 재설정 안내', text, html }); }
+      catch (e) { console.error('reset mail failed', e); throw new HttpError(502, '메일을 보내지 못했습니다. 잠시 뒤 다시 시도하거나 고객센터(1800-9386)로 문의해 주세요.'); }
+    }
+  }
+  return json({ ok: true });
+}
+async function resetPw(req, env) {
+  const b = await readBody(req);
+  const token = String(b.token || ''), pw = String(b.password || '');
+  if (!/^[a-f0-9]{64}$/.test(token)) throw new HttpError(400, '재설정 링크가 올바르지 않습니다. 메일의 링크를 다시 눌러 주세요.');
+  if (pw.length < 8 || pw.length > 200) throw new HttpError(400, '비밀번호는 8자 이상이어야 합니다.');
+  const th = await sha256(token);
+  const r = await env.DB.prepare('SELECT r.member_id, r.expires_at, r.used, m.name, m.email FROM resets r JOIN members m ON m.id = r.member_id WHERE r.token_hash = ?').bind(th).first();
+  if (!r || r.used || r.expires_at < Date.now()) throw new HttpError(400, '재설정 링크가 만료되었거나 이미 사용되었습니다. 비밀번호 찾기를 다시 해 주세요.');
+  const { hash, salt } = await hashPw(pw);
+  await env.DB.batch([
+    env.DB.prepare('UPDATE members SET pw_hash = ?, pw_salt = ? WHERE id = ?').bind(hash, salt, r.member_id),
+    env.DB.prepare('UPDATE resets SET used = 1 WHERE member_id = ?').bind(r.member_id),
+    env.DB.prepare('DELETE FROM sessions WHERE member_id = ?').bind(r.member_id)
+  ]);
+  return json({ member: memberOut(env, r) }, 200, { 'set-cookie': await startSession(env, r.member_id) });
+}
+
 /* ---------- 게시판 ---------- */
 async function listPosts(env, board, me) {
   const locked = board === 'lounge' && !me;
@@ -212,6 +266,8 @@ async function handleApi(req, env, url) {
   if (p === '/api/auth/signup' && method === 'POST') return signup(req, env);
   if (p === '/api/auth/login' && method === 'POST') return login(req, env);
   if (p === '/api/auth/logout' && method === 'POST') return logout(req, env);
+  if (p === '/api/auth/forgot' && method === 'POST') return forgot(req, env, url);
+  if (p === '/api/auth/reset' && method === 'POST') return resetPw(req, env);
   if ((m = p.match(/^\/api\/boards\/(\w+)$/)) && BOARDS.includes(m[1])) {
     if (method === 'GET') return json({ posts: await listPosts(env, m[1], me) });
     if (method === 'POST') return createPost(req, env, m[1], me);

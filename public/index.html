@@ -652,7 +652,8 @@ const won=n=>Math.round(n).toLocaleString('ko-KR')+'원';
 const up100=n=>Math.ceil(n/100)*100;
 const S={get(k,d){try{const v=localStorage.getItem('stb_'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('stb_'+k,JSON.stringify(v))}catch(e){}}};
 const MAILRE=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-let API=false,ME=null;
+let API=false,ME=null,RESET='';
+try{const q=new URLSearchParams(location.search),rt=q.get('reset');if(rt&&/^[a-f0-9]{64}$/.test(rt))RESET=rt;if(rt)history.replaceState(null,'',location.pathname+location.hash)}catch(e){}
 async function api(path,body){const o=body===undefined?{credentials:'same-origin'}:{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify(body)};
   let r;try{r=await fetch('/api'+path,o)}catch(e){throw new Error('서버에 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요.')}
   let j=null;try{j=await r.json()}catch(e){}if(!r.ok)throw new Error((j&&j.error)||'요청을 처리하지 못했습니다. 잠시 뒤 다시 시도해 주세요.');return j}
@@ -1066,7 +1067,9 @@ const ov=$('#ov');let lastF=null;
 function modal(html){lastF=document.activeElement;$('#mdB').innerHTML=html;ov.hidden=false;$('#mdX').focus()}
 function closeM(){ov.hidden=true;if(lastF)lastF.focus()}
 $('#mdX').addEventListener('click',closeM);ov.addEventListener('click',e=>{if(e.target===ov)closeM()});addEventListener('keydown',e=>{if(e.key==='Escape'&&!ov.hidden)closeM()});
-const AUTHF={login:'<h2 id="mdT">셀더북 로그인</h2><label class="f" for="lId">이메일</label><input id="lId" type="email" autocomplete="username"><label class="f" for="lPw">비밀번호</label><input id="lPw" type="password" autocomplete="current-password"><p class="err" id="aErr2" role="alert"></p><button class="btn p" type="button" style="width:100%" id="lGo">로그인</button><div style="display:grid;gap:8px;margin-top:10px"><button class="btn" type="button" data-demo>카카오로 시작하기</button><button class="btn" type="button" data-demo>네이버로 시작하기</button></div><p class="note" style="text-align:center">아직 회원이 아니라면 <a href="#" data-open="join">회원가입</a></p><p class="note" id="demoMsg" role="status"></p>',
+const AUTHF={login:'<h2 id="mdT">셀더북 로그인</h2><label class="f" for="lId">이메일</label><input id="lId" type="email" autocomplete="username"><label class="f" for="lPw">비밀번호</label><input id="lPw" type="password" autocomplete="current-password"><p class="err" id="aErr2" role="alert"></p><button class="btn p" type="button" style="width:100%" id="lGo">로그인</button><p class="note" style="text-align:right;margin:8px 0 0"><a href="#" data-open="forgot">비밀번호를 잊으셨나요?</a></p><div style="display:grid;gap:8px;margin-top:10px"><button class="btn" type="button" data-demo>카카오로 시작하기</button><button class="btn" type="button" data-demo>네이버로 시작하기</button></div><p class="note" style="text-align:center">아직 회원이 아니라면 <a href="#" data-open="join">회원가입</a></p><p class="note" id="demoMsg" role="status"></p>',
+ forgot:'<h2 id="mdT">비밀번호 찾기</h2><p class="note" style="margin-top:0">가입한 이메일을 입력하시면 새 비밀번호를 정할 수 있는 링크를 보내 드립니다.</p><label class="f" for="fMail">이메일</label><input id="fMail" type="email" autocomplete="email"><p class="err" id="aErr2" role="alert"></p><p class="note" id="fOk" role="status"></p><button class="btn p" type="button" style="width:100%" id="fGo">재설정 메일 받기</button><p class="note" style="text-align:center"><a href="#" data-open="login">로그인으로 돌아가기</a></p>',
+ reset:'<h2 id="mdT">새 비밀번호 정하기</h2><label class="f" for="rPw">새 비밀번호 * <small class="note">8자 이상</small></label><input id="rPw" type="password" autocomplete="new-password"><label class="f" for="rPw2">새 비밀번호 확인 *</label><input id="rPw2" type="password" autocomplete="new-password"><p class="err" id="aErr2" role="alert"></p><button class="btn p" type="button" style="width:100%" id="rGo">비밀번호 바꾸기</button>',
  join:'<h2 id="mdT">회원가입</h2><p class="note" style="margin-top:0">가입하면 AI 문체 점검을 무료로 이용할 수 있습니다.</p><label class="f" for="jName">이름(필명) *</label><input id="jName" autocomplete="name" maxlength="20"><label class="f" for="jMail">이메일 *</label><input id="jMail" type="email" autocomplete="email"><label class="f" for="jPw">비밀번호 * <small class="note">8자 이상</small></label><input id="jPw" type="password" autocomplete="new-password"><div style="margin-top:14px;display:grid;gap:8px"><label style="display:flex;gap:8px"><input type="checkbox" id="jA1" style="width:20px;min-height:20px"> 이용약관 동의 (필수) <a href="#terms" class="note">보기</a></label><label style="display:flex;gap:8px"><input type="checkbox" id="jA2" style="width:20px;min-height:20px"> 개인정보 수집·이용 동의 (필수) <a href="#privacy" class="note">보기</a></label><label style="display:flex;gap:8px"><input type="checkbox" id="jA3" style="width:20px;min-height:20px"> 출판 소식 받기 (선택)</label></div><p class="err" id="aErr2" role="alert"></p><button class="btn p" type="button" style="width:100%" id="jGo">가입하기</button><p class="note" id="demoMsg" role="status"></p>'};
 /* ---- 회원: 서버(/api)가 있으면 서버 회원, 없으면(미리보기) 이 브라우저에 로그인 상태만 기억 ---- */
 const getMember=()=>{if(API)return ME;const m=S.get('member',null);return m&&m.name?m:null};
@@ -1092,9 +1095,17 @@ document.addEventListener('click',e=>{const o=e.target.closest('[data-open]');if
     if(!MAILRE.test(em)||!pw){er.textContent='이메일과 비밀번호를 입력해 주세요.';return}
     if(API){const b=$('#lGo');b.disabled=true;api('/auth/login',{email:em,password:pw}).then(authDone).catch(x=>{er.textContent=x.message;b.disabled=false});return}
     signIn(em.split('@')[0],em);return}
+  if(e.target.closest('#fGo')){const em=$('#fMail').value.trim(),er=$('#aErr2'),ok=$('#fOk');er.textContent='';ok.textContent='';
+    if(!MAILRE.test(em)){er.textContent='이메일 형식을 확인해 주세요.';return}
+    if(!API){er.textContent='비밀번호 찾기는 정식 사이트에서 이용할 수 있습니다.';return}
+    const b=$('#fGo');b.disabled=true;api('/auth/forgot',{email:em}).then(()=>{ok.textContent='입력하신 이메일로 가입된 계정이 있으면 재설정 링크를 보냈습니다. 링크는 30분 동안 유효합니다. 메일이 보이지 않으면 스팸함도 확인해 주세요.'}).catch(x=>{er.textContent=x.message}).finally(()=>{b.disabled=false});return}
+  if(e.target.closest('#rGo')){const pw=$('#rPw').value,pw2=$('#rPw2').value,er=$('#aErr2');
+    if(pw.length<8){er.textContent='비밀번호는 8자 이상이어야 합니다.';return}if(pw!==pw2){er.textContent='두 비밀번호가 서로 다릅니다.';return}
+    const b=$('#rGo');b.disabled=true;api('/auth/reset',{token:RESET,password:pw}).then(j=>{RESET='';authDone(j);modal('<h2 id="mdT">비밀번호를 바꿨습니다</h2><p>새 비밀번호로 로그인된 상태입니다. 다른 기기에서는 새 비밀번호로 다시 로그인해 주세요.</p>')}).catch(x=>{er.textContent=x.message;b.disabled=false});return}
   if(e.target.closest('#mdB a[href^="#"]:not([data-open])'))closeM()});
 (async()=>{try{const r=await fetch('/api/me',{credentials:'same-origin'});if(r.ok&&(r.headers.get('content-type')||'').includes('application/json')){const j=await r.json();API=true;ME=j.member||null}}catch(e){}
-  renderAuth();route()})();
+  renderAuth();route();
+  if(API&&RESET)modal(AUTHF.reset)})();
 }
 </script>
 </body>
