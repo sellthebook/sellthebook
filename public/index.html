@@ -554,15 +554,13 @@ body:not(.is-member) .side .m-only,body.is-member .side .g-only{display:none}
     <a href="#guide" data-p="guide">출판 가이드</a>
     <a href="#notice" data-p="notice">공지</a>
     <a href="#ask" data-p="ask">문의하기</a>
-    <h4>저자 공간</h4>
-    <a href="#lounge" data-p="lounge">저자 라운지</a>
   </nav>
   <div>
     <div class="pane" id="p-help"><h1>처음 출판하시나요</h1><p class="muted">많이 묻는 네 가지부터 확인해 보세요.</p>
       <div class="start" id="startTiles"></div>
       <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:32px;margin-top:32px">
         <div><div style="display:flex;justify-content:space-between"><h3>공지</h3><a class="note" href="#notice">전체 보기</a></div><div id="cNotice"></div></div>
-        <div><div style="display:flex;justify-content:space-between"><h3>저자 라운지</h3><a class="note" href="#lounge">전체 보기</a></div><div class="newslist" id="cFree"></div></div>
+        <div><div style="display:flex;justify-content:space-between"><h3>최근 문의</h3><a class="note" href="#ask">전체 보기</a></div><div class="newslist" id="cFree"></div></div>
       </div>
     </div>
     <div class="pane" id="p-guide" hidden><h1>출판 가이드</h1><div class="faqcat" id="faqCat"></div><div id="faqList"></div></div>
@@ -571,9 +569,6 @@ body:not(.is-member) .side .m-only,body.is-member .side .g-only{display:none}
       <p class="muted">판형, 파일 준비, 인쇄, ISBN, 유통, 비용 등 셀더북 출판에 관해 궁금한 점을 남겨 주세요. 셀더북 편집팀이 답변드립니다. 사진이나 화면 캡처를 함께 올릴 수 있습니다.</p>
       <p class="note">급한 문의는 대표전화 <a href="tel:18009386">1800-9386</a> 또는 <a href="mailto:soaprecord@gmail.com">soaprecord@gmail.com</a>으로 연락해 주세요.</p>
       <div data-board="pubinfo"></div></div>
-    <div class="pane" id="p-lounge" hidden><div class="bh"><h1 style="margin:0">저자 라운지</h1><button class="btn p" type="button" data-qnew="lounge">질문하기</button></div>
-      <p class="muted">집필과 출판 과정에서 궁금한 점을 회원끼리 묻고 답하는 공간입니다. 질문 제목과 첫머리는 누구나 볼 수 있고, 전체 내용과 답변은 회원에게 공개됩니다. 사진이나 화면 캡처를 함께 올릴 수 있습니다.</p>
-      <div data-board="lounge"></div></div>
   </div>
 </div>
 </section>
@@ -790,17 +785,17 @@ const ETC=[{t:'서점용 보도자료 작성',d:'책값, 쪽수, 발행일, 규�
 
 /* ---- 라우팅 ---- */
 const STUDIO=['studio','drafts','new-paper','progress','mystore','books','sales','settle','calc','requests'];
-const HELP=['help','guide','notice','ask','lounge'];
+const HELP=['help','guide','notice','ask'];
 const SIMPLE={home:'v-home',intro:'v-intro',humantouch:'v-humantouch',design:'v-design',pricing:'v-pricing',org:'v-org',quote:'v-org',store:'v-store',terms:'v-terms',privacy:'v-privacy'};
 let faqC='전체';
 function route(){
-  const h=(location.hash||'#home').slice(1);let view='v-home',g='',pane=null;if(h==='pubinfo'){location.replace('#ask');return}
+  const h=(location.hash||'#home').slice(1);let view='v-home',g='',pane=null;if(h==='pubinfo'||h==='lounge'){location.replace('#ask');return}
   if(STUDIO.includes(h)){view='v-studio';g='studio';pane=h;if(!getMember()&&h!=='calc')pane='guest'}else if(HELP.includes(h)){view='v-help';g='help';pane=h}else if(SIMPLE[h]){view=SIMPLE[h];g=h==='quote'?'org':h}
   $$('.view').forEach(v=>v.hidden=v.id!==view);
   $$('.gnb a').forEach(a=>a.classList.toggle('on',a.dataset.g===g));
   if(pane){const sec=$('#'+view);sec.querySelectorAll('.pane').forEach(p=>p.hidden=p.id!=='p-'+pane);sec.querySelectorAll('.side a').forEach(a=>a.classList.toggle('on',a.dataset.p===pane))}
   if(h==='quote')$('#quote').scrollIntoView();else window.scrollTo(0,0);
-  const r={store:renderStore,mystore:renderMyStore,drafts:renderTemp,progress:renderRev,requests:renderOrd,calc:drawSpec,notice:renderNotice,help:renderHelp,guide:renderFaq,ask:()=>renderBoard('pubinfo'),lounge:()=>renderBoard('lounge'),'new-paper':wzRender,pricing:est}[pane||h];
+  const r={store:renderStore,mystore:renderMyStore,drafts:renderTemp,progress:renderRev,requests:renderOrd,calc:drawSpec,notice:renderNotice,help:renderHelp,guide:renderFaq,ask:()=>renderBoard('pubinfo'),'new-paper':wzRender,pricing:est}[pane||h];
   if(r)r();counts();
 }
 addEventListener('hashchange',route);
@@ -987,7 +982,7 @@ const kRo=new ResizeObserver(drawSpec);kRo.observe(kSvg);
 /* ---- 도움말 ---- */
 function renderNotice(){$('#noticeList').innerHTML=postList(NOTICE)}
 function renderHelp(){$('#startTiles').innerHTML=START.map((s,i)=>'<button type="button" data-faq="'+s.c+'"><small>'+(i+1)+'</small><b>'+esc(s.k)+'</b></button>').join('');
-  $('#cNotice').innerHTML=postList(NOTICE.slice(0,3));loadBoard('lounge').then(l=>{const lq=l.slice(0,3);$('#cFree').innerHTML=lq.length?lq.map(p=>'<a href="#lounge"><span>'+esc(p.t)+'</span><time>'+(p.rc?'답변 완료':'답변 대기')+'</time></a>').join(''):'<div class="empty">첫 질문을 남겨 보세요.</div>'}).catch(()=>{$('#cFree').innerHTML='<div class="empty">질문 목록을 불러오지 못했습니다.</div>'})}
+  $('#cNotice').innerHTML=postList(NOTICE.slice(0,3));loadBoard('pubinfo').then(l=>{const lq=l.slice(0,3);$('#cFree').innerHTML=lq.length?lq.map(p=>'<a href="#ask"><span>'+esc(p.t)+'</span><time>'+((p.done!==undefined?p.done:p.rc>0)?'답변 완료':'답변 대기')+'</time></a>').join(''):'<div class="empty">첫 질문을 남겨 보세요.</div>'}).catch(()=>{$('#cFree').innerHTML='<div class="empty">질문 목록을 불러오지 못했습니다.</div>'})}
 function renderFaq(){const cs=['전체',...new Set(FAQ.map(f=>f.c))];if(!cs.includes(faqC))faqC='전체';
   $('#faqCat').innerHTML=cs.map(c=>'<button type="button" class="btn'+(c===faqC?' p':'')+'" data-fc="'+c+'">'+c+'</button>').join('');
   $('#faqList').innerHTML=postList(FAQ.filter(f=>faqC==='전체'||f.c===faqC).map(f=>({t:f.q,d:f.c,b:f.a,open:faqC!=='전체'})))}
@@ -1027,7 +1022,7 @@ function ldLounge(list){let s=document.getElementById('ldLounge');if(!s){s=docum
 const holder=el=>el.closest('.qform,.qrf');
 function drawPrev(h){h.querySelector('.prev').innerHTML=thumbs(h._imgs||[],true)}
 document.addEventListener('click',async e=>{
-  const nw=e.target.closest('[data-qnew]');if(nw){if((API||nw.dataset.qnew==='lounge')&&!getMember()){modal(AUTHF.join);return}const f=$('[data-board="'+nw.dataset.qnew+'"] .qform');f.hidden=false;f.querySelector('.qt').focus();return}
+  const nw=e.target.closest('[data-qnew]');if(nw){if(!getMember()){modal(AUTHF.join);return}const f=$('[data-board="'+nw.dataset.qnew+'"] .qform');f.hidden=false;f.querySelector('.qt').focus();return}
   const z=e.target.closest('img[data-zoom]');if(z){modal('<h2 id="mdT" style="font-size:18px">첨부 이미지</h2><img class="qimg" src="'+(imgOk(z.getAttribute('src'))?z.getAttribute('src'):'')+'" alt="첨부 이미지 크게 보기">');return}
   const board=e.target.closest('[data-board]');if(!board)return;const name=board.dataset.board;
   const rm=e.target.closest('[data-rm]');if(rm){const h=holder(rm);h._imgs.splice(+rm.dataset.rm,1);drawPrev(h);return}
@@ -1035,7 +1030,7 @@ document.addEventListener('click',async e=>{
   const hd=e.target.closest('.qhead');if(hd){const i=+hd.closest('.qpost').dataset.i,o=openQ[name];o.has(i)?o.delete(i):o.add(i);const b=hd.nextElementSibling;b.hidden=!b.hidden;hd.setAttribute('aria-expanded',String(!b.hidden));return}
   if(e.target.closest('.qgo')){const f=e.target.closest('.qform'),t=f.querySelector('.qt').value.trim(),b=f.querySelector('.qb').value.trim(),er=f.querySelector('.err');
     if(!t||!b){er.textContent='제목과 내용을 입력해 주세요.';return}
-    const me=getMember();if((API||name==='lounge')&&!me){modal(AUTHF.join);return}
+    const me=getMember();if(!me){modal(AUTHF.join);return}
     if(API){const btn=e.target.closest('.qgo');btn.disabled=true;er.textContent='';
       api('/boards/'+name,{title:t,body:b,imgs:f._imgs||[]}).then(j=>{openQ[name].add(j.id);renderBoard(name)}).catch(x=>{er.textContent=x.message;btn.disabled=false});return}
     const list=S.get('qa_'+name,[]);list.unshift({t,b,d:today(),imgs:f._imgs||[],r:[],a:me?me.name:''});
@@ -1043,7 +1038,7 @@ document.addEventListener('click',async e=>{
     openQ[name]=new Set([0,...[...openQ[name]].map(x=>x+1)]);renderBoard(name);return}
   if(e.target.closest('.rgo')){const h=e.target.closest('.qrf'),i=+h.closest('.qpost').dataset.i,b=h.querySelector('.rb').value.trim(),er=h.querySelector('.err');
     if(!b){er.textContent='답변 내용을 입력해 주세요.';return}
-    const me=getMember();if((API||name==='lounge')&&!me){modal(AUTHF.join);return}
+    const me=getMember();if(!me){modal(AUTHF.join);return}
     if(API){const btn=e.target.closest('.rgo');btn.disabled=true;er.textContent='';
       api('/boards/'+name+'/'+i+'/replies',{body:b,imgs:h._imgs||[]}).then(()=>{openQ[name].add(i);renderBoard(name)}).catch(x=>{er.textContent=x.message;btn.disabled=false});return}
     const list=S.get('qa_'+name,[]);(list[i].r=list[i].r||[]).push({b,d:today(),imgs:h._imgs||[],a:me?me.name:''});
@@ -1082,7 +1077,7 @@ function renderAuth(){const m=getMember();document.body.classList.toggle('is-mem
   $$('[data-checker]').forEach(box=>{if(!box.querySelector('.ck-lock'))box.insertAdjacentHTML('afterbegin','<div class="ck-lock"><b>회원 전용 기능입니다</b><span class="muted">회원가입하면 AI 문체 점검을 무료로 이용할 수 있습니다.</span><div class="qrow"><button class="btn p" type="button" data-open="join">회원가입</button><button class="btn" type="button" data-open="login">로그인</button></div></div>');
     box.classList.toggle('locked',!m);box.querySelectorAll('.ck-in,.ck-go,.ck-sample').forEach(el=>el.disabled=!m)});
   refreshPane()}
-function refreshPane(){const h=(location.hash||'#home').slice(1);if(STUDIO.includes(h)){route();return}if(h==='lounge')renderBoard('lounge');else if(h==='ask')renderBoard('pubinfo');else if(h==='help')renderHelp()}
+function refreshPane(){const h=(location.hash||'#home').slice(1);if(STUDIO.includes(h)){route();return}if(h==='ask')renderBoard('pubinfo');else if(h==='help')renderHelp()}
 function signIn(name,email){S.set('member',{name,email});closeM();renderAuth()}
 function authDone(j){ME=j.member||null;closeM();renderAuth()}
 document.addEventListener('click',e=>{const o=e.target.closest('[data-open]');if(o){e.preventDefault();modal(AUTHF[o.dataset.open]);return}

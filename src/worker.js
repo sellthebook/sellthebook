@@ -3,7 +3,7 @@
 
 const LEADN = 120;            // 비회원에게 보여 주는 라운지 글 첫머리 길이
 const SESSION_DAYS = 30;
-const BOARDS = ['lounge', 'pubinfo'];
+const BOARDS = ['pubinfo'];   // 문의하기 Q&A (저자 라운지 'lounge'는 2026-12-08 폐지)
 const MAX_IMGS = 4, MAX_IMG_B64 = 700000;
 const MAILRE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
