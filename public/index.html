@@ -478,14 +478,13 @@ body:not(.is-member) .side .m-only,body.is-member .side .g-only{display:none}
           <label class="f" for="stName">서점 이름 *</label><input id="stName" maxlength="30" placeholder="예: 오혜교의 서재">
           <label class="f" for="stIntro">서점 소개</label><textarea id="stIntro" rows="4" maxlength="400" placeholder="어떤 책을 쓰는 사람인지 한두 문장으로 소개해 주세요."></textarea>
           <label class="f">대표 색</label><div class="swatch" id="stColor"></div>
-          <p class="err" id="stErr" role="alert"></p>
-          <div class="qrow"><button class="btn p" id="stSave" type="button">저장</button><button class="btn" id="stCopy" type="button">주소 복사</button></div>
         </form>
         <div>
-          <div class="card"><h3>진열할 책</h3><p class="note" style="margin-top:0">출판을 신청한 종이책 가운데 판매할 책을 고르세요.</p><div id="stBooks"></div></div>
+          <div class="card"><h3>진열할 책</h3><p class="note" style="margin-top:0">출판을 신청한 종이책 가운데 판매할 책을 고른 뒤 아래 <b>변경 사항 저장</b>을 누르세요. 저장해야 내 서점에 반영됩니다.</p><div id="stBooks"></div></div>
           <div class="card" style="margin-top:16px;background:var(--soft);border:0"><h3>판매 조건</h3><ul class="muted" style="margin:0;padding-left:18px"><li>독자 1회 주문 최소 10권</li><li>판매자는 셀더북(OHK): 결제·인쇄·배송·환불을 셀더북이 처리</li><li>판매 금액(정가 기준)의 50%를 저자 인세로 정산</li><li>배송비·제작 기간: <mark class="tbd">확정 필요</mark></li></ul></div>
         </div>
       </div>
+      <div class="stbar" id="stBar" role="region" aria-label="내 서점 저장"><div class="stbar-t"><b id="stState">저장된 상태입니다</b><span class="note" id="stSum"></span><p class="err" id="stErr" role="alert"></p></div><div class="qrow" style="margin:0"><a class="btn" href="#store" id="stView">내 서점 보기</a><button class="btn" id="stCopy" type="button">주소 복사</button><button class="btn p" id="stSave" type="button">변경 사항 저장</button></div></div>
       <h3 style="margin-top:32px">내 서점 주문</h3><div id="stOrders"></div>
     </div>
 
@@ -523,6 +522,9 @@ body:not(.is-member) .side .m-only,body.is-member .side .g-only{display:none}
 .urlbox{display:flex;align-items:stretch;border:1px solid var(--line);border-radius:8px;overflow:hidden}.urlbox span{flex:none;display:flex;align-items:center;padding:0 10px;background:var(--soft);color:var(--mute);font-size:14px;white-space:nowrap}.urlbox input{border:0;border-radius:0;min-width:0}
 .urlbox:focus-within{outline:3px solid var(--brand);outline-offset:2px}.urlbox input:focus-visible{outline:none}
 .swatch{display:flex;gap:10px}.swatch label{cursor:pointer;position:relative}.swatch input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0}.swatch span{display:block;width:44px;height:44px;border-radius:50%;border:3px solid var(--bg);box-shadow:0 0 0 1px var(--line)}.swatch label:has(input:checked) span{box-shadow:0 0 0 3px var(--brand)}.swatch label:has(input:focus-visible) span{outline:3px solid var(--brand);outline-offset:3px}
+.btn:disabled{opacity:.42;cursor:default;box-shadow:none}
+.stbar{position:sticky;bottom:0;z-index:5;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:16px;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:var(--bg)}.stbar.dirty{border:2px solid var(--key);box-shadow:0 -6px 20px rgba(0,0,0,.12)}.stbar.dirty #stState{color:var(--key)}.stbar.saved #stState{color:light-dark(#127a4a,#5fd39b)}.stbar-t b{display:block}.stbar-t .err{margin:4px 0 0}.stbar-t .err:empty{display:none}
+.bkrow .stc{margin-left:auto;flex:none;font-size:12px;font-weight:700;border-radius:6px;padding:2px 8px;background:var(--soft);color:var(--mute)}.bkrow .stc.on{background:light-dark(#dff3e9,#123a28);color:light-dark(#127a4a,#5fd39b)}.bkrow .stc.pend{background:var(--brand2);color:var(--brand)}
 .bkrow{display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.bkrow:last-child{border-bottom:0}.bkrow input{width:22px;min-height:22px;flex:none}.bkrow .mini{width:40px;height:54px;font-size:7px;padding:4px}.bkrow b{display:block}.bkrow small{color:var(--mute);font-size:13px}
 .shead{color:#fff}.shead .wrap{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px;align-items:end}.shead p{color:rgba(255,255,255,.82);max-width:40em;margin:8px 0 0}.shead .url{font-size:14px;opacity:.8}
 .shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:28px}.bk{display:flex;flex-direction:column;gap:6px}.bk .cvb{aspect-ratio:148/210;border-radius:3px 8px 8px 3px;padding:16px;color:#fff;display:flex;flex-direction:column;justify-content:space-between;font-weight:800;font-size:17px;line-height:1.3;box-shadow:inset 8px 0 0 rgba(255,255,255,.16),0 12px 24px rgba(0,0,0,.18)}.bk .cvb small{font-weight:500;font-size:12px;opacity:.85}.bk b{font-size:17px;margin-top:8px}.bk .won{font-size:18px}
@@ -533,6 +535,9 @@ body:not(.is-member) .side .m-only,body.is-member .side .g-only{display:none}
 </style>
 <!-- ========== HELP ========== -->
 <style>
+.cases{display:flex;flex-direction:column;gap:10px;margin-top:8px}.case{border-radius:14px;background:var(--deep);color:#fff;overflow:hidden}.case-h{width:100%;display:flex;align-items:center;gap:14px;border:0;background:none;color:inherit;font:inherit;text-align:left;padding:18px 20px;cursor:pointer;min-height:64px}.case-h small{color:#3fa9e0;font-weight:800;font-size:14px;flex:none;width:18px}.case-h b{font-size:18px;flex:1}.case-i{width:10px;height:10px;border-right:2px solid #fff;border-bottom:2px solid #fff;transform:rotate(45deg);transition:transform .15s;flex:none;margin-top:-4px}.case.open .case-i{transform:rotate(-135deg);margin-top:4px}
+.case-b{background:var(--bg);color:var(--ink);margin:0 6px 6px;border-radius:10px;padding:18px 18px 20px}.case-b>p:first-child{margin-top:0}.case-t{width:100%;border-collapse:collapse;margin:8px 0 12px}.case-t th,.case-t td{text-align:left;vertical-align:top;padding:9px 0;border-bottom:1px solid var(--line);font-size:15px}.case-t th{font-weight:600;width:42%;padding-right:12px}.case-t td small{display:block;color:var(--mute);font-size:13px}.case-ex{background:var(--soft);border-radius:8px;padding:10px 12px}.case-ex small{color:var(--mute)}
+@media(max-width:560px){.case-t th,.case-t td{display:block;width:auto;padding:0}.case-t th{padding-top:9px;border-bottom:0}.case-t td{padding-bottom:9px}.stbar{padding:12px}.stbar .qrow{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}.stbar .qrow .btn{min-height:44px}.stbar #stSave{grid-column:1/-1;order:-1}.stbar #stView[hidden]+#stCopy{grid-column:1/-1}}
 .start{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.start button{text-align:left;border:0;cursor:pointer;border-radius:14px;padding:18px;background:var(--deep);color:#fff;min-height:132px;font:inherit}.start small{color:#3fa9e0;font-weight:700;font-size:13px}.start b{display:block;font-size:17px;margin-top:8px;line-height:1.35}
 .post{border-bottom:1px solid var(--line)}.post>button{width:100%;display:flex;gap:12px;justify-content:space-between;align-items:center;background:none;border:0;padding:14px 4px;font:inherit;color:inherit;text-align:left;cursor:pointer;min-height:52px}.post>button span:first-child{font-weight:600}.post .meta{color:var(--mute);font-size:14px;white-space:nowrap}.post .body{padding:0 4px 18px;white-space:pre-wrap;color:var(--ink)}
 .badge{font-size:12px;font-weight:700;border-radius:6px;padding:2px 8px;margin-right:6px;background:var(--soft);color:var(--mute);white-space:nowrap}.badge.w{background:var(--brand2);color:var(--brand)}
@@ -557,8 +562,8 @@ body:not(.is-member) .side .m-only,body.is-member .side .g-only{display:none}
     <a href="#ask" data-p="ask">문의하기</a>
   </nav>
   <div>
-    <div class="pane" id="p-help"><h1>처음 출판하시나요</h1><p class="muted">많이 묻는 네 가지부터 확인해 보세요.</p>
-      <div class="start" id="startTiles"></div>
+    <div class="pane" id="p-help"><h1>처음 출판하시나요</h1><p class="muted">지금 가진 원고와 만들고 싶은 책에 맞는 경우를 골라 비용과 진행 방법을 확인해 보세요. 금액은 모두 부가세 별도입니다.</p>
+      <div class="cases" id="startTiles"></div>
       <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:32px;margin-top:32px">
         <div><div style="display:flex;justify-content:space-between"><h3>출판 노하우</h3><a class="note" href="#knowhow">전체 보기</a></div><div class="newslist" id="cNotice"></div></div>
         <div><div style="display:flex;justify-content:space-between"><h3>최근 문의</h3><a class="note" href="#ask">전체 보기</a></div><div class="newslist" id="cFree"></div></div>
@@ -779,7 +784,26 @@ const FAQ=[
  {c:'내 서점',q:'독자는 몇 권부터 살 수 있나요?',a:'내 서점에서는 한 번에 10권부터 주문할 수 있습니다. 결제는 셀더북이 받고, 인쇄와 배송까지 처리합니다.'},
  {c:'내 서점',q:'내 서점에서 팔리면 인세는 얼마인가요?',a:'셀더북 플랫폼 판매와 같이 판매 금액(정가 기준)의 50%를 인세로 정산합니다.'},
  {c:'출판',q:'전자책도 낼 수 있나요?',a:'종이책을 출판하면 전자책을 무료로 함께 만들어 드립니다. 판매 설정 단계에서 "전자책 함께 출간"을 선택하면 됩니다.'}];
-const START=[{k:'비용과 10권 인쇄',c:'비용',i:0},{k:'AI로 쓴 원고',c:'휴먼터치',i:3},{k:'기본 검토와 편집기획',c:'휴먼터치',i:4},{k:'직접 디자인한 책 출판',c:'출판',i:10}];
+const HOMEFAQ=[0,3,4,10];
+const CASES=[
+ {k:'글만 있는 경우',s:'워드·한글 원고만 있으면 출판할 수 있습니다. 표지와 내지는 셀더북 편집팀에 맡기거나, 표지는 무료 템플릿으로 만들 수 있습니다.',
+  rows:[['AI 문체 점검 · 에디터 기본 검토','무료'],['표지 디자인','100,000원 <small>무료 템플릿을 쓰면 0원</small>'],['내지 디자인','250,000원 <small>250쪽 기준</small>'],['편집기획 (전면 윤문·구성, 선택)','480,000원 <small>250쪽 기준</small>'],['인쇄','1권 7,000원 <small>흑백 · 250쪽 기준 · 10권부터</small>']],
+  ex:'250쪽 흑백 10권을 표지·내지 디자인까지 맡기면 100,000원 + 250,000원 + 70,000원 = <b>420,000원</b>',
+  how:'출판하기 → 파일 준비 단계에서 <b>원고만 있음</b>을 고릅니다.',go:['#new-paper','출판 시작하기']},
+ {k:'표지·내지 디자인이 있는 경우',s:'인쇄용 PDF를 갖고 있으면 디자인 비용 없이 인쇄비만 듭니다.',
+  rows:[['본문 PDF','판형보다 사방 3mm 크게, 글꼴 포함'],['표지 PDF','앞표지·책등·뒤표지를 펼친 한 장 <small>책등 폭은 규격 계산기에서 확인</small>'],['AI 문체 점검 · 에디터 기본 검토','무료'],['디자인 비용','0원'],['인쇄','1권 7,000원 <small>흑백 · 250쪽 기준 · 10권부터</small>']],
+  ex:'250쪽 흑백 10권이면 <b>70,000원</b>',
+  how:'출판하기 → 파일 준비 단계에서 <b>본문·표지 모두 완성</b>을 고르고 PDF 두 개를 올립니다.',go:['#calc','규격 계산기']},
+ {k:'서점 유통을 하는 경우',s:'ISBN을 받아 교보문고·알라딘·예스24 같은 대형 서점과 셀더북에서 함께 판매합니다.',
+  rows:[['ISBN 발급 · 납본','무료 <small>OHK출판사가 발행처로 신청하고 국립중앙도서관 납본까지 처리</small>'],['셀더북 판매 페이지 · 내 서점 인세','정가의 50%'],['대형 서점 인세','정가의 10%'],['전자책','무료로 함께 출간']],
+  how:'출판하기 → 판매 설정 단계에서 ISBN <b>발급 · 판매용</b>을 고르고 판매처를 선택합니다.',go:['#new-paper','출판 시작하기']},
+ {k:'소장본으로 진행하는 경우',s:'가족·모임·기관이 간직할 책을 ISBN 없이 필요한 부수만 만듭니다. 서점에는 유통하지 않습니다.',
+  rows:[['ISBN','발급하지 않음'],['인쇄','10권부터 <small>추가 인쇄도 10권부터</small>'],['디자인','필요한 것만 선택 <small>표지 100,000원 · 내지 250,000원(250쪽 기준)</small>'],['판매','원하면 셀더북 판매 페이지·내 서점에서만 판매']],
+  how:'출판하기 → 판매 설정 단계에서 ISBN <b>미발급 · 소장용</b>을 고릅니다. 학교·기관·단체의 소장본은 기관 출판에서 견적을 받아 보세요.',go:['#org','기관 출판 견적']},
+ {k:'인쇄 비용과 정산 절차',s:'인쇄비는 쪽수와 색에 따라 1권 단가가 정해지고, 판매된 책은 정가 기준으로 인세를 정산합니다.',
+  rows:[['1도 흑백','1권 7,000원 <small>250쪽 기준</small>'],['4도 컬러','1권 9,000원 <small>250쪽 기준</small>'],['쪽수가 다를 때','쪽수에 비례 <small>예: 200쪽 흑백 1권 5,600원</small>'],['최소 부수','10권'],['인세','셀더북 판매 페이지·내 서점 50% · 대형 서점 10% <small>정가 기준</small>'],['정산 확인','출판하기 → 판매·인세, 정산 내역'],['정산 주기 · 최소 지급액','확정 후 안내']],
+  how:'내 책의 판형·쪽수·부수로 정확한 금액을 계산해 보세요.',go:['#pricing','견적 내기']}];
+let caseOpen=0;
 const TPL=[['#017cb7','#0b3d5c'],['#3a3a3a','#111111'],['#4fb3a9','#14524b'],['#c9a227','#6b5410'],['#8a5a44','#3d2419'],['#7a8fa6','#2f3d4d']];
 const CORE=[
  {k:'edit',t:'휴먼터치 편집기획',u:'250쪽 기준',li:['원고 전체 진단','편집기획·구성 재편','저자의 목소리를 살린 전면 윤문','저자 확인 후 출판 연결']},
@@ -811,8 +835,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('.post>button');i
 function counts(){const t=S.get('drafts',[]).length,r=S.get('reviews',[]).length,o=S.get('orders',[]).length,so=S.get('store_orders',[]).length;
   [['#cTemp',t],['#cRev',r],['#cOrd',o],['#cStore',so]].forEach(([s,n])=>{const el=$(s);el.hidden=!n;el.textContent=n});$('#kpiWork').textContent=(t+r)+'권'}
 function colPreview(el){loadBoard('column').then(l=>{el.innerHTML=l.length?l.slice(0,3).map(p=>'<a href="#knowhow"><span>'+esc(p.t)+'</span><time>'+esc(p.d)+'</time></a>').join(''):'<div class="empty">첫 칼럼을 준비하고 있습니다.</div>'}).catch(()=>{el.innerHTML='<div class="empty">칼럼을 불러오지 못했습니다.</div>'})}
-$('#homeFaq').innerHTML=START.map(s=>'<a href="#guide" data-faq="'+s.c+'"><span>'+esc(FAQ[s.i].q)+'</span><time>'+esc(s.c)+'</time></a>').join('');
-document.addEventListener('click',e=>{const a=e.target.closest('[data-faq]');if(a){faqC=a.dataset.faq;if(location.hash==='#guide')renderFaq();else location.hash='guide'}});
+$('#homeFaq').innerHTML=HOMEFAQ.map(i=>'<a href="#guide" data-faq="'+FAQ[i].c+'"><span>'+esc(FAQ[i].q)+'</span><time>'+esc(FAQ[i].c)+'</time></a>').join('');
+document.addEventListener('click',e=>{const h=e.target.closest('[data-case]');if(h){const i=+h.dataset.case;caseOpen=caseOpen===i?-1:i;renderHelp();return}const a=e.target.closest('[data-faq]');if(a){faqC=a.dataset.faq;if(location.hash==='#guide')renderFaq();else location.hash='guide'}});
 
 /* ---- 편집·디자인 ---- */
 $('#coreItems').innerHTML=CORE.map(c=>'<div class="card"><span class="chip" style="align-self:flex-start">'+(c.k==='edit'?'휴먼터치':'디자인')+'</span><h3 style="margin-top:12px">'+c.t+'</h3><span class="won">'+won(C.opt[c.k])+'</span><span class="note">'+c.u+'</span><ul>'+c.li.map(l=>'<li>'+l+'</li>').join('')+'</ul><button class="btn p" type="button" data-req="'+c.t+'" data-price="'+won(C.opt[c.k])+' ('+c.u+')" style="margin-top:auto;align-self:flex-start">신청하기</button></div>').join('');
@@ -927,15 +951,29 @@ const SLUGRE=/^[a-z0-9](?:[a-z0-9-]{1,28})[a-z0-9]$/,RESERVED=['admin','help','s
 function renderMyStore(){const s=getStore();
   if(document.activeElement!==$('#stSlug'))$('#stSlug').value=s.slug;if(document.activeElement!==$('#stName'))$('#stName').value=s.name;if(document.activeElement!==$('#stIntro'))$('#stIntro').value=s.intro;
   $('#stColor').innerHTML=SCOL.map((c,i)=>'<label><input type="radio" name="stc" value="'+i+'"'+(i===s.color?' checked':'')+' aria-label="대표 색 '+(i+1)+'"><span style="background:'+c+'"></span></label>').join('');
-  const bks=myBooks();$('#stBooks').innerHTML=bks.map(b=>'<label class="bkrow"><input type="checkbox" data-shelf="'+esc(b.id)+'"'+(s.shelf.includes(String(b.id))?' checked':'')+'><div class="mini" style="background:'+coverBg(b)+'">'+esc(b.t)+'</div><div><b>'+esc(b.t)+(b.demo?' <span class="badge">예시</span>':'')+'</b><small>'+esc(b.size)+' · '+b.pages+'쪽 · 정가 '+won(b.price)+'</small></div></label>').join('');
+  const bks=myBooks();$('#stBooks').innerHTML=bks.map(b=>'<label class="bkrow"><input type="checkbox" data-shelf="'+esc(b.id)+'"'+(s.shelf.includes(String(b.id))?' checked':'')+'><div class="mini" style="background:'+coverBg(b)+'">'+esc(b.t)+'</div><div><b>'+esc(b.t)+(b.demo?' <span class="badge">예시</span>':'')+'</b><small>'+esc(b.size)+' · '+b.pages+'쪽 · 정가 '+won(b.price)+'</small></div><span class="stc"></span></label>').join('');stUpdate();
   const od=S.get('store_orders',[]);
   $('#stOrders').innerHTML=od.length?'<table class="stack"><thead><tr><th>주문일</th><th>주문번호</th><th>도서</th><th>수량</th><th>판매 금액</th><th>인세(50%)</th><th>상태</th></tr></thead><tbody>'+od.map(o=>'<tr><td>'+esc(o.d)+'</td><td>'+esc(o.no)+'</td><td>'+esc(o.t)+'</td><td class="n">'+o.qty+'권</td><td class="n">'+won(o.amount)+'</td><td class="n">'+won(o.amount*C.roy.own)+'</td><td><span class="badge w">'+esc(o.st)+'</span></td></tr>').join('')+'</tbody></table>':'<div class="empty">아직 들어온 주문이 없습니다. 서점 주소를 독자에게 공유해 보세요.</div>'}
 function slugMsg(v){if(!v)return['영문 소문자·숫자·하이픈(-) 3~30자.',''];if(!SLUGRE.test(v))return['영문 소문자·숫자·하이픈만 쓰고, 처음과 끝은 하이픈이 아니어야 합니다(3~30자).','err'];if(RESERVED.includes(v))return['이미 예약된 주소입니다. 다른 주소를 정해 주세요.','err'];return['sellthebook.net/@'+v+' 로 열립니다.','ok']}
 $('#stSlug').addEventListener('input',e=>{const t=e.target;const v=t.value.toLowerCase().replace(/[^a-z0-9-]/g,'');if(v!==t.value)t.value=v;const[m,k]=slugMsg(v);const el=$('#stSlugMsg');el.textContent=m;el.style.color=k==='err'?'var(--err)':k==='ok'?'var(--brand)':''});
+/* 내 서점: 입력·체크는 저장 전까지 미반영. 저장 바가 '저장 안 된 변경'과 진열 상태를 알려 준다 */
+function stForm(){const c=document.querySelector('input[name=stc]:checked');return {slug:$('#stSlug').value.trim(),name:$('#stName').value.trim(),intro:$('#stIntro').value.trim(),color:c?+c.value:0,shelf:$$('#stBooks [data-shelf]:checked').map(x=>x.dataset.shelf)}}
+function stUpdate(justSaved){const s=getStore(),f=stForm(),bar=$('#stBar');if(!bar)return;
+  const same=(a,b)=>a.length===b.length&&a.every(x=>b.includes(x));
+  const dirty=f.slug!==(s.slug||'')||f.name!==(s.name||'')||f.intro!==(s.intro||'')||f.color!==(s.color||0)||!same(f.shelf,s.shelf||[]);
+  const n=(s.shelf||[]).length,open=!!(s.slug&&s.name);
+  $$('#stBooks [data-shelf]').forEach(x=>{const on=(s.shelf||[]).includes(x.dataset.shelf),chk=x.checked,el=x.closest('.bkrow').querySelector('.stc');
+    el.className='stc'+(chk&&on&&open?' on':chk!==on?' pend':'');el.textContent=chk&&on?(open?'진열 중':'서점을 열면 진열'):chk&&!on?'저장하면 진열':!chk&&on?'저장하면 내림':'진열 안 함'});
+  bar.classList.toggle('dirty',dirty);bar.classList.toggle('saved',!dirty&&!!justSaved);
+  $('#stState').textContent=dirty?'저장하지 않은 변경 사항이 있습니다':justSaved?'저장했습니다':'저장된 상태입니다';
+  $('#stSum').textContent=dirty?'변경 사항 저장을 눌러야 내 서점에 반영됩니다.':open?'sellthebook.net/@'+s.slug+' · 진열 중 '+n+'권'+(n?'':' (진열할 책을 골라 저장하세요)'):'서점 주소와 이름을 정하고 저장하면 서점이 열립니다.';
+  $('#stSave').disabled=!dirty;$('#stView').hidden=!open}
+document.addEventListener('input',e=>{if(e.target.closest('#p-mystore #stForm'))stUpdate()});
+document.addEventListener('change',e=>{if(e.target.closest('#p-mystore #stForm,#p-mystore #stBooks'))stUpdate()});
 $('#stSave').addEventListener('click',()=>{const s=getStore(),slug=$('#stSlug').value.trim(),name=$('#stName').value.trim(),er=$('#stErr');
   const[m,k]=slugMsg(slug);if(k!=='ok'){er.textContent=slug?m:'서점 주소를 정해 주세요.';return}if(!name){er.textContent='서점 이름을 입력해 주세요.';return}
   const c=document.querySelector('input[name=stc]:checked');s.slug=slug;s.name=name;s.intro=$('#stIntro').value.trim();s.color=c?+c.value:0;
-  s.shelf=$$('#stBooks [data-shelf]:checked').map(x=>x.dataset.shelf);S.set('store',s);er.textContent='';const b=$('#stSave');b.textContent='저장됨';setTimeout(()=>b.textContent='저장',1500)});
+  s.shelf=$$('#stBooks [data-shelf]:checked').map(x=>x.dataset.shelf);S.set('store',s);er.textContent='';stUpdate(true)});
 $('#stCopy').addEventListener('click',async()=>{const s=getStore(),b=$('#stCopy');if(!s.slug){$('#stErr').textContent='서점 주소를 먼저 저장해 주세요.';return}try{await navigator.clipboard.writeText('https://sellthebook.net/@'+s.slug);b.textContent='복사됨'}catch(e){b.textContent='복사 실패'}setTimeout(()=>b.textContent='주소 복사',1500)});
 function renderStore(){const s=getStore(),bks=myBooks().filter(b=>s.shelf.includes(String(b.id))),col=SCOL[s.color]||SCOL[0];
   const head=$('#stHead');head.style.background=col;
@@ -985,7 +1023,7 @@ const kRo=new ResizeObserver(drawSpec);kRo.observe(kSvg);
 
 /* ---- 도움말 ---- */
 function renderPinned(){$('#askPinned').innerHTML=postList(NOTICE.map(n=>({t:n.t,d:n.d,b:n.b,badge:'<span class="badge pin">공지</span>'})))}
-function renderHelp(){$('#startTiles').innerHTML=START.map((s,i)=>'<button type="button" data-faq="'+s.c+'"><small>'+(i+1)+'</small><b>'+esc(s.k)+'</b></button>').join('');
+function renderHelp(){$('#startTiles').innerHTML=CASES.map((c,i)=>'<div class="case'+(i===caseOpen?' open':'')+'"><button type="button" class="case-h" data-case="'+i+'" aria-expanded="'+(i===caseOpen)+'"><small>'+(i+1)+'</small><b>'+esc(c.k)+'</b><span class="case-i" aria-hidden="true"></span></button><div class="case-b"'+(i===caseOpen?'':' hidden')+'><p>'+esc(c.s)+'</p><table class="case-t"><tbody>'+c.rows.map(r=>'<tr><th>'+esc(r[0])+'</th><td>'+r[1]+'</td></tr>').join('')+'</tbody></table>'+(c.ex?'<p class="case-ex">예시 · '+c.ex+' <small>(부가세 별도)</small></p>':'')+'<p class="note">'+c.how+'</p><a class="btn p" href="'+c.go[0]+'">'+esc(c.go[1])+'</a></div></div>').join('');
   colPreview($('#cNotice'));loadBoard('pubinfo').then(l=>{const lq=l.slice(0,3);$('#cFree').innerHTML=lq.length?lq.map(p=>'<a href="#ask"><span>'+esc(p.t)+'</span><time>'+((p.done!==undefined?p.done:p.rc>0)?'답변 완료':'답변 대기')+'</time></a>').join(''):'<div class="empty">첫 질문을 남겨 보세요.</div>'}).catch(()=>{$('#cFree').innerHTML='<div class="empty">질문 목록을 불러오지 못했습니다.</div>'})}
 function renderFaq(){const cs=['전체',...new Set(FAQ.map(f=>f.c))];if(!cs.includes(faqC))faqC='전체';
   $('#faqCat').innerHTML=cs.map(c=>'<button type="button" class="btn'+(c===faqC?' p':'')+'" data-fc="'+c+'">'+c+'</button>').join('');
