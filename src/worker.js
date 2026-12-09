@@ -20,6 +20,7 @@ const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS images_owner ON images(owner_type, owner_id)`,
   `CREATE TABLE IF NOT EXISTS resets(token_hash TEXT PRIMARY KEY, member_id INTEGER NOT NULL, expires_at INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS ai_usage(id INTEGER PRIMARY KEY AUTOINCREMENT, member_id INTEGER NOT NULL, kind TEXT NOT NULL, created_at INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS g_pending(token_hash TEXT PRIMARY KEY, sub TEXT NOT NULL, email TEXT NOT NULL, name TEXT NOT NULL, expires_at INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS inquiries(id INTEGER PRIMARY KEY AUTOINCREMENT, member_id INTEGER, name TEXT NOT NULL, email TEXT NOT NULL, category TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL, status TEXT NOT NULL DEFAULT '접수', created_at TEXT NOT NULL)`
 ];
 let ready = false;
@@ -28,6 +29,9 @@ async function ensureSchema(db) {
   await db.batch(SCHEMA.map(s => db.prepare(s)));
   // 2026-12-08: 문의하기 비밀글 — 기존 표에 열 추가 (이미 있으면 무시)
   try { await db.prepare('ALTER TABLE posts ADD COLUMN secret INTEGER NOT NULL DEFAULT 0').run(); } catch (e) { /* duplicate column */ }
+  // 2026-12-09: 구글 로그인 — 구글 계정 고유번호(sub)
+  try { await db.prepare('ALTER TABLE members ADD COLUMN google_sub TEXT').run(); } catch (e) { /* duplicate column */ }
+  try { await db.prepare('CREATE UNIQUE INDEX IF NOT EXISTS members_gsub ON members(google_sub)').run(); } catch (e) { /* ignore */ }
   ready = true;
 }
 
@@ -111,6 +115,7 @@ async function login(req, env) {
   if (!MAILRE.test(email) || !pw) throw new HttpError(400, '이메일과 비밀번호를 입력해 주세요.');
   const m = await env.DB.prepare('SELECT id, name, email, pw_hash, pw_salt FROM members WHERE email = ?').bind(email).first();
   const { hash } = await hashPw(pw, m ? m.pw_salt : undefined);
+  if (m && !m.pw_hash) throw new HttpError(401, '구글로 가입한 계정입니다. 구글로 로그인해 주세요.');
   if (!m || !safeEq(hash, m.pw_hash)) throw new HttpError(401, '이메일 또는 비밀번호가 맞지 않습니다.');
   await env.DB.prepare('DELETE FROM sessions WHERE member_id = ? AND expires_at < ?').bind(m.id, Date.now()).run();
   return json({ member: memberOut(env, m) }, 200, { 'set-cookie': await startSession(env, m.id) });
@@ -119,6 +124,78 @@ async function logout(req, env) {
   const token = cookieOf(req, 'sid');
   if (token && /^[a-f0-9]{64}$/.test(token)) await env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(await sha256(token)).run();
   return json({ ok: true }, 200, { 'set-cookie': sessionCookie('', 0) });
+}
+
+/* ---------- 구글 로그인 (OAuth 2.0 인가 코드 방식) ----------
+   /api/auth/google → 구글 동의 화면 → /api/auth/google/callback
+   - 이미 있는 회원(구글 연결 또는 같은 이메일): 바로 로그인
+   - 처음 오는 사람: 약관 동의 화면(?gjoin=토큰)을 거쳐 가입 */
+const G_AUTH = 'https://accounts.google.com/o/oauth2/v2/auth', G_TOKEN = 'https://oauth2.googleapis.com/token';
+const tmpCookie = (k, v, maxAge) => `${k}=${v}; Path=/api/auth/google; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
+const redirect = (loc, cookies = []) => { const h = new Headers({ location: loc, 'cache-control': 'no-store' }); cookies.forEach(c => h.append('set-cookie', c)); return new Response(null, { status: 302, headers: h }); };
+const safeNext = s => /^#[\w-]{0,40}$/.test(s || '') ? s : '';
+function googleStart(env, url) {
+  if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) return redirect('/?gerr=setup');
+  const state = hex(crypto.getRandomValues(new Uint8Array(24)));
+  const next = safeNext(url.searchParams.get('next'));
+  const q = new URLSearchParams({ client_id: env.GOOGLE_CLIENT_ID, redirect_uri: url.origin + '/api/auth/google/callback', response_type: 'code', scope: 'openid email profile', state, prompt: 'select_account' });
+  return redirect(G_AUTH + '?' + q, [tmpCookie('g_state', state + '.' + encodeURIComponent(next), 600)]);
+}
+async function googleCallback(req, env, url) {
+  const raw = cookieOf(req, 'g_state') || '', dot = raw.indexOf('.');
+  const saved = dot > 0 ? raw.slice(0, dot) : '', next = safeNext(decodeURIComponent(dot > 0 ? raw.slice(dot + 1) : ''));
+  const clear = tmpCookie('g_state', '', 0);
+  const fail = code => redirect('/?gerr=' + code + next, [clear]);
+  if (url.searchParams.get('error')) return fail('denied');
+  const state = url.searchParams.get('state') || '', code = url.searchParams.get('code') || '';
+  if (!saved || !safeEq(state, saved) || !code) return fail('state');
+  if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) return fail('setup');
+  const tr = await fetch(G_TOKEN, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ code, client_id: env.GOOGLE_CLIENT_ID, client_secret: env.GOOGLE_CLIENT_SECRET, redirect_uri: url.origin + '/api/auth/google/callback', grant_type: 'authorization_code' }) });
+  const tj = await tr.json().catch(() => ({}));
+  if (!tr.ok || !tj.id_token) { console.error('google token', tr.status, JSON.stringify(tj).slice(0, 300)); return fail('fail'); }
+  // id_token은 구글 토큰 주소에서 TLS로 직접 받았으므로 서명 대신 발급자·대상·만료만 확인한다
+  let c; try { const part = tj.id_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'); c = JSON.parse(new TextDecoder().decode(b64d(part + '='.repeat((4 - part.length % 4) % 4)))); } catch (e) { return fail('fail'); }
+  if (!['accounts.google.com', 'https://accounts.google.com'].includes(c.iss) || c.aud !== env.GOOGLE_CLIENT_ID || !c.sub || c.exp * 1000 < Date.now()) return fail('fail');
+  const email = String(c.email || '').toLowerCase();
+  if (!email || c.email_verified !== true) return fail('unverified');
+  let m = await env.DB.prepare('SELECT id FROM members WHERE google_sub = ?').bind(c.sub).first();
+  if (!m) {
+    m = await env.DB.prepare('SELECT id FROM members WHERE email = ?').bind(email).first();
+    if (m) await env.DB.prepare('UPDATE members SET google_sub = ? WHERE id = ?').bind(c.sub, m.id).run();
+  }
+  if (m) return redirect('/' + next, [clear, await startSession(env, m.id)]);
+  const token = hex(crypto.getRandomValues(new Uint8Array(32)));
+  await env.DB.prepare('DELETE FROM g_pending WHERE expires_at < ?').bind(Date.now()).run();
+  await env.DB.prepare('INSERT INTO g_pending(token_hash, sub, email, name, expires_at) VALUES (?, ?, ?, ?, ?)')
+    .bind(await sha256(token), c.sub, email, clean(c.name || email.split('@')[0], 20), Date.now() + 15 * 60e3).run();
+  return redirect('/?gjoin=' + token + next, [clear]);
+}
+async function googlePending(env, url) {
+  const t = url.searchParams.get('t') || '';
+  if (!/^[a-f0-9]{64}$/.test(t)) throw new HttpError(400, '잘못된 요청입니다.');
+  const r = await env.DB.prepare('SELECT email, name FROM g_pending WHERE token_hash = ? AND expires_at > ?').bind(await sha256(t), Date.now()).first();
+  if (!r) throw new HttpError(410, '가입 시간이 지났습니다. 구글로 다시 시작해 주세요.');
+  return json({ email: r.email, name: r.name });
+}
+async function googleComplete(req, env) {
+  const b = await readBody(req), t = String(b.token || '');
+  if (!/^[a-f0-9]{64}$/.test(t)) throw new HttpError(400, '잘못된 요청입니다.');
+  if (b.agree !== true) throw new HttpError(400, '필수 약관에 동의해 주세요.');
+  const th = await sha256(t);
+  const r = await env.DB.prepare('SELECT sub, email, name FROM g_pending WHERE token_hash = ? AND expires_at > ?').bind(th, Date.now()).first();
+  if (!r) throw new HttpError(410, '가입 시간이 지났습니다. 구글로 다시 시작해 주세요.');
+  const name = clean(b.name, 20) || r.name;
+  await env.DB.prepare('DELETE FROM g_pending WHERE token_hash = ?').bind(th).run();
+  let m = await env.DB.prepare('SELECT id, name, email FROM members WHERE google_sub = ? OR email = ?').bind(r.sub, r.email).first();
+  if (m) await env.DB.prepare('UPDATE members SET google_sub = ? WHERE id = ?').bind(r.sub, m.id).run();
+  else {
+    const now = nowIso();
+    const ins = await env.DB.prepare("INSERT INTO members(email, name, pw_hash, pw_salt, marketing, agreed_at, created_at, google_sub) VALUES (?, ?, '', '', ?, ?, ?, ?)")
+      .bind(r.email, name, b.marketing === true ? 1 : 0, now, now, r.sub).run();
+    m = { id: ins.meta.last_row_id, name, email: r.email };
+  }
+  return json({ member: memberOut(env, m) }, 200, { 'set-cookie': await startSession(env, m.id) });
 }
 
 /* ---------- 비밀번호 재설정 ---------- */
@@ -315,6 +392,10 @@ async function handleApi(req, env, url) {
   if (p === '/api/auth/logout' && method === 'POST') return logout(req, env);
   if (p === '/api/auth/forgot' && method === 'POST') return forgot(req, env, url);
   if (p === '/api/auth/reset' && method === 'POST') return resetPw(req, env);
+  if (p === '/api/auth/google' && method === 'GET') return googleStart(env, url);
+  if (p === '/api/auth/google/callback' && method === 'GET') return googleCallback(req, env, url);
+  if (p === '/api/auth/google/pending' && method === 'GET') return googlePending(env, url);
+  if (p === '/api/auth/google/complete' && method === 'POST') return googleComplete(req, env);
   if ((m = p.match(/^\/api\/boards\/(\w+)$/)) && BOARDS.includes(m[1])) {
     if (method === 'GET') return json({ posts: await listPosts(env, m[1], me) });
     if (method === 'POST') return createPost(req, env, m[1], me);
