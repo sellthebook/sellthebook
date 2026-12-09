@@ -427,7 +427,7 @@ body:not(.is-member) .side .m-only,body.is-member .side .g-only{display:none}
                 <label class="f" for="aiRef">참고 이미지 (JPG·PNG)</label><input type="file" id="aiRef" accept="image/jpeg,image/png,image/webp">
                 <div id="aiRefPrev" class="airef" hidden></div>
                 <label class="f" for="aiMemo">요청 사항 <small class="note">선택</small></label><textarea id="aiMemo" rows="2" maxlength="300" placeholder="예: 차분한 파란색, 새벽 바다 느낌, 제목은 크게"></textarea>
-                <p class="note">참고 이미지는 색과 분위기를 참고하는 데만 씁니다. 다른 책 표지나 사진의 구도·글자·로고·인물을 그대로 옮기지 않습니다. 하루 5번까지 만들 수 있습니다.</p>
+                <p class="note">참고 이미지는 색과 분위기를 참고하는 데만 씁니다. 다른 책 표지나 사진의 구도·글자·로고·인물을 그대로 옮기지 않습니다. 하루 2번까지 만들 수 있습니다.</p>
                 <p class="err" id="aiErr" role="alert"></p>
                 <button class="btn p" id="aiGo" type="button">시안 만들기</button>
                 <div id="aiOut" aria-live="polite"></div>
@@ -459,6 +459,13 @@ body:not(.is-member) .side .m-only,body.is-member .side .g-only{display:none}
           <div class="st" data-s="6" hidden>
             <div class="q">신청 전에 확인해 주세요</div>
             <table id="finalTbl"></table>
+            <div id="spreadBox" hidden>
+              <div class="q" style="margin-top:24px">펼침면 표지 확인</div>
+              <p class="note" style="margin-top:0">뒤표지 · 책등 · 앞표지를 실제 비율로 펼친 모습입니다. 점선 바깥 3mm는 재단할 때 잘려 나갑니다. 결제가 끝나고 ISBN이 발급되면 바코드와 가격이 자동으로 들어간 인쇄용 표지 파일이 만들어집니다.</p>
+              <div class="spread" id="spread"></div>
+              <p class="note" id="spreadWarn"></p>
+              <label style="display:flex;gap:10px;align-items:flex-start;margin-top:12px;cursor:pointer"><input type="checkbox" id="cSpread" style="width:22px;min-height:22px;margin-top:2px"><span>펼침면 표지의 제목·저자명·책등·색을 확인했습니다. 결제 후에는 이 디자인으로 인쇄용 표지가 만들어집니다.</span></label>
+            </div>
             <label style="display:flex;gap:10px;align-items:flex-start;margin-top:20px;cursor:pointer"><input type="checkbox" id="cAgree" style="width:22px;min-height:22px;margin-top:2px"><span>원고와 표지의 저작권이 저자에게 있고, 인쇄가 시작되면 주문 취소가 어렵다는 점을 확인했습니다.</span></label>
           </div>
           <p class="err" id="wzErr" role="alert"></p>
@@ -500,7 +507,7 @@ body:not(.is-member) .side .m-only,body.is-member .side .g-only{display:none}
       <h3 style="margin-top:32px">내 서점 주문</h3><div id="stOrders"></div>
     </div>
 
-    <div class="pane" id="p-progress" hidden><h1>진행 상황</h1><p class="muted">신청한 책은 원고 점검과 기본 검토, ISBN 발급, 인쇄, 판매 시작 순으로 진행됩니다.</p><div id="revList"></div></div>
+    <div class="pane" id="p-progress" hidden><h1>진행 상황</h1><p class="muted">신청한 책은 원고 점검과 기본 검토 → 결제 → ISBN 발급 → 인쇄용 표지 자동 생성 → 인쇄 → 판매 시작 순으로 진행됩니다.</p><div id="revList"></div></div>
     <div class="pane" id="p-books" hidden><h1>출간 도서</h1><p class="muted">판매 중인 책을 모아 봅니다. 추가 인쇄, 파일 교체, 판매 중지도 여기서 합니다.</p><div class="empty">아직 출간된 책이 없습니다.<br><a class="btn p" href="#new-paper" style="margin-top:14px">첫 책 출판하기</a></div></div>
 
 <style>
@@ -535,6 +542,7 @@ body:not(.is-member) .side .m-only,body.is-member .side .g-only{display:none}
 .urlbox:focus-within{outline:3px solid var(--brand);outline-offset:2px}.urlbox input:focus-visible{outline:none}
 .swatch{display:flex;gap:10px}.swatch label{cursor:pointer;position:relative}.swatch input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0}.swatch span{display:block;width:44px;height:44px;border-radius:50%;border:3px solid var(--bg);box-shadow:0 0 0 1px var(--line)}.swatch label:has(input:checked) span{box-shadow:0 0 0 3px var(--brand)}.swatch label:has(input:focus-visible) span{outline:3px solid var(--brand);outline-offset:3px}
 .btn:disabled{opacity:.42;cursor:default;box-shadow:none}
+.spread{overflow-x:auto;padding:4px 0 8px}.spread svg{display:block;width:100%;height:auto;box-shadow:0 6px 18px rgba(0,0,0,.18)}
 .aic h3 .chip{vertical-align:middle;margin-left:6px}.airef{display:flex;gap:12px;align-items:center;margin-top:10px}.airef img{width:84px;height:112px;object-fit:cover;border-radius:6px;border:1px solid var(--line)}.airef .sw{display:flex;gap:4px}.airef .sw i{width:20px;height:20px;border-radius:50%;border:1px solid var(--line)}
 .aiout{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:16px;margin-top:18px}.aiv{display:flex;flex-direction:column;gap:8px}.aiv svg{width:100%;height:auto;border-radius:4px;box-shadow:0 6px 18px rgba(0,0,0,.18);background:#ddd}.aiv b{font-size:15px}.aiv .note{margin:0}.aiv.sel svg{outline:3px solid var(--key);outline-offset:3px}.aiload{margin-top:16px;padding:16px;border-radius:10px;background:var(--soft)}.tplalt{margin-top:14px}.tplalt summary{cursor:pointer;color:var(--mute);font-size:15px}
 .stbar{position:sticky;bottom:0;z-index:5;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:16px;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:var(--bg)}.stbar.dirty{border:2px solid var(--key);box-shadow:0 -6px 20px rgba(0,0,0,.12)}.stbar.dirty #stState{color:var(--key)}.stbar.saved #stState{color:light-dark(#127a4a,#5fd39b)}.stbar-t b{display:block}.stbar-t .err{margin:4px 0 0}.stbar-t .err:empty{display:none}
@@ -801,7 +809,7 @@ const FAQ=[
 const HOMEFAQ=[0,3,4,10];
 const CASES=[
  {k:'글만 있는 경우',s:'워드·한글 원고만 있으면 출판할 수 있습니다. 표지와 내지는 셀더북 편집팀에 맡기거나, 표지는 무료 템플릿으로 만들 수 있습니다.',
-  rows:[['AI 문체 점검 · 에디터 기본 검토','무료'],['표지 디자인','100,000원 <small>무료 템플릿을 쓰면 0원</small>'],['내지 디자인','250,000원 <small>250쪽 기준</small>'],['편집기획 (전면 윤문·구성, 선택)','480,000원 <small>250쪽 기준</small>'],['인쇄','1권 7,000원 <small>흑백 · 250쪽 기준 · 10권부터</small>']],
+  rows:[['AI 문체 점검 · 에디터 기본 검토','무료'],['표지 디자인','100,000원 <small>AI 표지 시안이나 기본 템플릿을 쓰면 0원</small>'],['내지 디자인','250,000원 <small>250쪽 기준</small>'],['편집기획 (전면 윤문·구성, 선택)','480,000원 <small>250쪽 기준</small>'],['인쇄','1권 7,000원 <small>흑백 · 250쪽 기준 · 10권부터</small>']],
   ex:'250쪽 흑백 10권을 표지·내지 디자인까지 맡기면 100,000원 + 250,000원 + 70,000원 = <b>420,000원</b>',
   how:'출판하기 → 파일 준비 단계에서 <b>원고만 있음</b>을 고릅니다.',go:['#new-paper','출판 시작하기']},
  {k:'표지·내지 디자인이 있는 경우',s:'인쇄용 PDF를 갖고 있으면 디자인 비용 없이 인쇄비만 듭니다.',
@@ -900,6 +908,37 @@ function coverSVG(v0,meta,ratio){const v={...v0};if(/^#[0-9a-f]{6}$/i.test(v.acc
   else if(L==='pattern'){const ly=Math.round(H*.3),lh=Math.round(H*.4);b+=img(0,0,600,H)+'<rect x="78" y="'+ly+'" width="444" height="'+lh+'" fill="'+v.bg+'"/><rect x="88" y="'+(ly+10)+'" width="424" height="'+(lh-20)+'" fill="none" stroke="'+v.accent+'" stroke-width="1.5"/>';const t=tblock(T,cx,ly+36,380,lh-150,54,v,{align:'center',lines:3});b+=t.svg+small(S,cx,ly+56+t.h+12,19,v.accent,'middle',v)+small(A,cx,ly+lh-40,22,v.ink,'middle',v,700)}
   else{b+='<rect width="600" height="'+H+'" fill="'+v.bg+'"/>'+(art?'<g>'+img(300,Math.round(H*.5),240,Math.round(H*.36))+'</g>':'');const t=tblock(T,52,96,380,H*.34,44,v,{align:'left',lines:4});b+=t.svg+small(S,52,120+t.h+12,19,v.accent,'start',v)+small(A,52,120+t.h+(S?52:20),20,v.ink,'start',v,600)+small(P,52,H-44,15,v.accent,'start',v,800)}
   return '<svg viewBox="0 0 600 '+H+'" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="'+xe(T)+' 표지 시안">'+defs+b+'</svg>'}
+/* ---- 펼침면 표지(뒤표지·책등·앞표지)와 ISBN 바코드. 같은 함수로 미리보기와 인쇄용 파일(mm 단위)을 만든다 ---- */
+const EAN_L=['0001101','0011001','0010011','0111101','0100011','0110001','0101111','0111011','0110111','0001011'],EAN_P=['LLLLLL','LLGLGG','LLGGLG','LLGGGL','LGLLGG','LGGLLG','LGGGLL','LGLGLG','LGLGGL','LGGLGL'];
+const eanCheck=d12=>{let s=0;for(let i=0;i<12;i++)s+=(+d12[i])*(i%2?3:1);return String((10-s%10)%10)};
+function eanSVG(isbn,x,y,mod){const d=String(isbn).replace(/\D/g,'');if(d.length<12)return '';const code=d.slice(0,12)+eanCheck(d.slice(0,12)),pr=EAN_P[+code[0]];
+  const inv=s=>s.replace(/./g,c=>c==='0'?'1':'0'),G=i=>inv(EAN_L[i]).split('').reverse().join('');
+  let bits='101';for(let i=1;i<=6;i++)bits+=pr[i-1]==='L'?EAN_L[+code[i]]:G(+code[i]);bits+='01010';for(let i=7;i<=12;i++)bits+=inv(EAN_L[+code[i]]);bits+='101';
+  const bh=mod*70,qz=mod*11;let s='<rect x="'+x+'" y="'+y+'" width="'+(qz*2+mod*95)+'" height="'+(bh+mod*22)+'" fill="#fff"/>';
+  for(let i=0;i<bits.length;i++)if(bits[i]==='1'){const guard=i<3||(i>=45&&i<50)||i>=92;s+='<rect x="'+(x+qz+i*mod).toFixed(3)+'" y="'+(y+mod*8)+'" width="'+mod+'" height="'+(guard?bh+mod*5:bh)+'" fill="#000"/>'}
+  const ty=y+mod*8+bh+mod*10,f=mod*9;s+='<text x="'+(x+qz*.45)+'" y="'+ty+'" font-family="OCR-B,monospace" font-size="'+f+'">'+code[0]+'</text>'+'<text x="'+(x+qz+mod*24)+'" y="'+ty+'" font-family="OCR-B,monospace" font-size="'+f+'" text-anchor="middle" letter-spacing="'+mod*2.2+'">'+code.slice(1,7)+'</text><text x="'+(x+qz+mod*71)+'" y="'+ty+'" font-family="OCR-B,monospace" font-size="'+f+'" text-anchor="middle" letter-spacing="'+mod*2.2+'">'+code.slice(7)+'</text>';
+  s+='<text x="'+(x+qz+mod*47.5)+'" y="'+(y+mod*6)+'" font-family="Pretendard,sans-serif" font-size="'+mod*7+'" text-anchor="middle">ISBN '+xe(isbn)+'</text>';return s}
+function tplVariant(i){const g=TPL[i]||TPL[0];return {layout:'type',name:'기본 템플릿 '+'ABCDEF'[i],bg:g[1],ink:'#ffffff',accent:g[0],font:'sans',align:'left',art:null}}
+function spreadSVG(v0,meta,sz,spine,o={}){const v={...v0},B=3,fw=sz.w,fh=sz.h,TW=B*2+fw*2+spine,TH=fh+B*2,bx=0,sx=B+fw,fx=B+fw+spine;
+  if(cCon(v.accent,v.bg)<3)v.accent=v.ink;const font=xe(AIFONT[v.font==='hand'?'sans':v.font]);
+  let s='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+TW+' '+TH+'"'+(o.print?' width="'+TW+'mm" height="'+TH+'mm"':'')+' role="img" aria-label="펼침면 표지">';
+  // 뒤표지
+  s+='<rect x="0" y="0" width="'+(B+fw)+'" height="'+TH+'" fill="'+v.bg+'"/>';
+  const lx=B+14,ly=B+24;s+='<rect x="'+lx+'" y="'+ly+'" width="12" height="1.2" fill="'+v.accent+'"/>'+'<text x="'+lx+'" y="'+(ly+11)+'" font-family="'+font+'" font-size="6.2" font-weight="800" fill="'+v.ink+'">'+xe(meta.title)+'</text>'+(meta.sub?'<text x="'+lx+'" y="'+(ly+19)+'" font-family="'+font+'" font-size="3.8" fill="'+v.ink+'" opacity=".8">'+xe(meta.sub)+'</text>':'')+'<text x="'+lx+'" y="'+(ly+(meta.sub?27:19))+'" font-family="'+font+'" font-size="3.6" font-weight="600" fill="'+v.accent+'">'+xe(meta.author)+' 지음</text>';
+  s+='<text x="'+lx+'" y="'+(B+fh-14)+'" font-family="Pretendard,sans-serif" font-size="4" font-weight="800" fill="'+v.ink+'">OHK</text><text x="'+(lx+11)+'" y="'+(B+fh-14)+'" font-family="Pretendard,sans-serif" font-size="2.8" fill="'+v.ink+'" opacity=".75">sellthebook.net</text>';
+  if(o.isbnOn){const bw=0.33*(95+22),bxr=B+fw-12-bw,byr=B+fh-12-0.33*92;
+    if(o.isbn)s+=eanSVG(o.isbn,bxr,byr,0.33)+(o.price?'<text x="'+(bxr+bw)+'" y="'+(byr-3)+'" font-family="Pretendard,sans-serif" font-size="3.4" font-weight="700" fill="'+v.ink+'" text-anchor="end">값 '+o.price.toLocaleString()+'원</text>':'');
+    else s+='<rect x="'+bxr+'" y="'+byr+'" width="'+bw.toFixed(1)+'" height="'+(0.33*92).toFixed(1)+'" fill="#fff" stroke="#999" stroke-width=".3" stroke-dasharray="1 1"/><text x="'+(bxr+bw/2)+'" y="'+(byr+13)+'" font-family="Pretendard,sans-serif" font-size="2.8" fill="#666" text-anchor="middle">ISBN 바코드·가격</text><text x="'+(bxr+bw/2)+'" y="'+(byr+18)+'" font-family="Pretendard,sans-serif" font-size="2.4" fill="#888" text-anchor="middle">결제 후 자동 삽입</text>'}
+  // 책등
+  const full=['photo','illust','pattern'].includes(v.layout),sbg=full?v.bg:v.bg;s+='<rect x="'+sx+'" y="0" width="'+spine+'" height="'+TH+'" fill="'+sbg+'"/>';
+  if(spine>=6){const fs=Math.min(spine*.5,5.2),cx=sx+spine/2;s+='<g transform="translate('+cx+','+(B+12)+') rotate(90)"><text x="0" y="'+(fs*.36)+'" font-family="'+font+'" font-size="'+fs+'" font-weight="800" fill="'+v.ink+'">'+xe(meta.title)+'</text><text x="'+(fh*.62)+'" y="'+(fs*.3)+'" font-family="'+font+'" font-size="'+fs*.72+'" font-weight="600" fill="'+v.ink+'">'+xe(meta.author)+'</text><text x="'+(fh-30)+'" y="'+(fs*.3)+'" font-family="Pretendard,sans-serif" font-size="'+fs*.7+'" font-weight="800" fill="'+v.accent+'">OHK</text></g>'}
+  // 앞표지 (재단 여유까지 채움)
+  s+=coverSVG(v,meta,(fh+B*2)/(fw+B)).replace('<svg ','<svg x="'+fx+'" y="0" width="'+(fw+B)+'" height="'+TH+'" preserveAspectRatio="xMidYMid slice" ');
+  if(!o.print){s+='<rect x="'+B+'" y="'+B+'" width="'+(fw*2+spine)+'" height="'+fh+'" fill="none" stroke="#e8461f" stroke-width=".35" stroke-dasharray="2 1.5"/><line x1="'+sx+'" y1="0" x2="'+sx+'" y2="'+TH+'" stroke="#e8461f" stroke-width=".25" stroke-dasharray="1 1"/><line x1="'+fx+'" y1="0" x2="'+fx+'" y2="'+TH+'" stroke="#e8461f" stroke-width=".25" stroke-dasharray="1 1"/>'}
+  return s+'</svg>'}
+function spreadDraw(){const box=$('#spreadBox');if(!box)return;const on=W.cvMode==='free';box.hidden=!on;if(!on)return;
+  const r=calc(W),v=W.aiv||tplVariant(W.tpl);$('#spread').innerHTML=spreadSVG(v,{title:W.title||'제목',sub:W.sub,author:W.author||'저자'},r.sz,r.spine,{isbnOn:W.isbn});
+  $('#spreadWarn').textContent=r.spine<6?'책등이 '+r.spine+'mm로 좁아 책등에는 글자를 넣지 않습니다.':''}
 const aiMeta=()=>({title:W.title||'제목을 입력해 주세요',sub:W.sub,author:W.author||'저자'});
 const aiRatio=()=>{const s=sizeOf(W.size);return s.h/s.w};
 function aiDraw(){const o=$('#aiOut');if(!o)return;
@@ -952,7 +991,7 @@ function wzRender(){
   $('#bPrev').disabled=W.step===1;$('#bNext').textContent=W.step===STEPS.length?'검토 신청':'다음';$('#wzErr').textContent='';
   wzSum();
 }
-function wzSum(){
+function wzSum(){spreadDraw();
   const r=calc(W),ext=W.ext&&W.isbn;
   if(document.activeElement!==$('#iPrice'))$('#iPrice').value=Math.max(W.price,r.min);
   $('#minP').textContent=won(r.min);
@@ -978,7 +1017,7 @@ $('#wzForm').addEventListener('change',e=>{const t=e.target,n=t.name;
   else if(t.id==='iPrice'){const p=+t.value||0,m=calc({...W,price:0}).min,fix=Math.max(up100(p),m);W.price=fix;wzRender();if(fix!==p)$('#wzErr').textContent='정가를 '+won(fix)+'으로 맞췄습니다. 최저 정가 이상, 100원 단위로 정합니다.';return}
   else if(t.id==='iPages'){let v=Math.round(+t.value||0);v=Math.min(800,Math.max(24,v));if(v%2)v++;W.pages=v;t.value=v}
   else if(t.id==='iQty'){const v=Math.round(+t.value||0);W.qty=Math.max(C.minQty,v);wzRender();if(v<C.minQty)$('#wzErr').textContent='인쇄는 10권부터라 10권으로 맞췄습니다.';return}
-  else if(t.id==='cAgree')return;
+  else if(t.id==='cAgree'||t.id==='cSpread')return;
   wzRender()});
 $('#wzForm').addEventListener('input',e=>{const t=e.target;if(t.closest('[data-checker]'))return;
   if(t.id==='iTitle'){W.title=t.value;wzRender()}else if(t.id==='iSub')W.sub=t.value;else if(t.id==='iAuthor'){W.author=t.value;wzRender()}
@@ -992,10 +1031,11 @@ $('#wzTabs').addEventListener('click',e=>{const b=e.target.closest('[data-go]');
 $('#bNext').addEventListener('click',()=>{
   if(!valid(W.step))return;
   if(W.step<STEPS.length){W.step++;wzRender();window.scrollTo(0,0);return}
+  if(W.cvMode==='free'&&!$('#cSpread').checked){$('#wzErr').textContent='펼침면 표지를 확인하고 체크해 주세요.';return}
   if(!$('#cAgree').checked){$('#wzErr').textContent='확인 항목에 동의해 주세요.';return}
-  const r=calc(W),rv=S.get('reviews',[]);rv.unshift({id:Date.now(),a:W.author,price:r.price,pages:W.pages,size:r.sz.name,color:W.color,tpl:W.tpl,t:W.title,k:'종이책',d:today(),spec:r.sz.name+' · '+W.pages+'쪽 · '+r.k.qty+'권'+(W.ebook?' + 전자책':'')+' · '+won(r.k.total),st:W.touch==='edit'?'편집기획 진행':'기본 검토 중'});S.set('reviews',rv);
+  const r=calc(W),rv=S.get('reviews',[]);rv.unshift({id:Date.now(),a:W.author,price:r.price,pages:W.pages,size:r.sz.name,color:W.color,tpl:W.tpl,cv:W.cvMode==='free'?{v:W.aiv||tplVariant(W.tpl),spine:r.spine,isbn:W.isbn,confirmed:today()}:null,t:W.title,k:'종이책',d:today(),spec:r.sz.name+' · '+W.pages+'쪽 · '+r.k.qty+'권'+(W.ebook?' + 전자책':'')+' · '+won(r.k.total),st:W.touch==='edit'?'편집기획 진행':'기본 검토 중'});S.set('reviews',rv);
   if(W.touch==='edit'||W.cvMode==='design'||W.msMode==='layout'){const o=S.get('orders',[]);[[W.touch==='edit','휴먼터치 편집기획'],[W.cvMode==='design','표지 디자인'],[W.msMode==='layout','내지 디자인']].forEach(([on,t])=>{if(on)o.unshift({t:t+' · '+W.title,s:'OHK 편집팀',d:today()})});S.set('orders',o)}
-  if(W.id)S.set('drafts',S.get('drafts',[]).filter(x=>x.id!==W.id));W=blank();$('#cAgree').checked=false;location.hash='progress'});
+  if(W.id)S.set('drafts',S.get('drafts',[]).filter(x=>x.id!==W.id));W=blank();$('#cAgree').checked=false;$('#cSpread').checked=false;location.hash='progress'});
 $('#bPrev').addEventListener('click',()=>{if(W.step>1){W.step--;wzRender()}});
 $('#bSave').addEventListener('click',()=>{const d=S.get('drafts',[]);if(!W.id)W.id=Date.now();const i=d.findIndex(x=>x.id===W.id);const c={...W,saved:today()};if(i>=0)d[i]=c;else d.unshift(c);S.set('drafts',d);counts();const b=$('#bSave');b.textContent='저장됨';setTimeout(()=>b.textContent='저장',1500)});
 

@@ -243,7 +243,7 @@ async function serveImg(env, id, me) {
 }
 
 /* ---------- AI 표지 시안 ---------- */
-const COVER_DAILY = 5;
+const COVER_DAILY = 2;   // 회원 하루 2회 (관리자는 제한 없음)
 const SIZES = { '46': [127, 188], a5: [148, 210], sin: [152, 225], b5: [182, 257], a4: [210, 297] };
 async function coverDesign(req, env, me) {
   if (!me) throw new HttpError(401, '로그인한 회원만 AI 표지 시안을 만들 수 있습니다.');
