@@ -1,3 +1,4 @@
+import { designSpec, genArt } from './cover.js';
 // 셀더북 서버 — 회원·게시판·문의 API (Cloudflare Workers + D1)
 // /api/* 요청은 이 코드가 처리하고, 나머지는 public/ 정적 파일을 그대로 보낸다.
 
@@ -18,6 +19,7 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS images(id INTEGER PRIMARY KEY AUTOINCREMENT, owner_type TEXT NOT NULL, owner_id INTEGER NOT NULL, mime TEXT NOT NULL, data TEXT NOT NULL, created_at TEXT NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS images_owner ON images(owner_type, owner_id)`,
   `CREATE TABLE IF NOT EXISTS resets(token_hash TEXT PRIMARY KEY, member_id INTEGER NOT NULL, expires_at INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS ai_usage(id INTEGER PRIMARY KEY AUTOINCREMENT, member_id INTEGER NOT NULL, kind TEXT NOT NULL, created_at INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS inquiries(id INTEGER PRIMARY KEY AUTOINCREMENT, member_id INTEGER, name TEXT NOT NULL, email TEXT NOT NULL, category TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL, status TEXT NOT NULL DEFAULT '접수', created_at TEXT NOT NULL)`
 ];
 let ready = false;
@@ -240,6 +242,35 @@ async function serveImg(env, id, me) {
   return new Response(b64d(im.data), { headers: { 'content-type': im.mime, 'cache-control': im.secret ? 'private, no-store' : 'public, max-age=86400', 'x-content-type-options': 'nosniff' } });
 }
 
+/* ---------- AI 표지 시안 ---------- */
+const COVER_DAILY = 5;
+const SIZES = { '46': [127, 188], a5: [148, 210], sin: [152, 225], b5: [182, 257], a4: [210, 297] };
+async function coverDesign(req, env, me) {
+  if (!me) throw new HttpError(401, '로그인한 회원만 AI 표지 시안을 만들 수 있습니다.');
+  const admin = isAdmin(env, me.email);
+  if (!admin) {
+    const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM ai_usage WHERE member_id = ? AND kind = 'cover' AND created_at > ?").bind(me.id, Date.now() - 864e5).first();
+    if (n.n >= COVER_DAILY) throw new HttpError(429, `AI 표지 시안은 하루 ${COVER_DAILY}번까지 만들 수 있습니다. 내일 다시 이용해 주세요.`);
+  }
+  const b = await readBody(req);
+  const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(String(b.ref || ''));
+  if (!m) throw new HttpError(400, '참고 이미지(JPG)를 올려 주세요.');
+  if (m[1].length > 500000) throw new HttpError(400, '참고 이미지 용량이 너무 큽니다.');
+  const meta = { title: clean(b.title, 80), sub: clean(b.sub, 80), author: clean(b.author, 40), genre: clean(b.genre, 20), memo: clean(b.memo, 300), size: '' };
+  if (!meta.title || !meta.author) throw new HttpError(400, '책 정보 단계에서 제목과 저자를 먼저 입력해 주세요.');
+  const [sw, sh] = SIZES[b.size] || SIZES.a5;
+  meta.size = `${sw}×${sh}mm`;
+  const palette = (Array.isArray(b.palette) ? b.palette : []).map(c => String(c)).filter(c => /^#[0-9a-fA-F]{6}$/.test(c)).slice(0, 6);
+  const W = 768, H = Math.min(1920, Math.round(W * sh / sw / 16) * 16);
+  const spec = await designSpec(env, `data:image/jpeg;base64,${m[1]}`, meta, palette);
+  const arts = await Promise.all(spec.variants.map(v => genArt(env, v, b64d(m[1]), W, H)));
+  await env.DB.prepare("INSERT INTO ai_usage(member_id, kind, created_at) VALUES (?, 'cover', ?)").bind(me.id, Date.now()).run();
+  const used = (await env.DB.prepare("SELECT COUNT(*) AS n FROM ai_usage WHERE member_id = ? AND kind = 'cover' AND created_at > ?").bind(me.id, Date.now() - 864e5).first()).n;
+  const left = admin ? null : Math.max(0, COVER_DAILY - used);
+  return json({ mood: spec.mood, palette: spec.palette, ai: spec.ai, w: W, h: H, left,
+    variants: spec.variants.map((v, i) => ({ layout: v.layout, name: v.name, reason: v.reason, bg: v.bg, ink: v.ink, accent: v.accent, font: v.font, align: v.align, art: arts[i] })) });
+}
+
 /* ---------- 문의 ---------- */
 const CATS = ['종이책', '전자책', '휴먼터치·편집기획', '표지·내지 디자인', '인쇄·배송', 'ISBN·납본', '인세·정산', '기타'];
 async function createInquiry(req, env, me) {
@@ -290,6 +321,7 @@ async function handleApi(req, env, url) {
   }
   if ((m = p.match(/^\/api\/boards\/(\w+)\/(\d+)\/replies$/)) && BOARDS.includes(m[1]) && method === 'POST') return createReply(req, env, m[1], +m[2], me);
   if ((m = p.match(/^\/api\/img\/(\d+)$/)) && method === 'GET') return serveImg(env, +m[1], me);
+  if (p === '/api/cover/design' && method === 'POST') return coverDesign(req, env, me);
   if (p === '/api/inquiries') {
     if (method === 'GET') return listInquiries(env, me);
     if (method === 'POST') return createInquiry(req, env, me);
