@@ -29,8 +29,8 @@ export const DESIGN_PROMPT = `당신은 한국 단행본 출판사의 표지 아
 - 색은 참고 이미지에서 뽑은 색을 바탕으로 bg(배경), ink(제목 글자), accent(띠·선·저자명 강조) 3가지를 정합니다. ink와 bg는 명도 대비가 충분해야 합니다(썸네일 크기에서도 제목이 읽혀야 함). photo·illust·split처럼 제목이 그림 위나 옆에 놓이는 구성은 그 자리의 색을 기준으로 ink를 정합니다.
 - font: 문학·인문·에세이·시는 serif(명조)를 우선, 경제경영·실용·자기계발은 sans(고딕)를 우선, 그림책·청소년·가벼운 에세이에서 참고 이미지가 손글씨 인상이면 hand.
 - title_align: type·split·photo는 left 또는 center, object·frame·pattern은 center, minimal은 left.
-- art.need: type과 minimal은 그림이 없어도 되고(false 가능), 나머지는 true.
-- art.prompt는 이미지 생성 모델에 넘길 영어 문장입니다. 장면·사물·질감·조명·화풍·색을 구체적으로 쓰고, 구성에 맞게 제목이 놓일 빈 공간을 지시합니다(예: "large empty calm area in the lower third"). 글자, 숫자, 로고, 실존 인물, 브랜드, 기존 캐릭터를 넣지 않습니다. 참고 이미지 속 사물을 그대로 다시 그리라고 하지 않습니다.
+- art.need: type만 그림이 없어도 되고(false 가능), 나머지는 true. minimal은 작은 모티프 하나를 그립니다.
+- art.prompt는 이미지 생성 모델에 넘길 영어 문장입니다. 이미지 모델은 참고 이미지를 보지 못하므로, 참고 이미지에서 읽은 화풍(예: soft watercolor, grainy film photo, flat vector, risograph print)과 질감·조명·색감을 문장에 직접 옮겨 적습니다. 그림의 내용은 참고 이미지가 아니라 이 책의 제목·분야·요청 사항에서 새로 떠올린 장면이나 상징이어야 합니다. 장면·사물·질감·조명·화풍·색을 구체적으로 쓰고, 구성에 맞게 제목이 놓일 빈 공간을 지시합니다(예: "large empty calm area in the lower third"). 글자, 숫자, 로고, 실존 인물, 브랜드, 기존 캐릭터를 넣지 않습니다. 참고 이미지 속 사물을 그대로 다시 그리라고 하지 않습니다.
 - name: 시안 이름(한국어, 8자 안팎, 예: "새벽 바다 사진형"). reason: 이 시안이 이 책에 맞는 이유를 한국어 한 문장으로.
 - mood: 참고 이미지의 인상을 한국어 한 문장으로.
 
@@ -79,6 +79,7 @@ const hx = (v, d) => (typeof v === 'string' && HEX.test(v.trim()) ? v.trim().toL
 function cleanVariant(v, i, palette) {
   const layout = LAYOUTS.includes(v.layout) ? v.layout : ['split', 'type', 'photo'][i % 3];
   let bg = hx(v.bg, palette[0] || '#f3efe7'), ink = hx(v.ink, lum(bg) > .4 ? '#151515' : '#ffffff'), accent = hx(v.accent, palette[1] || '#017cb7');
+  if (layout === 'minimal' && lum(bg) < .55) { bg = '#f7f4ee'; ink = '#1c1c1c'; }   // 미니멀 여백형은 밝은 바탕
   if (contrast(bg, ink) < 4.5) ink = lum(bg) > .4 ? '#151515' : '#ffffff';
   return {
     layout, bg, ink, accent,
@@ -86,7 +87,7 @@ function cleanVariant(v, i, palette) {
     reason: String(v.reason || '').slice(0, 120),
     font: FONTS.includes(v.font) ? v.font : 'serif',
     align: v.title_align === 'left' ? 'left' : 'center',
-    artNeed: v.art_need !== false || !['type', 'minimal'].includes(layout),
+    artNeed: layout !== 'type' || v.art_need === true,
     artPrompt: String(v.art_prompt || '').replace(/[^\x20-\x7E]/g, ' ').slice(0, 600)
   };
 }
@@ -141,12 +142,13 @@ export async function designSpec(env, refDataUrl, meta, palette) {
 
 export async function genArt(env, v, refBytes, w, h) {
   if (!env.AI || !v.artNeed) return null;
-  const prompt = `${v.artPrompt || 'evocative artwork for a book cover'}. Composition: ${ART_HINT[v.layout]}. Color palette built around ${v.bg} and ${v.accent}. Book cover artwork only. Absolutely no text, no letters, no numbers, no typography, no logo, no watermark, no border, no mockup. Use image 0 only as a reference for color, lighting, texture and artistic style; do not copy its composition, objects, people or any text.`;
+  const prompt = `${v.artPrompt || 'evocative artwork for a book cover'}. Composition: ${ART_HINT[v.layout]}. Color palette built around ${v.bg} and ${v.accent}. Original book cover artwork, fresh composition, high quality, print ready. Absolutely no text, no letters, no numbers, no typography, no logo, no watermark, no border, no frame, no book mockup.`;
   const form = new FormData();
   form.append('prompt', prompt);
   form.append('width', String(w));
   form.append('height', String(h));
-  if (refBytes) form.append('input_image_0', new Blob([refBytes], { type: 'image/jpeg' }), 'ref.jpg');
+  // 참고 이미지는 이미지 모델에 넘기지 않는다: 넘기면 원본 구도·사물을 그대로 고쳐 그리는 경향이 있어
+  // 다른 책 표지를 베낄 위험이 있다. 참고 이미지는 비전 모델이 읽어 art_prompt(문장)로만 전달한다.
   const fr = new Request('http://form/', { method: 'POST', body: form });
   try {
     const out = await env.AI.run(IMAGE_MODEL, { multipart: { body: fr.body, contentType: fr.headers.get('content-type') } });
