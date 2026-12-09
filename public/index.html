@@ -442,8 +442,9 @@ body:not(.is-member) .side .m-only,body.is-member .side .g-only{display:none}
           </div>
           <div class="st" data-s="4" hidden>
             <div class="q">AI 문체 점검</div>
-            <p class="muted" style="margin-top:0">신청하면 올린 원고 전체를 자동 점검합니다. 지금은 원고 한두 문단을 붙여 넣어 미리 확인할 수 있습니다.</p>
-            <div data-checker><textarea rows="6" class="ck-in" aria-label="점검할 문단" placeholder="내 원고에서 점검받고 싶은 한두 문단을 붙여 넣으세요."></textarea><div style="display:flex;gap:8px;margin:10px 0;flex-wrap:wrap"><button class="btn p ck-go" type="button">점검하기</button></div><div class="card ck-out" aria-live="polite"><p class="muted" style="margin:0">점검 결과가 여기에 나옵니다.</p></div></div>
+            <p class="muted" style="margin-top:0">신청하면 올린 원고 전체를 자동 점검합니다. 지금은 올린 원고(.docx·.hwpx)를 몇 문단씩 불러와 미리 확인할 수 있습니다. 다른 형식이거나 원고를 올리지 않았다면 한두 문단을 붙여 넣어 주세요.</p>
+            <div class="docpull" id="docPull" hidden><span id="docPullT"></span><button class="btn" type="button" id="docNext">다음 부분 불러오기</button></div>
+            <div data-checker id="wzChecker"><textarea rows="8" class="ck-in" aria-label="점검할 문단" placeholder="내 원고에서 점검받고 싶은 한두 문단을 붙여 넣으세요."></textarea><div style="display:flex;gap:8px;margin:10px 0;flex-wrap:wrap"><button class="btn p ck-go" type="button">점검하기</button></div><div class="card ck-out" aria-live="polite"><p class="muted" style="margin:0">점검 결과가 여기에 나옵니다.</p></div></div>
             <div class="q" style="margin-top:28px">휴먼터치</div><div class="opt" id="oTouch"></div>
             <p class="note">기본 검토는 모든 원고에 포함됩니다. 편집기획은 전면 윤문과 구성 재편까지 하는 유료 옵션입니다.</p>
           </div>
@@ -545,6 +546,7 @@ body:not(.is-member) .side .m-only,body.is-member .side .g-only{display:none}
 .urlbox:focus-within{outline:3px solid var(--brand);outline-offset:2px}.urlbox input:focus-visible{outline:none}
 .swatch{display:flex;gap:10px}.swatch label{cursor:pointer;position:relative}.swatch input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0}.swatch span{display:block;width:44px;height:44px;border-radius:50%;border:3px solid var(--bg);box-shadow:0 0 0 1px var(--line)}.swatch label:has(input:checked) span{box-shadow:0 0 0 3px var(--brand)}.swatch label:has(input:focus-visible) span{outline:3px solid var(--brand);outline-offset:3px}
 .btn:disabled{opacity:.42;cursor:default;box-shadow:none}
+.docpull{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:var(--soft);border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:14px}.docpull .btn{min-height:36px;padding:0 12px;font-size:14px}
 .spread{overflow-x:auto;padding:4px 0 8px}.spread svg{display:block;width:100%;height:auto;box-shadow:0 6px 18px rgba(0,0,0,.18)}
 .aic h3 .chip{vertical-align:middle;margin-left:6px}.airef{display:flex;gap:12px;align-items:center;margin-top:10px}.airef img{width:84px;height:112px;object-fit:cover;border-radius:6px;border:1px solid var(--line)}.airef .sw{display:flex;gap:4px}.airef .sw i{width:20px;height:20px;border-radius:50%;border:1px solid var(--line)}
 .aiout{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:16px;margin-top:18px}.aiv{display:flex;flex-direction:column;gap:8px}.aiv svg{width:100%;height:auto;border-radius:4px;box-shadow:0 6px 18px rgba(0,0,0,.18);background:#ddd}.aiv b{font-size:15px}.aiv .note{margin:0}.aiv.sel svg{outline:3px solid var(--key);outline-offset:3px}.aiload{margin-top:16px;padding:16px;border-radius:10px;background:var(--soft)}.tplalt{margin-top:14px}.tplalt summary{cursor:pointer;color:var(--mute);font-size:15px}
@@ -972,9 +974,32 @@ document.addEventListener('click',async e=>{const pk=e.target.closest('[data-aip
     for(const v of j.variants)if(v.art){try{v.art=(await toJpeg(v.art,720,.86)).url}catch(x){}}
     AIRES=j;W.aiv=null;aiDraw()}
   catch(x){er.textContent=x.message;aiDraw()}finally{btn.disabled=false;btn.textContent='다시 만들기'}});
+/* ---- 원고 파일 읽기: .docx·.hwpx(압축 XML)는 브라우저에서 바로 본문을 뽑아 원고 점검에 쓴다. .doc·.hwp는 직접 붙여 넣기 ---- */
+let DOC={name:'',chunks:[],i:0};
+async function zipEntries(buf){const v=new DataView(buf),u8=new Uint8Array(buf);let e=-1;for(let i=buf.byteLength-22;i>=Math.max(0,buf.byteLength-66000);i--)if(v.getUint32(i,true)===0x06054b50){e=i;break}
+  if(e<0)throw new Error('zip');const n=v.getUint16(e+10,true);let o=v.getUint32(e+16,true);const list=[];
+  for(let k=0;k<n;k++){if(v.getUint32(o,true)!==0x02014b50)break;const m=v.getUint16(o+10,true),cs=v.getUint32(o+20,true),nl=v.getUint16(o+28,true),xl=v.getUint16(o+30,true),cl=v.getUint16(o+32,true),lo=v.getUint32(o+42,true);
+    list.push({name:new TextDecoder().decode(u8.subarray(o+46,o+46+nl)),m,cs,lo});o+=46+nl+xl+cl}
+  return {list,read:async en=>{const s=en.lo+30+v.getUint16(en.lo+26,true)+v.getUint16(en.lo+28,true),raw=u8.slice(s,s+en.cs);
+    const out=en.m===0?raw:new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());return new TextDecoder().decode(out)}}}
+const unx=s=>s.replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&#(\d+);/g,(m,d)=>String.fromCharCode(+d)).replace(/&amp;/g,'&');
+function xmlParas(xml,p,tg){return xml.split('</'+p+'>').map(seg=>{let s='';const re=new RegExp('<'+tg+'(?:\\s[^>]*)?>([\\s\\S]*?)</'+tg+'>|<[a-z]+:tab\\b[^>]*/>','g');let m;while((m=re.exec(seg)))s+=m[1]!==undefined?m[1].replace(/<[^>]+>/g,''):' ';return unx(s).replace(/\s+/g,' ').trim()}).filter(Boolean)}
+async function readDoc(file){const ext=(file.name.split('.').pop()||'').toLowerCase();if(!['docx','hwpx'].includes(ext))return null;
+  const z=await zipEntries(await file.arrayBuffer());let paras=[];
+  if(ext==='docx'){const en=z.list.find(x=>x.name==='word/document.xml');if(!en)return [];paras=xmlParas(await z.read(en),'w:p','w:t')}
+  else{const secs=z.list.filter(x=>/^Contents\/section\d+\.xml$/i.test(x.name)).sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));for(const en of secs)paras=paras.concat(xmlParas(await z.read(en),'hp:p','hp:t'))}
+  return paras}
+function chunkParas(paras){const out=[];let cur=[],len=0;for(const p of paras){cur.push(p);len+=p.length;if(len>=500){out.push(cur.join('\n\n'));cur=[];len=0}}if(cur.length&&len>=80)out.push(cur.join('\n\n'));
+  return out.filter(c=>c.length>=80)}
+function docPullDraw(load){const box=$('#docPull');if(!box)return;const ta=$('#wzChecker .ck-in');
+  if(!DOC.chunks.length){box.hidden=!W.doc;if(W.doc){$('#docPullT').textContent=/\.(docx|hwpx)\b/i.test(W.doc)&&!DOC.name?'원고 파일을 다시 선택하면 앞부분을 자동으로 불러옵니다.':'이 형식(.doc·.hwp)은 미리 불러오지 못합니다. 점검할 문단을 직접 붙여 넣어 주세요.';$('#docNext').hidden=true}return}
+  box.hidden=false;$('#docNext').hidden=DOC.chunks.length<2;
+  $('#docPullT').textContent='올린 원고 '+DOC.name+'에서 '+(DOC.i+1)+'/'+DOC.chunks.length+'번째 부분을 불러왔습니다. 다른 대목은 바꿔 넣어도 됩니다.';
+  if(load||!ta.value.trim())ta.value=DOC.chunks[DOC.i]}
+document.addEventListener('click',e=>{if(!e.target.closest('#docNext'))return;DOC.i=(DOC.i+1)%DOC.chunks.length;docPullDraw(true);$('#wzChecker .ck-out').innerHTML='<p class="muted" style="margin:0">점검 결과가 여기에 나옵니다.</p>'});
 let W=blank();
 const radio=(name,items,cur)=>items.map(i=>'<label><input type="radio" name="'+name+'" value="'+i.v+'"'+(i.v===cur?' checked':'')+(i.dis?' disabled':'')+'><b>'+i.b+'</b><small>'+i.s+'</small></label>').join('');
-function wzRender(){
+function wzRender(){if(W.step===4)setTimeout(docPullDraw,0);
   $('#wzTabs').innerHTML=STEPS.map((s,i)=>'<li><button type="button" data-go="'+(i+1)+'" class="'+(W.step===i+1?'on':W.step>i+1?'done':'')+'">'+(i+1)+'. '+s+'</button></li>').join('');
   $$('#wzForm .st').forEach(s=>s.hidden=+s.dataset.s!==W.step);
   const noWing=W.size==='a4'||W.cvMode==='free';if(noWing)W.wing=false;
@@ -1024,7 +1049,8 @@ $('#wzForm').addEventListener('change',e=>{const t=e.target,n=t.name;
   else if(t.id==='fMs'){const f=t.files[0];if(f&&!/\.pdf$/i.test(f.name)){W.ms='';t.value='';wzRender();$('#wzErr').textContent='PDF 파일만 올릴 수 있습니다.';return}W.ms=f?f.name+' ('+(f.size/1048576).toFixed(1)+'MB)':''}
   else if(t.id==='fCv'){const f=t.files[0];W.cvFile=f?f.name:''}
   else if(t.id==='cCvPro')W.cvPro=t.checked;
-  else if(t.id==='fDoc'){const f=t.files[0];if(f&&!/\.(docx?|hwpx?)$/i.test(f.name)){W.doc='';t.value='';wzRender();$('#wzErr').textContent='워드(.docx·.doc)나 한글(.hwp·.hwpx) 파일만 올릴 수 있습니다.';return}W.doc=f?f.name+' ('+(f.size/1048576).toFixed(1)+'MB)':''}
+  else if(t.id==='fDoc'){const f=t.files[0];if(f&&!/\.(docx?|hwpx?)$/i.test(f.name)){W.doc='';t.value='';wzRender();$('#wzErr').textContent='워드(.docx·.doc)나 한글(.hwp·.hwpx) 파일만 올릴 수 있습니다.';return}W.doc=f?f.name+' ('+(f.size/1048576).toFixed(1)+'MB)':'';DOC={name:'',chunks:[],i:0};{const ta0=$('#wzChecker .ck-in');if(ta0)ta0.value=''}
+    if(f)readDoc(f).then(ps=>{if(ps===null)return;DOC={name:f.name,chunks:chunkParas(ps),i:0};const ta=$('#wzChecker .ck-in');if(ta)ta.value='';$('#docInfo').textContent='선택한 파일: '+W.doc+(DOC.chunks.length?' · 본문 '+ps.length+'개 문단을 읽었습니다. 원고 점검 단계에서 앞부분을 불러옵니다.':' · 본문을 읽지 못했습니다. 원고 점검 단계에서 직접 붙여 넣어 주세요.')}).catch(()=>{$('#docInfo').textContent='선택한 파일: '+W.doc+' · 본문을 읽지 못했습니다. 원고 점검 단계에서 직접 붙여 넣어 주세요.'})}
   else if(t.id==='iPrice'){const p=+t.value||0,m=calc({...W,price:0}).min,fix=Math.max(up100(p),m);W.price=fix;wzRender();if(fix!==p)$('#wzErr').textContent='정가를 '+won(fix)+'으로 맞췄습니다. 최저 정가 이상, 100원 단위로 정합니다.';return}
   else if(t.id==='iPages'){let v=Math.round(+t.value||0);v=Math.min(800,Math.max(24,v));if(v%2)v++;W.pages=v;t.value=v}
   else if(t.id==='iQty'){const v=Math.round(+t.value||0);W.qty=Math.max(C.minQty,v);wzRender();if(v<C.minQty)$('#wzErr').textContent='인쇄는 10권부터라 10권으로 맞췄습니다.';return}
