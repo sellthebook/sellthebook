@@ -407,20 +407,23 @@ body:not(.is-member) .side .m-only,body.is-member .side .g-only{display:none}
             <div style="display:grid;grid-template-columns:repeat(2,minmax(0,160px));gap:12px"><div><label class="f" for="iPages" style="margin-top:0">면수</label><input type="number" id="iPages" min="24" max="800" step="2" inputmode="numeric"></div><div><label class="f" for="iQty" style="margin-top:0">인쇄 부수</label><input type="number" id="iQty" min="10" max="10000" inputmode="numeric"></div></div>
             <p class="note">면수는 24~800쪽 짝수, 인쇄는 10권부터입니다.</p>
             <div class="q">표지 마감</div><div class="opt" id="oCover"></div>
-            <div class="q">책날개</div><div class="opt" id="oWing"></div><p class="note">A4 판형과 무료 템플릿 표지에는 날개를 붙이지 않습니다.</p>
+            <div class="q">책날개</div><div class="opt" id="oWing"></div><p class="note">A4 판형과 AI 표지 시안에는 날개를 붙이지 않습니다.</p>
             <p class="note">제본은 무선입니다. 표지·본문 용지 종류와 평량: <mark class="tbd">셀더북 인쇄 사양 확정 필요</mark></p>
           </div>
           <div class="st" data-s="3" hidden>
             <div class="q">파일은 어디까지 준비되었나요?</div><div class="opt" id="oPreset"></div>
-            <p class="note">고른 상태에 맞춰 아래 본문·표지 선택이 채워집니다. 따로 바꿀 수도 있습니다.</p>
-            <div class="sub"><div class="q">본문 파일</div><div class="opt" id="oMsMode"></div>
-            <div id="msReady">
-              <div class="drop" id="dropMs" style="margin-top:14px"><p style="margin:0 0 10px">인쇄용 PDF 1개 · 문서 크기 <b id="msSize"></b></p><input type="file" id="fMs" accept="application/pdf,.pdf" style="max-width:360px;margin:0 auto" aria-label="본문 PDF"><p class="note" id="msInfo"></p></div>
+            <div id="docBox" class="sub"><div class="q">원고 파일</div>
+              <div class="drop" style="margin-top:4px"><p style="margin:0 0 10px">완성된 워드·한글 원고 1개 <small class="note">(.docx · .doc · .hwp · .hwpx)</small></p><input type="file" id="fDoc" accept=".docx,.doc,.hwp,.hwpx,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword" style="max-width:360px;margin:0 auto" aria-label="원고 파일"><p class="note" id="docInfo"></p></div>
+            </div>
+            <div id="dsgBox" class="sub"><div class="q">디자인은 어떻게 할까요?</div><div class="opt" id="oDsg"></div></div>
+            <div id="msReady" class="sub"><div class="q">본문 파일</div>
+              <div class="drop" id="dropMs" style="margin-top:4px"><p style="margin:0 0 10px">인쇄용 PDF 1개 · 문서 크기 <b id="msSize"></b></p><input type="file" id="fMs" accept="application/pdf,.pdf" style="max-width:360px;margin:0 auto" aria-label="본문 PDF"><p class="note" id="msInfo"></p></div>
               <ul class="chk"><li>문서 크기는 판형보다 사방 3mm 크게(재단 여유) 잡았습니다.</li><li>글꼴을 모두 PDF에 포함했습니다.</li><li>글자와 그림은 재단선에서 10mm 이상 안쪽에 있습니다.</li><li>PDF 쪽수와 입력한 면수가 같습니다.</li></ul>
             </div>
-            <div id="msLayout" hidden><div class="card" style="margin-top:14px"><h3>내지 디자인을 맡깁니다 · <span class="won" id="layoutP"></span></h3><p class="muted">워드·한글 원고를 보내면 OHK 편집팀이 선택한 판형에 맞춰 본문을 조판합니다. 250쪽 기준 250,000원이며 면수에 따라 조정합니다.</p></div></div>
-            <div class="sub">
-              <div class="q">표지 파일</div><div class="opt" id="oCvMode"></div>
+            <div id="msAuto" hidden><div class="card" style="margin-top:14px"><h3>내지는 AI가 자동 조판합니다 · <span class="won">무료</span></h3><p class="muted">올린 원고를 선택한 판형과 분야에 맞는 본문 서식(글꼴·행간·여백·장 제목·쪽번호)으로 자동 조판합니다. 조판된 본문 PDF는 검토 단계에서 확인할 수 있습니다.</p></div></div>
+            <div id="msLayout" hidden><div class="card" style="margin-top:14px"><h3>내지 디자인을 맡깁니다 · <span class="won" id="layoutP"></span></h3><p class="muted">OHK 편집팀이 원고를 선택한 판형에 맞춰 조판합니다. 250쪽 기준 250,000원이며 면수에 따라 조정합니다.</p></div></div>
+            <div class="sub" id="cvBox"><div class="q" id="cvQ">표지</div>
+              <label id="cvProBox" style="display:flex;gap:10px;align-items:flex-start;margin:4px 0 6px;cursor:pointer"><input type="checkbox" id="cCvPro" style="width:22px;min-height:22px;margin-top:2px"><span><b>표지 디자인 맡기기 · 100,000원</b><br><span class="note">표지 PDF 대신 편집팀이 새로 디자인합니다.</span></span></label>
               <div id="cvFree"><div class="card aic">
                 <h3 style="margin-top:0">AI 표지 시안 <span class="chip">무료</span></h3>
                 <p class="muted">마음에 드는 표지·사진·그림을 올리면 셀더북 AI가 그 분위기를 참고해 단행본 표지 시안 3개를 만듭니다. 제목과 저자명은 실제 서체로 얹습니다.</p>
@@ -433,9 +436,9 @@ body:not(.is-member) .side .m-only,body.is-member .side .g-only{display:none}
                 <div id="aiOut" aria-live="polite"></div>
               </div>
               <details class="tplalt"><summary>참고 이미지 없이 기본 템플릿 쓰기</summary><p class="note" style="margin:12px 0">템플릿을 고르면 입력한 제목과 저자명이 들어갑니다.</p><div class="tpls" id="tpls"></div></details></div>
-              <div id="cvUp" hidden><div class="drop" id="dropCv" style="margin-top:14px"><p style="margin:0 0 10px">표지 펼침 PDF · 전체 크기 <b id="cvSize"></b></p><input type="file" id="fCv" accept="application/pdf,.pdf" style="max-width:360px;margin:0 auto" aria-label="표지 PDF"><p class="note">뒷날개·뒤표지·책등·앞표지·앞날개 순서, 사방 3mm 재단 여유 포함. 치수는 <a href="#calc">규격 계산기</a>에서 확인하세요.</p></div></div>
+              <div id="cvUp" hidden><div class="drop" id="dropCv" style="margin-top:4px"><p style="margin:0 0 10px">표지 펼침 PDF · 전체 크기 <b id="cvSize"></b></p><input type="file" id="fCv" accept="application/pdf,.pdf" style="max-width:360px;margin:0 auto" aria-label="표지 PDF"><p class="note">뒷날개·뒤표지·책등·앞표지·앞날개 순서, 사방 3mm 재단 여유 포함. 치수는 <a href="#calc">규격 계산기</a>에서 확인하세요.</p></div></div>
               <div id="cvDesign" hidden><div class="card" style="margin-top:14px"><h3>표지 디자인을 맡깁니다 · <span class="won">100,000원</span></h3><p class="muted">디자이너가 원고를 보고 앞·뒤표지와 책등을 규격에 맞춰 만듭니다.</p></div></div>
-            </div></div>
+            </div>
           </div>
           <div class="st" data-s="4" hidden>
             <div class="q">AI 문체 점검</div>
@@ -809,13 +812,13 @@ const FAQ=[
 const HOMEFAQ=[0,3,4,10];
 const CASES=[
  {k:'글만 있는 경우',s:'워드·한글 원고만 있으면 출판할 수 있습니다. 표지와 내지는 셀더북 편집팀에 맡기거나, 표지는 무료 템플릿으로 만들 수 있습니다.',
-  rows:[['AI 문체 점검 · 에디터 기본 검토','무료'],['표지 디자인','100,000원 <small>AI 표지 시안이나 기본 템플릿을 쓰면 0원</small>'],['내지 디자인','250,000원 <small>250쪽 기준</small>'],['편집기획 (전면 윤문·구성, 선택)','480,000원 <small>250쪽 기준</small>'],['인쇄','1권 7,000원 <small>흑백 · 250쪽 기준 · 10권부터</small>']],
+  rows:[['AI 문체 점검 · 에디터 기본 검토','무료'],['표지 디자인','100,000원 <small>AI 표지 시안이나 기본 템플릿을 쓰면 0원</small>'],['내지 디자인','250,000원 <small>250쪽 기준 · AI 자동 조판을 쓰면 0원</small>'],['편집기획 (전면 윤문·구성, 선택)','480,000원 <small>250쪽 기준</small>'],['인쇄','1권 7,000원 <small>흑백 · 250쪽 기준 · 10권부터</small>']],
   ex:'250쪽 흑백 10권을 표지·내지 디자인까지 맡기면 100,000원 + 250,000원 + 70,000원 = <b>420,000원</b>',
-  how:'출판하기 → 파일 준비 단계에서 <b>원고만 있음</b>을 고릅니다.',go:['#new-paper','출판 시작하기']},
+  how:'출판하기 → 파일 준비 단계에서 <b>원고만 있음</b>을 고른 뒤, <b>AI 표지 시안 + AI 자동 조판</b>(무료) 또는 <b>표지·내지 디자인 맡기기</b>를 고릅니다.',go:['#new-paper','출판 시작하기']},
  {k:'표지·내지 디자인이 있는 경우',s:'인쇄용 PDF를 갖고 있으면 디자인 비용 없이 인쇄비만 듭니다.',
   rows:[['본문 PDF','판형보다 사방 3mm 크게, 글꼴 포함'],['표지 PDF','앞표지·책등·뒤표지를 펼친 한 장 <small>책등 폭은 규격 계산기에서 확인</small>'],['AI 문체 점검 · 에디터 기본 검토','무료'],['디자인 비용','0원'],['인쇄','1권 7,000원 <small>흑백 · 250쪽 기준 · 10권부터</small>']],
   ex:'250쪽 흑백 10권이면 <b>70,000원</b>',
-  how:'출판하기 → 파일 준비 단계에서 <b>본문·표지 모두 완성</b>을 고르고 PDF 두 개를 올립니다.',go:['#calc','규격 계산기']},
+  how:'출판하기 → 파일 준비 단계에서 <b>완성된 PDF 있음</b>을 고르고 PDF 두 개를 올립니다. 표지만 완성됐다면 <b>표지만 있음</b>을 고르면 내지는 AI가 자동 조판합니다.',go:['#calc','규격 계산기']},
  {k:'서점 유통을 하는 경우',s:'ISBN을 받아 교보문고·알라딘·예스24 같은 대형 서점과 셀더북에서 함께 판매합니다.',
   rows:[['ISBN 발급 · 납본','무료 <small>OHK출판사가 발행처로 신청하고 국립중앙도서관 납본까지 처리</small>'],['셀더북 판매 페이지 · 내 서점 인세','정가의 50%'],['대형 서점 인세','정가의 10%'],['전자책','무료로 함께 출간']],
   how:'출판하기 → 판매 설정 단계에서 ISBN <b>발급 · 판매용</b>을 고르고 판매처를 선택합니다.',go:['#new-paper','출판 시작하기']},
@@ -876,9 +879,14 @@ function est(){let p=Math.min(800,Math.max(24,Math.round(+$('#xPages').value||25
 ['xPages','xQty','xColor','xEdit','xCover','xLayout'].forEach(id=>$('#'+id).addEventListener('input',est));
 
 /* ---- 종이책 출판 ---- */
-document.addEventListener('click',e=>{const a=e.target.closest('[data-preset]');if(a&&a.dataset.preset==='all'){W.msMode='ready';W.cvMode='up';if(W.step<3&&W.title&&W.author)W.step=3}});
+/* 파일 준비: prep(원고만 있음 ms / 표지만 있음 cover / 완성 PDF pdf) → 본문(msMode)·표지(cvMode) 방식이 정해진다 */
+function syncPrep(){if(!W.prep)W.prep=W.msMode==='ready'?'pdf':W.cvMode==='up'?'cover':'ms';if(!W.dsg)W.dsg=W.msMode==='layout'?'pro':'ai';
+  if(W.prep==='ms'){if(W.dsg==='pro'){W.msMode='layout';W.cvMode='design'}else{W.msMode='auto';W.cvMode='free'}}
+  else if(W.prep==='cover'){W.msMode='auto';W.cvMode='up'}
+  else{W.msMode='ready';W.cvMode=W.cvPro?'design':'up'}}
+document.addEventListener('click',e=>{const a=e.target.closest('[data-preset]');if(a&&a.dataset.preset==='all'){W.prep='pdf';W.cvPro=false;syncPrep();if(W.step<3&&W.title&&W.author)W.step=3}});
 const STEPS=['책 정보','인쇄 사양','파일 준비','원고 점검','판매 설정','검토·신청'];
-const blank=()=>({id:null,step:1,title:'',sub:'',author:'',cat:'',age:'전체 이용가',size:'a5',color:'bw',pages:250,qty:10,cover:'matte',wing:false,msMode:'ready',ms:'',cvMode:'free',tpl:0,aiv:null,cvFile:'',touch:'basic',price:0,isbn:true,own:true,ext:true,ebook:true});
+const blank=()=>({id:null,step:1,title:'',sub:'',author:'',cat:'',age:'전체 이용가',size:'a5',color:'bw',pages:250,qty:10,cover:'matte',wing:false,prep:'ms',dsg:'ai',cvPro:false,doc:'',msMode:'auto',ms:'',cvMode:'free',tpl:0,aiv:null,cvFile:'',touch:'basic',price:0,isbn:true,own:true,ext:true,ebook:true});
 /* ===== AI 표지 시안: 참고 이미지 → 서버(비전 모델이 8가지 단행본 구성 중 3개 설계 + FLUX.2 배경 아트) → 실제 서체로 제목 합성 ===== */
 let AIREF=null,AIRES=null;
 const AIFONT={serif:"'Noto Serif KR','Nanum Myeongjo',serif",sans:"Pretendard,'Apple SD Gothic Neo',sans-serif",hand:"'Nanum Pen Script',cursive"};
@@ -974,10 +982,11 @@ function wzRender(){
   $('#oColor').innerHTML=radio('color',[{v:'bw',b:'1도 흑백',s:'250쪽 1권 7,000원'},{v:'color',b:'4도 컬러',s:'250쪽 1권 9,000원'}],W.color);
   $('#oCover').innerHTML=radio('cover',C.covers.map(c=>({v:c.id,b:c.name,s:c.d})),W.cover);
   $('#oWing').innerHTML=radio('wing',[{v:'0',b:'없음',s:'기본'},{v:'1',b:'있음',s:'앞·뒤 각 '+C.wingW+'mm',dis:noWing}],W.wing?'1':'0');
-  const pre=W.msMode==='ready'&&W.cvMode==='up'?'all':W.msMode==='layout'&&W.cvMode==='design'?'none':W.msMode==='ready'?'body':'';
-  $('#oPreset').innerHTML=radio('preset',[{v:'all',b:'본문·표지 모두 완성',s:'디자인 비용 없이 인쇄비만'},{v:'body',b:'본문만 완성',s:'표지는 템플릿 또는 디자인'},{v:'none',b:'원고만 있음',s:'내지·표지 디자인 맡기기'}],pre);
-  $('#oMsMode').innerHTML=radio('msmode',[{v:'ready',b:'완성 PDF 올리기',s:'인쇄용 파일이 있음'},{v:'layout',b:'내지 디자인 맡기기',s:won(optOf('layout',W.pages))+' · 원고만 있음'}],W.msMode);
-  $('#oCvMode').innerHTML=radio('cvmode',[{v:'free',b:'AI 표지 시안',s:'참고 이미지로 시안 3개 · 무료'},{v:'up',b:'직접 만든 표지',s:'PDF 업로드'},{v:'design',b:'표지 디자인 맡기기',s:'100,000원'}],W.cvMode);
+  syncPrep();
+  $('#oPreset').innerHTML=radio('preset',[{v:'ms',b:'원고만 있음',s:'워드·한글 원고 · 디자인 전'},{v:'cover',b:'표지만 있음',s:'완성 표지 + 워드·한글 원고'},{v:'pdf',b:'완성된 PDF 있음',s:'인쇄용 본문·표지 PDF'}],W.prep);
+  $('#oDsg').innerHTML=radio('dsg',[{v:'ai',b:'AI 표지 시안 + AI 자동 조판',s:'무료 · 표지는 시안 중 선택'},{v:'pro',b:'표지·내지 디자인 맡기기',s:won(optOf('cover',W.pages)+optOf('layout',W.pages))+' · OHK 편집팀'}],W.dsg);
+  $('#docBox').hidden=W.prep==='pdf';$('#dsgBox').hidden=W.prep!=='ms';$('#cvProBox').hidden=W.prep!=='pdf';$('#cCvPro').checked=!!W.cvPro;$('#docInfo').textContent=W.doc?'선택한 파일: '+W.doc:'';
+  $('#cvQ').textContent=W.prep==='cover'?'완성된 표지 파일':W.prep==='pdf'?'표지 파일':'표지';$('#msAuto').hidden=W.msMode!=='auto';
   $('#oTouch').innerHTML=radio('touch',[{v:'basic',b:'기본 검토',s:'무료 · 모든 원고 포함'},{v:'edit',b:'편집기획',s:won(optOf('edit',W.pages))+' · 전면 윤문·편집기획'}],W.touch);
   $('#msReady').hidden=W.msMode!=='ready';$('#msLayout').hidden=W.msMode!=='layout';$('#layoutP').textContent=won(optOf('layout',W.pages));
   $('#cvFree').hidden=W.cvMode!=='free';$('#cvUp').hidden=W.cvMode!=='up';$('#cvDesign').hidden=W.cvMode!=='design';
@@ -1005,15 +1014,17 @@ function wzSum(){spreadDraw();
   const rows=[['셀더북 플랫폼',W.own,C.roy.own,r.rOwn],['대형 서점',ext,C.roy.ext,r.rExt]];
   $('#royTbl').innerHTML='<thead><tr><th>판매처</th><th>인세율</th><th>1권당</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+x[0]+(x[1]?'':' <span class="badge">판매 안 함</span>')+'</td><td class="n">'+Math.round(x[2]*100)+'%</td><td class="n">'+won(x[3])+'</td></tr>').join('')+'</tbody>';
   const cm={free:W.aiv?'AI 표지 시안 · '+W.aiv.name:'무료 템플릿 '+'ABCDEF'[W.tpl],up:'직접 제작'+(W.cvFile?' ('+W.cvFile+')':''),design:'표지 디자인 맡김'}[W.cvMode];
-  const F=[['제목',W.title+(W.sub?' : '+W.sub:'')],['저자',W.author],['분야 · 연령',(W.cat||'미선택')+' · '+W.age],['인쇄 사양',r.sz.name+' · '+(W.color==='bw'?'1도 흑백':'4도 컬러')+' · '+W.pages+'쪽 · '+r.k.qty+'권'],['표지',r.cv.name+' · '+cm],['본문 파일',W.msMode==='layout'?'내지 디자인 맡김':(W.ms||'미첨부')],['휴먼터치',W.touch==='edit'?'편집기획':'기본 검토(무료)'],['예상 제작비',won(r.k.total)],['정가',won(r.price)],['ISBN',W.isbn?'발급 · 판매용':'미발급 · 소장용'],['판매처',[W.own?'셀더북':'',ext?'대형 서점':''].filter(Boolean).join(', ')||'없음'],['전자책',W.ebook?'함께 출간 (무료)':'출간 안 함']];
+  const F=[['제목',W.title+(W.sub?' : '+W.sub:'')],['저자',W.author],['분야 · 연령',(W.cat||'미선택')+' · '+W.age],['인쇄 사양',r.sz.name+' · '+(W.color==='bw'?'1도 흑백':'4도 컬러')+' · '+W.pages+'쪽 · '+r.k.qty+'권'],['표지',r.cv.name+' · '+cm],['원고·본문',W.msMode==='layout'?'내지 디자인 맡김 · 원고 '+(W.doc||'미첨부'):W.msMode==='auto'?'AI 자동 조판 · 원고 '+(W.doc||'미첨부'):'본문 PDF '+(W.ms||'미첨부')],['휴먼터치',W.touch==='edit'?'편집기획':'기본 검토(무료)'],['예상 제작비',won(r.k.total)],['정가',won(r.price)],['ISBN',W.isbn?'발급 · 판매용':'미발급 · 소장용'],['판매처',[W.own?'셀더북':'',ext?'대형 서점':''].filter(Boolean).join(', ')||'없음'],['전자책',W.ebook?'함께 출간 (무료)':'출간 안 함']];
   $('#finalTbl').innerHTML=F.map(f=>'<tr><th style="width:8em">'+f[0]+'</th><td>'+esc(f[1])+'</td></tr>').join('');
 }
 $('#wzForm').addEventListener('change',e=>{const t=e.target,n=t.name;
   if(t.closest('[data-checker]'))return;
-  if(n==='color')W.color=t.value;else if(n==='size')W.size=t.value;else if(n==='cover')W.cover=t.value;else if(n==='wing')W.wing=t.value==='1';else if(n==='msmode')W.msMode=t.value;else if(n==='cvmode')W.cvMode=t.value;else if(n==='tpl'){W.tpl=+t.value;W.aiv=null;aiDraw()}else if(n==='isbn')W.isbn=t.value==='1';else if(n==='touch')W.touch=t.value;else if(n==='preset'){if(t.value==='all'){W.msMode='ready';W.cvMode='up'}else if(t.value==='body'){W.msMode='ready';if(W.cvMode==='up')W.cvMode='free'}else{W.msMode='layout';W.cvMode='design'}}
+  if(n==='color')W.color=t.value;else if(n==='size')W.size=t.value;else if(n==='cover')W.cover=t.value;else if(n==='wing')W.wing=t.value==='1';else if(n==='dsg')W.dsg=t.value;else if(n==='tpl'){W.tpl=+t.value;W.aiv=null;aiDraw()}else if(n==='isbn')W.isbn=t.value==='1';else if(n==='touch')W.touch=t.value;else if(n==='preset'){W.prep=t.value}
   else if(t.id==='cOwn')W.own=t.checked;else if(t.id==='cEbook')W.ebook=t.checked;else if(t.id==='cExt')W.ext=t.checked;else if(t.id==='iCat')W.cat=t.value;else if(t.id==='iAge')W.age=t.value;
   else if(t.id==='fMs'){const f=t.files[0];if(f&&!/\.pdf$/i.test(f.name)){W.ms='';t.value='';wzRender();$('#wzErr').textContent='PDF 파일만 올릴 수 있습니다.';return}W.ms=f?f.name+' ('+(f.size/1048576).toFixed(1)+'MB)':''}
   else if(t.id==='fCv'){const f=t.files[0];W.cvFile=f?f.name:''}
+  else if(t.id==='cCvPro')W.cvPro=t.checked;
+  else if(t.id==='fDoc'){const f=t.files[0];if(f&&!/\.(docx?|hwpx?)$/i.test(f.name)){W.doc='';t.value='';wzRender();$('#wzErr').textContent='워드(.docx·.doc)나 한글(.hwp·.hwpx) 파일만 올릴 수 있습니다.';return}W.doc=f?f.name+' ('+(f.size/1048576).toFixed(1)+'MB)':''}
   else if(t.id==='iPrice'){const p=+t.value||0,m=calc({...W,price:0}).min,fix=Math.max(up100(p),m);W.price=fix;wzRender();if(fix!==p)$('#wzErr').textContent='정가를 '+won(fix)+'으로 맞췄습니다. 최저 정가 이상, 100원 단위로 정합니다.';return}
   else if(t.id==='iPages'){let v=Math.round(+t.value||0);v=Math.min(800,Math.max(24,v));if(v%2)v++;W.pages=v;t.value=v}
   else if(t.id==='iQty'){const v=Math.round(+t.value||0);W.qty=Math.max(C.minQty,v);wzRender();if(v<C.minQty)$('#wzErr').textContent='인쇄는 10권부터라 10권으로 맞췄습니다.';return}
