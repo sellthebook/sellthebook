@@ -36,6 +36,7 @@ article h3{font-size:18px;margin:32px 0 10px}article p{margin:0 0 16px;font-size
 article p.lead{background:var(--hl);display:inline;padding:2px 0;font-weight:700}
 article ul,article ol{padding-left:22px;margin:0 0 16px;font-size:17px}
 article blockquote{margin:24px 0;padding:6px 0 6px 16px;border-left:4px solid var(--brand);font-weight:700}
+.tbl{overflow-x:auto;margin:24px 0}table{border-collapse:collapse;width:100%;font-size:15px;line-height:1.6}th,td{border:1px solid var(--line);padding:10px 12px;text-align:left;vertical-align:top}th{background:var(--soft)}
 .cta-box{background:var(--brand2);border-radius:14px;padding:22px 24px;margin:48px 0}.cta-box b{display:block;font-size:18px;margin-bottom:6px}
 .cta-box a{display:inline-block;margin:10px 10px 0 0;background:var(--brand);color:#fff;text-decoration:none;padding:9px 16px;border-radius:8px;font-size:15px}
 .cta-box a.sub{background:transparent;color:var(--brand);border:1px solid var(--brand)}
@@ -94,6 +95,14 @@ def parse(md_text, slug, imgs, alt):
             k += 1
             out.append(f'<img src="/knowhow/{slug}/{e(fn)}" alt="{e(alt.get(fn, title))}" loading="lazy">')
             i += 1; continue
+        if l.startswith('|'):
+            rows = []
+            while i < len(lines) and lines[i].startswith('|'):
+                if not re.match(r'^\|\s*-', lines[i]):
+                    rows.append([c.strip() for c in lines[i].strip().strip('|').split('|')])
+                i += 1
+            t = '<div class="tbl"><table>' + ''.join('<tr>' + ''.join((f'<th>{inline(c)}</th>' if r == 0 else f'<td>{inline(c)}</td>') for c in row) + '</tr>' for r, row in enumerate(rows)) + '</table></div>'
+            out.append(t); continue
         if re.match(r'^### ', l):
             out.append(f'<h3>{inline(l[4:])}</h3>'); i += 1; continue
         if re.match(r'^>\s*', l) and l.strip() != '>':

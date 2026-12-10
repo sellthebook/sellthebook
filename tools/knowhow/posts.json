@@ -1,1 +1,29 @@
-[]
+[
+  {
+    "slug": "book-publishing-cost",
+    "md": "tools/knowhow/src/02_출판비용.md",
+    "date": "2026-12-10",
+    "desc": "책 출판 비용을 원고 다듬기, 표지·내지 디자인, 인쇄·제본, ISBN, 서점 유통의 여섯 항목으로 나누고, 250쪽 흑백 책 10권을 가정해 직접 계산해 봅니다.",
+    "thumb": "book-publishing-cost-1.jpg",
+    "imgs": ["book-publishing-cost-2.jpg", "book-publishing-cost-3.jpg"],
+    "alt": {"book-publishing-cost-1.jpg": "책 출판 비용을 항목별로 나누는 모습을 표현한 유화풍 그림", "book-publishing-cost-2.jpg": "완성된 책 몇 권을 품에 안은 한국인 저자", "book-publishing-cost-3.jpg": "책 출판 비용 계산을 표현한 추상 유화"}
+  },
+  {
+    "slug": "how-to-make-a-book",
+    "md": "tools/knowhow/src/03_책만들기.md",
+    "date": "2026-12-10",
+    "desc": "처음 책을 만들 때는 목적 정하기, 원고 정리, 판형과 쪽수, 표지·내지 디자인, 교정, 주문·인쇄의 여섯 단계를 차례로 밟으면 됩니다. 단계마다 직접 할 일과 맡길 일을 정리했습니다.",
+    "thumb": "how-to-make-a-book-1.jpg",
+    "imgs": ["how-to-make-a-book-2.jpg", "how-to-make-a-book-3.jpg"],
+    "alt": {"how-to-make-a-book-1.jpg": "처음 만든 책을 들고 웃는 한국인 저자", "how-to-make-a-book-2.jpg": "책장 앞에서 책 두 권의 판형을 비교하는 사람", "how-to-make-a-book-3.jpg": "두 사람이 인쇄 전 교정지를 함께 확인하는 모습"}
+  },
+  {
+    "slug": "book-binding-types",
+    "md": "tools/knowhow/src/04_제본방식.md",
+    "date": "2026-12-10",
+    "desc": "무선제본, 중철제본, 사철제본, PUR 제본, 양장이 각각 어떻게 묶는지, 몇 쪽 책에 맞는지, 단행본·소책자·사진집에는 무엇을 고르면 되는지 정리했습니다.",
+    "thumb": "book-binding-types-1.jpg",
+    "imgs": ["book-binding-types-2.jpg", "book-binding-types-3.jpg"],
+    "alt": {"book-binding-types-1.jpg": "실로 책을 꿰매 제본하는 장인", "book-binding-types-2.jpg": "나무 책상 위에 활짝 펼쳐진 책", "book-binding-types-3.jpg": "책장 앞에서 제본된 책을 살펴보는 사람"}
+  }
+]
