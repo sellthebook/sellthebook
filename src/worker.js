@@ -21,6 +21,7 @@ const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS images_owner ON images(owner_type, owner_id)`,
   `CREATE TABLE IF NOT EXISTS resets(token_hash TEXT PRIMARY KEY, member_id INTEGER NOT NULL, expires_at INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS ai_usage(id INTEGER PRIMARY KEY AUTOINCREMENT, member_id INTEGER NOT NULL, kind TEXT NOT NULL, created_at INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS email_codes(email TEXT PRIMARY KEY, code_hash TEXT NOT NULL, expires_at INTEGER NOT NULL, tries INTEGER NOT NULL DEFAULT 0, sent_at INTEGER NOT NULL, sends INTEGER NOT NULL DEFAULT 1, window_at INTEGER NOT NULL, vtoken_hash TEXT, verified_until INTEGER)`,
   `CREATE TABLE IF NOT EXISTS chat_usage(k TEXT NOT NULL, day TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY(k, day))`,
   `CREATE TABLE IF NOT EXISTS g_pending(token_hash TEXT PRIMARY KEY, sub TEXT NOT NULL, email TEXT NOT NULL, name TEXT NOT NULL, expires_at INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS inquiries(id INTEGER PRIMARY KEY AUTOINCREMENT, member_id INTEGER, name TEXT NOT NULL, email TEXT NOT NULL, category TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL, status TEXT NOT NULL DEFAULT '접수', created_at TEXT NOT NULL)`
@@ -104,11 +105,16 @@ async function signup(req, env) {
   if (b.agree !== true) throw new HttpError(400, '필수 약관에 동의해 주세요.');
   const exists = await env.DB.prepare('SELECT id FROM members WHERE email = ?').bind(email).first();
   if (exists) throw new HttpError(409, '이미 가입된 이메일입니다. 로그인해 주세요.');
+  // 이메일 인증: 인증번호 확인 때 받은 일회용 토큰이 있어야 가입된다
+  const vt = String(b.vtoken || '');
+  const ver = /^[a-f0-9]{64}$/.test(vt) ? await env.DB.prepare('SELECT email FROM email_codes WHERE email = ? AND vtoken_hash = ? AND verified_until > ?').bind(email, await sha256(vt), Date.now()).first() : null;
+  if (!ver) throw new HttpError(400, '이메일 인증을 먼저 마쳐 주세요.');
   const { hash, salt } = await hashPw(pw);
   const t = nowIso();
   const r = await env.DB.prepare('INSERT INTO members(email, name, pw_hash, pw_salt, marketing, agreed_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
     .bind(email, name, hash, salt, b.marketing === true ? 1 : 0, t, t).run();
   const id = r.meta.last_row_id;
+  await env.DB.prepare('DELETE FROM email_codes WHERE email = ?').bind(email).run();
   return json({ member: memberOut(env, { name, email }) }, 200, { 'set-cookie': await startSession(env, id) });
 }
 async function login(req, env) {
@@ -285,6 +291,59 @@ function resetMail(name, link) {
 <p style="font-size:12px;color:#777">셀더북 · 대표전화 1800-9386 · soaprecord@gmail.com<br>이 주소로 보내는 답장은 확인되지 않습니다.</p></div>`;
   return { text, html };
 }
+/* ---------- 가입 이메일 인증번호 ---------- */
+const CODE_MIN = 10, CODE_TRIES = 5, CODE_GAP = 60, CODE_HOURLY = 5, CODE_IP_DAILY = 20;
+function codeMail(code) {
+  const text = `셀더북 회원가입 인증번호는 ${code} 입니다.\n\n가입 창의 인증번호 칸에 입력해 주세요. 번호는 ${CODE_MIN}분 동안 유효합니다.\n가입을 요청하지 않으셨다면 이 메일은 무시하셔도 됩니다.\n\n셀더북 · 대표전화 1800-9386`;
+  const html = `<div style="font-family:'Apple SD Gothic Neo','Malgun Gothic',sans-serif;max-width:520px;margin:0 auto;padding:24px;color:#111">
+<p style="font-size:18px;font-weight:700;margin:0 0 16px">셀더북 회원가입 인증번호</p>
+<p style="margin:0 0 16px;line-height:1.7">아래 인증번호를 가입 창에 입력해 주세요. 번호는 ${CODE_MIN}분 동안 유효합니다.</p>
+<p style="font-size:32px;font-weight:700;letter-spacing:8px;margin:0 0 20px;padding:16px;background:#f4f4f2;border-radius:10px;text-align:center">${code}</p>
+<p style="font-size:13px;color:#555;line-height:1.7;margin:0 0 20px">가입을 요청하지 않으셨다면 이 메일은 무시하셔도 됩니다.</p>
+<p style="font-size:12px;color:#777">셀더북 · 대표전화 1800-9386 · soaprecord@gmail.com<br>이 주소로 보내는 답장은 확인되지 않습니다.</p></div>`;
+  return { text, html };
+}
+async function emailCode(req, env) {
+  const b = await readBody(req);
+  const email = clean(b.email, 120).toLowerCase();
+  if (!MAILRE.test(email)) throw new HttpError(400, '이메일 형식을 확인해 주세요.');
+  if (await env.DB.prepare('SELECT id FROM members WHERE email = ?').bind(email).first()) throw new HttpError(409, '이미 가입된 이메일입니다. 로그인해 주세요.');
+  const now = Date.now(), row = await env.DB.prepare('SELECT sent_at, sends, window_at FROM email_codes WHERE email = ?').bind(email).first();
+  if (row && now - row.sent_at < CODE_GAP * 1000) throw new HttpError(429, `인증번호는 ${Math.ceil((CODE_GAP * 1000 - (now - row.sent_at)) / 1000)}초 뒤에 다시 받을 수 있습니다.`);
+  const inWin = row && now - row.window_at < 3600e3;
+  if (inWin && row.sends >= CODE_HOURLY) throw new HttpError(429, '인증번호 요청이 많습니다. 1시간 뒤에 다시 시도해 주세요.');
+  const ip = req.headers.get('cf-connecting-ip') || 'local', day = new Date(now + 9 * 3600e3).toISOString().slice(0, 10), k = (await sha256('mail:' + ip)).slice(0, 32);
+  const used = await env.DB.prepare('SELECT n FROM chat_usage WHERE k = ? AND day = ?').bind(k, day).first();
+  if (used && used.n >= CODE_IP_DAILY) throw new HttpError(429, '오늘 인증번호 요청 한도를 넘었습니다. 고객센터(1800-9386)로 문의해 주세요.');
+  if (!env.EMAIL) throw new HttpError(503, '메일 발송 설정이 아직 끝나지 않았습니다. 고객센터(1800-9386)로 문의해 주세요.');
+  const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, '0');
+  const { text, html } = codeMail(code);
+  try { await env.EMAIL.send({ to: email, from: MAIL_FROM, subject: `[셀더북] 회원가입 인증번호 ${code}`, text, html }); }
+  catch (e) { console.error('code mail failed', e); throw new HttpError(502, '메일을 보내지 못했습니다. 이메일 주소를 확인하거나 잠시 뒤 다시 시도해 주세요.'); }
+  await env.DB.prepare(`INSERT INTO email_codes(email, code_hash, expires_at, tries, sent_at, sends, window_at, vtoken_hash, verified_until) VALUES (?, ?, ?, 0, ?, 1, ?, NULL, NULL)
+    ON CONFLICT(email) DO UPDATE SET code_hash = excluded.code_hash, expires_at = excluded.expires_at, tries = 0, sent_at = excluded.sent_at, vtoken_hash = NULL, verified_until = NULL,
+    sends = CASE WHEN ? THEN email_codes.sends + 1 ELSE 1 END, window_at = CASE WHEN ? THEN email_codes.window_at ELSE excluded.window_at END`)
+    .bind(email, await sha256(email + ':' + code), now + CODE_MIN * 60e3, now, now, inWin ? 1 : 0, inWin ? 1 : 0).run();
+  await env.DB.prepare('INSERT INTO chat_usage(k, day, n) VALUES (?, ?, 1) ON CONFLICT(k, day) DO UPDATE SET n = n + 1').bind(k, day).run();
+  return json({ ok: true, minutes: CODE_MIN, gap: CODE_GAP });
+}
+async function emailVerify(req, env) {
+  const b = await readBody(req);
+  const email = clean(b.email, 120).toLowerCase(), code = String(b.code || '').replace(/\D/g, '');
+  if (!MAILRE.test(email) || code.length !== 6) throw new HttpError(400, '인증번호 6자리를 입력해 주세요.');
+  const row = await env.DB.prepare('SELECT code_hash, expires_at, tries FROM email_codes WHERE email = ?').bind(email).first();
+  if (!row || row.expires_at < Date.now()) throw new HttpError(410, '인증번호 유효 시간이 지났습니다. 다시 받아 주세요.');
+  if (row.tries >= CODE_TRIES) throw new HttpError(429, '인증번호를 여러 번 틀렸습니다. 새 번호를 받아 주세요.');
+  if (!safeEq(await sha256(email + ':' + code), row.code_hash)) {
+    await env.DB.prepare('UPDATE email_codes SET tries = tries + 1 WHERE email = ?').bind(email).run();
+    const left = CODE_TRIES - row.tries - 1;
+    throw new HttpError(400, left > 0 ? `인증번호가 맞지 않습니다. (남은 횟수 ${left}번)` : '인증번호를 여러 번 틀렸습니다. 새 번호를 받아 주세요.');
+  }
+  const vt = hex(crypto.getRandomValues(new Uint8Array(32)));
+  await env.DB.prepare('UPDATE email_codes SET vtoken_hash = ?, verified_until = ?, expires_at = 0 WHERE email = ?').bind(await sha256(vt), Date.now() + 30 * 60e3, email).run();
+  return json({ ok: true, vtoken: vt });
+}
+
 async function forgot(req, env, url) {
   const b = await readBody(req);
   const email = clean(b.email, 120).toLowerCase();
@@ -464,6 +523,8 @@ async function handleApi(req, env, url) {
   if (p === '/api/auth/forgot' && method === 'POST') return forgot(req, env, url);
   if (p === '/api/auth/reset' && method === 'POST') return resetPw(req, env);
   if (p === '/api/chat' && method === 'POST') return chat(req, env);
+  if (p === '/api/auth/email-code' && method === 'POST') return emailCode(req, env);
+  if (p === '/api/auth/email-verify' && method === 'POST') return emailVerify(req, env);
   if (p === '/api/auth/google' && method === 'GET') return googleStart(env, url);
   if (p === '/api/auth/google/callback' && method === 'GET') return googleCallback(req, env, url);
   if (p === '/api/auth/google/pending' && method === 'GET') return googlePending(env, url);
