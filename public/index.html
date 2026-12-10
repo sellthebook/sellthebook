@@ -603,6 +603,7 @@ body:not(.is-member) .side .m-only,body.is-member .side .g-only{display:none}
     <div class="pane" id="p-guide" hidden><h1>출판 가이드</h1><div class="faqcat" id="faqCat"></div><div id="faqList"></div></div>
     <div class="pane" id="p-knowhow" hidden><div class="bh"><h1 style="margin:0">출판 노하우</h1><button class="btn p admin-only" type="button" data-qnew="column">칼럼 쓰기</button></div>
       <p class="muted">셀더북 편집팀이 원고 쓰기부터 편집, 디자인, 인쇄, 출간 뒤 홍보까지 책을 만들며 쌓은 노하우를 나눕니다.</p>
+      <div class="newslist" id="kList"></div>
       <div data-board="column"></div></div>
     <div class="pane" id="p-ask" hidden><div class="bh"><h1 style="margin:0">문의하기</h1><button class="btn p" type="button" data-qnew="pubinfo">질문하기</button></div>
       <p class="muted">판형, 파일 준비, 인쇄, ISBN, 유통, 비용 등 셀더북 출판에 관해 궁금한 점을 남겨 주세요. 셀더북 편집팀이 답변드립니다. 사진이나 화면 캡처를 함께 올릴 수 있습니다.</p>
@@ -855,7 +856,7 @@ function route(){
   $$('.gnb a').forEach(a=>a.classList.toggle('on',a.dataset.g===g));
   if(pane){const sec=$('#'+view);sec.querySelectorAll('.pane').forEach(p=>p.hidden=p.id!=='p-'+pane);sec.querySelectorAll('.side a').forEach(a=>a.classList.toggle('on',a.dataset.p===pane))}
   if(h==='quote')$('#quote').scrollIntoView();else window.scrollTo(0,0);
-  const r={store:renderStore,mystore:renderMyStore,drafts:renderTemp,progress:renderRev,requests:renderOrd,calc:drawSpec,knowhow:()=>renderBoard('column'),home:()=>colPreview($('#homeNotice')),help:renderHelp,guide:renderFaq,ask:()=>{renderPinned();renderBoard('pubinfo')},'new-paper':wzRender,pricing:est}[pane||h];
+  const r={store:renderStore,mystore:renderMyStore,drafts:renderTemp,progress:renderRev,requests:renderOrd,calc:drawSpec,knowhow:()=>loadKnow().then(()=>{renderKnowList();renderBoard('column')}),home:()=>colPreview($('#homeNotice')),help:renderHelp,guide:renderFaq,ask:()=>{renderPinned();renderBoard('pubinfo')},'new-paper':wzRender,pricing:est}[pane||h];
   if(r)r();counts();
 }
 addEventListener('hashchange',route);
@@ -866,7 +867,10 @@ function postList(arr,opt={}){if(!arr.length)return '<div class="empty">'+(opt.e
 document.addEventListener('click',e=>{const b=e.target.closest('.post>button');if(!b)return;const body=b.nextElementSibling;body.hidden=!body.hidden;b.setAttribute('aria-expanded',String(!body.hidden))});
 function counts(){const t=S.get('drafts',[]).length,r=S.get('reviews',[]).length,o=S.get('orders',[]).length,so=S.get('store_orders',[]).length;
   [['#cTemp',t],['#cRev',r],['#cOrd',o],['#cStore',so]].forEach(([s,n])=>{const el=$(s);el.hidden=!n;el.textContent=n});$('#kpiWork').textContent=(t+r)+'권'}
-function colPreview(el){loadBoard('column').then(l=>{el.innerHTML=l.length?l.slice(0,3).map(p=>'<a href="#knowhow"><span>'+esc(p.t)+'</span><time>'+esc(p.d)+'</time></a>').join(''):'<div class="empty">첫 칼럼을 준비하고 있습니다.</div>'}).catch(()=>{el.innerHTML='<div class="empty">칼럼을 불러오지 못했습니다.</div>'})}
+/* 출판 노하우: 정적 칼럼 페이지(/knowhow/글주소/)를 먼저, 게시판 칼럼을 뒤에 */
+let kposts=null;function loadKnow(){return kposts?Promise.resolve(kposts):fetch('/knowhow/posts.json').then(r=>r.ok?r.json():[]).catch(()=>[]).then(l=>(kposts=l))}
+function renderKnowList(){const el=$('#kList');if(!el)return;loadKnow().then(l=>{el.innerHTML=l.map(p=>'<a href="/knowhow/'+encodeURIComponent(p.slug)+'/"><span>'+esc(p.t)+'</span><time>'+esc(p.d)+'</time></a>').join('')})}
+function colPreview(el){Promise.all([loadKnow(),loadBoard('column').catch(()=>[])]).then(([k,l])=>{const a=k.map(p=>'<a href="/knowhow/'+encodeURIComponent(p.slug)+'/"><span>'+esc(p.t)+'</span><time>'+esc(p.d)+'</time></a>').concat(l.map(p=>'<a href="#knowhow"><span>'+esc(p.t)+'</span><time>'+esc(p.d)+'</time></a>')).slice(0,3);el.innerHTML=a.length?a.join(''):'<div class="empty">첫 칼럼을 준비하고 있습니다.</div>'}).catch(()=>{el.innerHTML='<div class="empty">칼럼을 불러오지 못했습니다.</div>'})}
 $('#homeFaq').innerHTML=HOMEFAQ.map(i=>'<a href="#guide" data-faq="'+FAQ[i].c+'"><span>'+esc(FAQ[i].q)+'</span><time>'+esc(FAQ[i].c)+'</time></a>').join('');
 document.addEventListener('click',e=>{const h=e.target.closest('[data-case]');if(h){const i=+h.dataset.case;caseOpen=caseOpen===i?-1:i;renderHelp();return}const a=e.target.closest('[data-faq]');if(a){faqC=a.dataset.faq;if(location.hash==='#guide')renderFaq();else location.hash='guide'}});
 
@@ -1270,7 +1274,7 @@ function drawBoard(name,box,list){const o=openQ[name]||(openQ[name]=new Set()),c
      const body=p.hidden?'<p class="muted">작성자와 셀더북 편집팀만 볼 수 있는 비밀글입니다.</p>'
        :'<p class="qwho">'+esc(p.a)+'</p><p class="qtext">'+esc(b)+'</p>'+thumbs(p.imgs)+reps+rf;
      return '<div class="qpost'+(col?' col':'')+'" data-i="'+p.id+'"><button type="button" class="qhead" aria-expanded="'+op+'"><span>'+badge+esc(p.t)+(p.ic?' <span class="note">· 사진 '+p.ic+'</span>':'')+'</span><span class="meta">'+meta+'</span></button><div class="qbody"'+(op?'':' hidden')+'>'+body+'</div></div>'}).join('')
-   :'<div class="empty">'+(col?'첫 칼럼을 준비하고 있습니다.':'아직 질문이 없습니다. 첫 질문을 남겨 보세요.')+'</div>')}
+   :(col&&kposts&&kposts.length?'':'<div class="empty">'+(col?'첫 칼럼을 준비하고 있습니다.':'아직 질문이 없습니다. 첫 질문을 남겨 보세요.')+'</div>'))}
 const holder=el=>el.closest('.qform,.qrf');
 function drawPrev(h){h.querySelector('.prev').innerHTML=thumbs(h._imgs||[],true)}
 document.addEventListener('click',async e=>{
@@ -1331,7 +1335,7 @@ function renderAuth(){const m=getMember();document.body.classList.toggle('is-mem
   $$('[data-checker]').forEach(box=>{if(!box.querySelector('.ck-lock'))box.insertAdjacentHTML('afterbegin','<div class="ck-lock"><b>회원 전용 기능입니다</b><span class="muted">회원가입하면 AI 문체 점검을 무료로 이용할 수 있습니다.</span><div class="qrow"><button class="btn p" type="button" data-open="join">회원가입</button><button class="btn" type="button" data-open="login">로그인</button></div></div>');
     box.classList.toggle('locked',!m);box.querySelectorAll('.ck-in,.ck-go,.ck-sample').forEach(el=>el.disabled=!m)});
   refreshPane()}
-function refreshPane(){const h=(location.hash||'#home').slice(1);if(STUDIO.includes(h)){route();return}if(h==='ask'){renderPinned();renderBoard('pubinfo')}else if(h==='knowhow')renderBoard('column');else if(h==='help')renderHelp()}
+function refreshPane(){const h=(location.hash||'#home').slice(1);if(STUDIO.includes(h)){route();return}if(h==='ask'){renderPinned();renderBoard('pubinfo')}else if(h==='knowhow')loadKnow().then(()=>{renderKnowList();renderBoard('column')})else if(h==='help')renderHelp()}
 function signIn(name,email){S.set('member',{name,email});closeM();renderAuth()}
 function authDone(j){ME=j.member||null;closeM();renderAuth()}
 document.addEventListener('click',e=>{const o=e.target.closest('[data-open]');if(o){e.preventDefault();modal(AUTHF[o.dataset.open]);return}

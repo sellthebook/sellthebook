@@ -1,0 +1,194 @@
+#!/usr/bin/env python3
+"""출판 노하우 칼럼 정적 페이지 생성기.
+
+posts.json(이 폴더)에 적힌 칼럼마다 public/knowhow/<slug>/index.html 을 만들고,
+public/knowhow/index.html(목록), public/knowhow/posts.json(메인 화면용 목록), public/sitemap.xml 을 다시 쓴다.
+원고는 루틴의 최종 .md(제미나이 최종본) 형식: '# 제목' → '## 질문형 소제목'… → '## 태그' → '## 브랜드 푸터'.
+본문 안 '@@IMG:파일명@@' 줄은 그 자리에 이미지를 넣는다(파일은 public/knowhow/<slug>/ 에 둔다).
+
+사용법: python3 tools/knowhow/build.py
+posts.json 항목: {"slug","md","date","desc","thumb","imgs":[...], "alt":{파일명: 대체텍스트}}
+  md    : 이 저장소 기준 원고 경로(tools/knowhow/src/…)
+  thumb : 대표 이미지 파일명(목록·공유 이미지), imgs: 원고 안 @@IMG 순서대로 쓸 파일명
+"""
+import json, re, html, os, datetime
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
+PUB = os.path.join(ROOT, 'public')
+SITE = 'https://sellthebook.net'
+here = os.path.dirname(os.path.abspath(__file__))
+posts = json.load(open(os.path.join(here, 'posts.json'), encoding='utf-8'))
+
+idx = open(os.path.join(PUB, 'index.html'), encoding='utf-8').read()
+LOGO_DEFS = re.search(r'<svg width="0" height="0"[^\n]*?</svg>', idx).group(0)
+
+CSS = """:root{color-scheme:light dark;--bg:light-dark(#fff,#1a1a1a);--ink:light-dark(#111,#ededed);--mute:light-dark(#5f6368,#a5a8ad);--line:light-dark(#e4e4e4,#303030);--soft:light-dark(#f4f4f2,#232323);--brand:light-dark(#017cb7,#3fa9e0);--brand2:light-dark(#e2f1f9,#0d2b3b);--hl:light-dark(#fff1b8,#5a4a00);--ff:Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--ff);line-height:1.8;word-break:keep-all}
+a{color:var(--brand)}.wrap{max-width:760px;margin:0 auto;padding:0 20px}
+header{border-bottom:1px solid var(--line)}header .wrap{display:flex;align-items:center;justify-content:space-between;height:64px;max-width:1100px}
+.logo{color:var(--ink);display:block}.logo svg{height:30px;width:auto;display:block}
+header nav a{color:var(--ink);text-decoration:none;margin-left:18px;font-size:15px}header nav a.cta{background:var(--brand);color:#fff;padding:8px 14px;border-radius:8px}
+.crumb{font-size:14px;color:var(--mute);margin:28px 0 8px}.crumb a{color:var(--mute);text-decoration:none}
+h1{font-size:30px;line-height:1.4;margin:0 0 10px}time{color:var(--mute);font-size:14px}
+article img{max-width:100%;height:auto;border-radius:10px;display:block;margin:28px auto}
+article h2{font-size:22px;line-height:1.5;margin:52px 0 14px;color:var(--brand)}
+article h3{font-size:18px;margin:32px 0 10px}article p{margin:0 0 16px;font-size:17px}
+article p.lead{background:var(--hl);display:inline;padding:2px 0;font-weight:700}
+article ul,article ol{padding-left:22px;margin:0 0 16px;font-size:17px}
+article blockquote{margin:24px 0;padding:6px 0 6px 16px;border-left:4px solid var(--brand);font-weight:700}
+.cta-box{background:var(--brand2);border-radius:14px;padding:22px 24px;margin:48px 0}.cta-box b{display:block;font-size:18px;margin-bottom:6px}
+.cta-box a{display:inline-block;margin:10px 10px 0 0;background:var(--brand);color:#fff;text-decoration:none;padding:9px 16px;border-radius:8px;font-size:15px}
+.cta-box a.sub{background:transparent;color:var(--brand);border:1px solid var(--brand)}
+.brand{color:var(--mute);font-size:15px;border-top:1px solid var(--line);padding-top:18px;margin-top:40px}
+.more h2{font-size:18px;margin:40px 0 10px}.more a{display:block;padding:10px 0;border-bottom:1px solid var(--line);color:var(--ink);text-decoration:none}
+.list a{display:flex;gap:18px;padding:20px 0;border-bottom:1px solid var(--line);color:var(--ink);text-decoration:none}
+.list img{width:160px;height:100px;object-fit:cover;border-radius:8px;flex:none}.list b{display:block;font-size:18px;line-height:1.5}.list span{color:var(--mute);font-size:15px}
+footer{border-top:1px solid var(--line);margin-top:64px;padding:28px 0 48px;font-size:13px;color:var(--mute)}footer .wrap{max-width:1100px}
+@media(max-width:640px){h1{font-size:24px}header nav a:not(.cta){display:none}.list img{width:96px;height:64px}}"""
+
+HEADER = f"""{LOGO_DEFS}
+<header><div class="wrap"><a class="logo" href="/" aria-label="셀더북 홈"><svg viewBox="0 0 1489 412" role="img" aria-label="셀더북"><use href="#lg-ic" width="420" height="412"/><use href="#lg-word" x="560" y="40" width="929" height="288"/></svg></a>
+<nav><a href="/knowhow/">출판 노하우</a><a href="/#pricing">견적 내기</a><a href="/#humantouch">휴먼터치</a><a class="cta" href="/#new-paper">출판하기</a></nav></div></header>"""
+
+FOOTER = """<footer><div class="wrap">리퍼블릭미디어(OHK출판사)가 운영하는 POD 출판 플랫폼 · 상호 OHK · 대표 오혜교 · 사업자등록번호 207-42-00085 · 통신판매업 제2022-서울강남-05499호 · 경기도 김포시 양촌읍 양촌로 495, 6층 · 대표전화 1800-9386 · soaprecord@gmail.com<br>© 셀더북. All rights reserved.</div></footer>"""
+
+CTA = """<div class="cta-box"><b>원고가 있다면 셀더북에서 바로 시작하세요</b>AI 문체 점검과 휴먼터치 기본 검토는 무료이고, 인쇄는 10권부터 합니다.<br><a href="/#new-paper">출판하기</a><a class="sub" href="/#pricing">견적 내기</a><a class="sub" href="/#humantouch">휴먼터치 알아보기</a></div>"""
+
+e = lambda s: html.escape(s, quote=True)
+
+
+def inline(s):
+    s = e(s)
+    return re.sub(r'\*\*(.+?)\*\*', r'<b>\1</b>', s)
+
+
+def parse(md_text, slug, imgs, alt):
+    lines = md_text.replace('\r\n', '\n').split('\n')
+    title, out, faq, tags, brand = '', [], [], '', ''
+    sec, cur_q, cur_a, k, i = None, None, [], 0, 0
+    def close_q():
+        if cur_q and cur_a:
+            faq.append((cur_q, ' '.join(cur_a)))
+    while i < len(lines):
+        l = lines[i].rstrip()
+        if l.startswith('# ') and not title:
+            title = l[2:].strip(); i += 1; continue
+        m = re.match(r'^## (.+)', l)
+        if m:
+            h = m.group(1).strip()
+            if h in ('태그', '브랜드 푸터', '출처'):
+                close_q(); cur_q = None; sec = h; i += 1; continue
+            close_q(); sec = 'body'; cur_q, cur_a = h, []
+            out.append(f'<h2>{inline(h)}</h2>'); i += 1; first = True; continue
+        if sec == '태그':
+            if l.strip() and not l.startswith('원형') and not tags:
+                tags = ' '.join(t.lstrip('#') for t in l.split())
+            i += 1; continue
+        if sec == '브랜드 푸터':
+            if l.strip():
+                brand = re.sub(r'^>\s*', '', l).replace('**', '').strip()
+            i += 1; continue
+        mi = re.match(r'^@@IMG:(.+?)@@$', l.strip())
+        if mi:
+            fn = imgs[k] if k < len(imgs) else os.path.basename(mi.group(1))
+            k += 1
+            out.append(f'<img src="/knowhow/{slug}/{e(fn)}" alt="{e(alt.get(fn, title))}" loading="lazy">')
+            i += 1; continue
+        if re.match(r'^### ', l):
+            out.append(f'<h3>{inline(l[4:])}</h3>'); i += 1; continue
+        if re.match(r'^>\s*', l) and l.strip() != '>':
+            out.append(f'<blockquote>{inline(re.sub(r"^>\s*", "", l))}</blockquote>'); i += 1; continue
+        if re.match(r'^(\d+)\. ', l):
+            items = []
+            while i < len(lines) and re.match(r'^(\d+)\. ', lines[i]):
+                items.append('<li>' + inline(re.sub(r'^\d+\. ', '', lines[i])) + '</li>'); i += 1
+            out.append('<ol>' + ''.join(items) + '</ol>'); continue
+        if re.match(r'^[-*] ', l):
+            items = []
+            while i < len(lines) and re.match(r'^[-*] ', lines[i]):
+                items.append('<li>' + inline(lines[i][2:]) + '</li>'); i += 1
+            out.append('<ul>' + ''.join(items) + '</ul>'); continue
+        if l.strip() in ('', '---'):
+            i += 1; continue
+        if sec == 'body' and cur_q is not None and not cur_a:
+            # 소제목 바로 아래 첫 문장(질문에 대한 직접 답)을 형광 강조
+            first_sent = re.split(r'(?<=[.?!])\s+', l.strip(), maxsplit=1)
+            rest = first_sent[1] if len(first_sent) > 1 else ''
+            out.append(f'<p><span class="lead">{inline(first_sent[0])}</span>' + (' ' + inline(rest) if rest else '') + '</p>')
+        else:
+            out.append(f'<p>{inline(l.strip())}</p>')
+        if sec == 'body' and cur_q is not None and len(cur_a) < 2:
+            cur_a.append(re.sub(r'\*\*', '', l.strip()))
+        i += 1
+    close_q()
+    return title, '\n'.join(out), faq, tags, brand
+
+
+def page(p, title, body, faq, tags, brand, others):
+    url = f'{SITE}/knowhow/{p["slug"]}/'
+    img = f'{SITE}/knowhow/{p["slug"]}/{p["thumb"]}' if p.get('thumb') else ''
+    ld = [{"@context": "https://schema.org", "@type": "Article", "headline": title, "description": p['desc'],
+           "datePublished": p['date'], "dateModified": p.get('updated', p['date']), "image": [img] if img else [],
+           "author": {"@type": "Organization", "name": "셀더북 편집팀"},
+           "publisher": {"@type": "Organization", "name": "셀더북", "url": SITE}, "mainEntityOfPage": url, "keywords": tags},
+          {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
+              {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in faq]},
+          {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
+              {"@type": "ListItem", "position": 1, "name": "셀더북", "item": SITE + '/'},
+              {"@type": "ListItem", "position": 2, "name": "출판 노하우", "item": SITE + '/knowhow/'},
+              {"@type": "ListItem", "position": 3, "name": title, "item": url}]}]
+    more = ''.join(f'<a href="/knowhow/{o["slug"]}/">{e(o["t"])}</a>' for o in others[:5])
+    cover = f'<img src="/knowhow/{p["slug"]}/{e(p["thumb"])}" alt="{e(p.get("alt", {}).get(p["thumb"], title))}">' if p.get('thumb') else ''
+    return f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{e(title)} | 셀더북 출판 노하우</title>
+<meta name="description" content="{e(p['desc'])}"><meta name="keywords" content="{e(tags.replace(' ', ', '))}">
+<link rel="canonical" href="{url}"><meta property="og:type" content="article"><meta property="og:site_name" content="셀더북">
+<meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(p['desc'])}"><meta property="og:url" content="{url}">{f'<meta property="og:image" content="{img}">' if img else ''}
+<meta property="article:published_time" content="{p['date']}">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.css">
+<style>{CSS}</style>
+<script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script></head><body>
+{HEADER}
+<main class="wrap"><div class="crumb"><a href="/">셀더북</a> › <a href="/knowhow/">출판 노하우</a></div>
+<article><h1>{e(title)}</h1><time datetime="{p['date']}">{p['date'].replace('-', '.')}</time> · 셀더북 편집팀
+{cover}
+{body}
+{CTA}
+<p class="brand">{e(brand)}</p></article>
+{f'<section class="more"><h2>함께 읽으면 좋은 글</h2>{more}</section>' if more else ''}
+</main>
+{FOOTER}</body></html>"""
+
+
+def main():
+    built = []
+    for p in posts:
+        md = open(os.path.join(ROOT, p['md']), encoding='utf-8-sig').read()
+        title, body, faq, tags, brand = parse(md, p['slug'], p.get('imgs', []), p.get('alt', {}))
+        p['t'] = title; p['_parts'] = (body, faq, tags, brand)
+        built.append(p)
+    built.sort(key=lambda x: x['date'], reverse=True)
+    for p in built:
+        others = [o for o in built if o is not p]
+        d = os.path.join(PUB, 'knowhow', p['slug']); os.makedirs(d, exist_ok=True)
+        open(os.path.join(d, 'index.html'), 'w', encoding='utf-8').write(page(p, p['t'], *p['_parts'], others))
+    lst = ''.join(f'<a href="/knowhow/{p["slug"]}/">' + (f'<img src="/knowhow/{p["slug"]}/{e(p["thumb"])}" alt="" loading="lazy">' if p.get('thumb') else '') +
+                  f'<div><b>{e(p["t"])}</b><span>{e(p["desc"])}</span><br><time>{p["date"].replace("-", ".")}</time></div></a>' for p in built)
+    open(os.path.join(PUB, 'knowhow', 'index.html'), 'w', encoding='utf-8').write(f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>출판 노하우 | 셀더북</title><meta name="description" content="셀더북 편집팀이 원고 쓰기부터 편집, 디자인, 인쇄, 출간 뒤 홍보까지 책을 만들며 쌓은 노하우를 질문과 답으로 나눕니다.">
+<link rel="canonical" href="{SITE}/knowhow/"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.css"><style>{CSS}</style></head><body>
+{HEADER}<main class="wrap"><div class="crumb"><a href="/">셀더북</a> › 출판 노하우</div><h1>출판 노하우</h1>
+<p>셀더북 편집팀이 원고 쓰기부터 편집, 디자인, 인쇄, 출간 뒤 홍보까지 책을 만들며 쌓은 노하우를 질문과 답으로 나눕니다.</p>
+<div class="list">{lst}</div></main>{FOOTER}</body></html>""")
+    json.dump([{"slug": p['slug'], "t": p['t'], "d": p['date'].replace('-', '.'), "desc": p['desc'], "thumb": p.get('thumb', '')} for p in built],
+              open(os.path.join(PUB, 'knowhow', 'posts.json'), 'w', encoding='utf-8'), ensure_ascii=False)
+    today = datetime.date.today().isoformat()
+    urls = [(SITE + '/', '2026-12-08'), (SITE + '/knowhow/', max([p['date'] for p in built] + [today]))] + [(f'{SITE}/knowhow/{p["slug"]}/', p.get('updated', p['date'])) for p in built]
+    open(os.path.join(PUB, 'sitemap.xml'), 'w', encoding='utf-8').write(
+        '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
+        ''.join(f'  <url>\n    <loc>{u}</loc>\n    <lastmod>{d}</lastmod>\n  </url>\n' for u, d in urls) + '</urlset>\n')
+    print(f'built {len(built)} posts')
+
+
+if __name__ == '__main__':
+    main()
