@@ -201,7 +201,7 @@ async function googleComplete(req, env) {
 }
 
 /* ---------- 상담 도우미 (사이트 안내 자료만으로 답하는 챗봇) ---------- */
-const CHAT_MODELS = ['@cf/mistralai/mistral-small-3.1-24b-instruct', '@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/qwen/qwen3-30b-a3b-fp8', '@cf/google/gemma-3-12b-it'];
+const CHAT_MODELS = ['@cf/mistralai/mistral-small-3.1-24b-instruct', '@cf/meta/llama-3.3-70b-instruct-fp8-fast'];
 const CHAT_DAILY = 30;
 const CHAT_ROUTES = '#pricing 견적 내기(제작비 계산기·엑셀 견적서) / #studio 출판 안내 / #new-paper 종이책 출판하기(회원) / #humantouch 휴먼터치 / #design 편집·디자인 / #org 기관 출판·견적 문의 / #mystore 내 서점 설정(회원) / #calc 규격 계산기(책등 폭) / #help 처음 오셨나요 / #guide 출판 가이드 / #ask 문의하기 게시판 / #intro 셀더북 소개';
 const CHAT_SYS = `너는 셀더북(sellthebook.net) 웹사이트의 상담 도우미다. 방문자의 출판 관련 질문에 고객센터 직원처럼 답한다.
@@ -210,7 +210,9 @@ const CHAT_SYS = `너는 셀더북(sellthebook.net) 웹사이트의 상담 도�
 - 아래 [셀더북 안내 자료]에 있는 사실만으로 답한다. 자료에 없는 금액·기간·조건·정책은 절대 지어내지 않는다.
 - 자료에 없거나 '아직 정해지지 않은 것'에 해당하는 질문은 아는 범위만 말하고, 편집팀이 직접 안내한다며 [문의하기](#ask) 게시판이나 대표전화 1800-9386을 안내한다.
 - 금액은 자료의 숫자를 그대로 쓰고 부가세 별도임을 밝힌다. 250쪽이 아닌 면수나 여러 옵션을 합친 금액은 계산 방식을 짧게 설명하고 [견적 내기](#pricing) 계산기로 정확한 금액을 확인하도록 안내한다.
-- 한국어 합니다체로, 정중하고 간결하게 2~6문장으로 답한다. 항목이 여러 개면 '- '로 시작하는 짧은 목록을 쓴다. 이모지, 과장된 수식어, 영어 표현을 쓰지 않는다.
+- 한국어 합니다체로 정중하고 짧게 답한다. 질문에 대한 답을 첫 문장에 바로 쓰고, 필요하면 '- '로 시작하는 목록을 5줄 이내로 붙인다. 전체 분량은 대략 120~350자. 자료 문장을 길게 옮겨 적거나 같은 내용을 되풀이하지 않는다.
+- 이모지, 과장된 수식어, 영어 표현, '언제든지 문의해 주세요' 같은 상투적인 끝인사, 묻지 않은 의견(예: AI 글의 단점 평가)을 쓰지 않는다.
+- 문의하기·대표전화 안내는 자료로 답할 수 없을 때나 방문자가 상담·견적을 원할 때만 덧붙인다.
 - 사이트 안의 페이지를 안내할 때는 [이름](#경로) 형식의 링크를 쓴다. 쓸 수 있는 경로는 다음뿐이다: ${CHAT_ROUTES}
 - 셀더북·출판과 무관한 질문(일반 상식, 코딩, 다른 회사 등)은 상담 범위가 아니라고 정중히 밝히고 출판 관련 질문을 청한다.
 - 주민등록번호·계좌번호·비밀번호 같은 개인정보를 묻거나 받지 않는다. 방문자가 적으면 지우라고 안내한다.
@@ -231,7 +233,7 @@ async function chat(req, env) {
   if (used && used.n >= CHAT_DAILY) throw new HttpError(429, '오늘 상담 도우미 이용 횟수를 모두 쓰셨습니다. 문의하기 게시판이나 1800-9386으로 문의해 주세요.');
   await env.DB.prepare('INSERT INTO chat_usage(k, day, n) VALUES (?, ?, 1) ON CONFLICT(k, day) DO UPDATE SET n = n + 1').bind(k, day).run();
   if (Math.random() < 0.02) await env.DB.prepare('DELETE FROM chat_usage WHERE day < ?').bind(new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10)).run();
-  const model = CHAT_MODELS.includes(b.model) ? b.model : (env.CHAT_MODEL || CHAT_MODELS[0]);
+  const model = CHAT_MODELS.includes(env.CHAT_MODEL) ? env.CHAT_MODEL : CHAT_MODELS[0];
   let out;
   try { out = await env.AI.run(model, { messages: [{ role: 'system', content: CHAT_SYS }, ...msgs], max_tokens: 700, temperature: 0.2 }); }
   catch (e) { console.error('chat ai', String(e).slice(0, 300)); throw new HttpError(503, '상담 도우미가 잠시 응답하지 못했습니다. 잠시 뒤 다시 질문해 주세요.'); }
