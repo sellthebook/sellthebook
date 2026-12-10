@@ -108,7 +108,7 @@ async function signup(req, env) {
   // 이메일 인증: 인증번호 확인 때 받은 일회용 토큰이 있어야 가입된다
   const vt = String(b.vtoken || '');
   const ver = /^[a-f0-9]{64}$/.test(vt) ? await env.DB.prepare('SELECT email FROM email_codes WHERE email = ? AND vtoken_hash = ? AND verified_until > ?').bind(email, await sha256(vt), Date.now()).first() : null;
-  if (!ver) throw new HttpError(400, '이메일 인증을 먼저 마쳐 주세요.');
+  if (!ver) throw new HttpError(400, '가입을 마치려면 이메일 인증이 필요합니다. 페이지를 새로 고친 뒤 인증번호를 받아 주세요.');
   const { hash, salt } = await hashPw(pw);
   const t = nowIso();
   const r = await env.DB.prepare('INSERT INTO members(email, name, pw_hash, pw_salt, marketing, agreed_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
