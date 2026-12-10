@@ -1335,7 +1335,7 @@ function renderAuth(){const m=getMember();document.body.classList.toggle('is-mem
   $$('[data-checker]').forEach(box=>{if(!box.querySelector('.ck-lock'))box.insertAdjacentHTML('afterbegin','<div class="ck-lock"><b>회원 전용 기능입니다</b><span class="muted">회원가입하면 AI 문체 점검을 무료로 이용할 수 있습니다.</span><div class="qrow"><button class="btn p" type="button" data-open="join">회원가입</button><button class="btn" type="button" data-open="login">로그인</button></div></div>');
     box.classList.toggle('locked',!m);box.querySelectorAll('.ck-in,.ck-go,.ck-sample').forEach(el=>el.disabled=!m)});
   refreshPane()}
-function refreshPane(){const h=(location.hash||'#home').slice(1);if(STUDIO.includes(h)){route();return}if(h==='ask'){renderPinned();renderBoard('pubinfo')}else if(h==='knowhow')loadKnow().then(()=>{renderKnowList();renderBoard('column')})else if(h==='help')renderHelp()}
+function refreshPane(){const h=(location.hash||'#home').slice(1);if(STUDIO.includes(h)){route();return}if(h==='ask'){renderPinned();renderBoard('pubinfo')}else if(h==='knowhow'){loadKnow().then(()=>{renderKnowList();renderBoard('column')})}else if(h==='help')renderHelp()}
 function signIn(name,email){S.set('member',{name,email});closeM();renderAuth()}
 function authDone(j){ME=j.member||null;closeM();renderAuth()}
 document.addEventListener('click',e=>{const o=e.target.closest('[data-open]');if(o){e.preventDefault();modal(AUTHF[o.dataset.open]);return}
