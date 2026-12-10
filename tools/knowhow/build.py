@@ -53,7 +53,7 @@ HEADER = f"""{LOGO_DEFS}
 
 FOOTER = """<footer><div class="wrap">리퍼블릭미디어(OHK출판사)가 운영하는 POD 출판 플랫폼 · 상호 OHK · 대표 오혜교 · 사업자등록번호 207-42-00085 · 통신판매업 제2022-서울강남-05499호 · 경기도 김포시 양촌읍 양촌로 495, 6층 · 대표전화 1800-9386 · soaprecord@gmail.com<br>© 셀더북. All rights reserved.</div></footer>"""
 
-CTA = """<div class="cta-box"><b>원고가 있다면 셀더북에서 바로 시작하세요</b>AI 문체 점검과 휴먼터치 기본 검토는 무료이고, 인쇄는 10권부터 합니다.<br><a href="/#new-paper">출판하기</a><a class="sub" href="/#pricing">견적 내기</a><a class="sub" href="/#humantouch">휴먼터치 알아보기</a></div>"""
+CTA = """<div class="cta-box"><b>원고가 있다면 셀더북에서 바로 시작하세요</b>AI 문체 점검과 휴먼터치 기본 검토는 무료이고, 인쇄는 10권부터 가능합니다.<br><a href="/#new-paper">출판하기</a><a class="sub" href="/#pricing">견적 내기</a><a class="sub" href="/#humantouch">휴먼터치 알아보기</a></div>"""
 
 e = lambda s: html.escape(s, quote=True)
 
