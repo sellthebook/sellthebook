@@ -209,7 +209,7 @@ const CHAT_SYS = `너는 셀더북(sellthebook.net) 웹사이트의 상담 도�
 [답하는 원칙]
 - 아래 [셀더북 안내 자료]에 있는 사실만으로 답한다. 자료에 없는 금액·기간·조건·정책은 절대 지어내지 않는다.
 - 자료에 없거나 '아직 정해지지 않은 것'에 해당하는 질문은 아는 범위만 말하고, 편집팀이 직접 안내한다며 [문의하기](#ask) 게시판이나 대표전화 1800-9386을 안내한다.
-- 금액은 자료의 숫자를 그대로 쓰고 부가세 별도임을 밝힌다. 면수가 250쪽이 아니면 계산해서 금액을 직접 제시한다: 인쇄 1권 단가 = 기준가 × 면수 ÷ 250 (100원 단위 올림), 편집기획·내지 디자인 = 기준가 × 면수 ÷ 250 (1,000원 단위 올림), 표지 디자인은 면수와 무관하게 100,000원. 예: 300쪽 내지 디자인 300,000원, 300쪽 흑백 1권 8,400원. 금액을 제시한 뒤 [견적 내기](#pricing) 계산기에서 확인·엑셀 견적서로 받을 수 있다고 한 줄 덧붙인다.
+- 금액은 자료의 숫자를 그대로 쓰고 부가세 별도임을 밝힌다. 직접 곱하거나 더하지 않는다. 방문자가 면수·부수를 말해 [서버 계산 결과]가 주어지면 그 숫자만 그대로 쓴다. 계산 결과가 없는데 금액 계산이 필요하면 면수·부수·흑백/컬러를 물어보거나 [견적 내기](#pricing) 계산기를 안내한다. 금액을 제시한 뒤에는 견적 내기에서 엑셀 견적서로 받을 수 있다고 한 줄 덧붙인다.
 - 한국어 합니다체로 정중하고 짧게 답한다. 질문에 대한 답을 첫 문장에 바로 쓰고, 필요하면 '- '로 시작하는 목록을 5줄 이내로 붙인다. 전체 분량은 대략 120~350자. 자료 문장을 길게 옮겨 적거나 같은 내용을 되풀이하지 않는다.
 - 이모지, 과장된 수식어, 영어 표현, '언제든지 문의해 주세요' 같은 상투적인 끝인사, 묻지 않은 의견(예: AI 글의 단점 평가)을 쓰지 않는다.
 - 문의하기·대표전화 안내는 자료로 답할 수 없을 때나 방문자가 상담·견적을 원할 때만 덧붙인다.
@@ -221,6 +221,31 @@ const CHAT_SYS = `너는 셀더북(sellthebook.net) 웹사이트의 상담 도�
 
 [셀더북 안내 자료]
 ${KB}`;
+/* 금액은 모델이 계산하지 않도록, 대화에서 면수·부수·색을 읽어 서버가 계산해 넣는다 (사이트 계산기와 같은 식) */
+const PRICE = { base: 250, print: { bw: 7000, color: 9000 }, edit: 480000, cover: 100000, layout: 250000, minQty: 10 };
+const wonK = n => n.toLocaleString('ko-KR') + '원';
+function priceHint(msgs) {
+  let pages = 0, qty = 0, color = '';
+  for (const m of msgs.filter(m => m.role === 'user')) {
+    const s = m.content.replace(/,/g, '');
+    const pg = s.match(/(\d{2,4})\s*(?:쪽|페이지|면|p\b|P\b)/); if (pg) pages = +pg[1];
+    const q = s.match(/(\d{1,5})\s*(?:권|부)(?!터)/); if (q) qty = +q[1];
+    if (/컬러|칼라|4도/.test(s)) color = 'color'; else if (/흑백|1도/.test(s)) color = 'bw';
+  }
+  if (!pages && !qty) return '';
+  if (pages > 800) return '\n\n[서버 계산 결과]\n' + pages + '쪽은 계산기 범위(24~800쪽)를 넘습니다. 금액을 말하지 말고 편집팀 견적([문의하기](#ask) 또는 1800-9386)으로 안내한다.';
+  let p = Math.min(800, Math.max(24, pages || PRICE.base)); if (p % 2) p++;
+  const Q = Math.max(PRICE.minQty, qty || PRICE.minQty);
+  const unit = c => Math.ceil(PRICE.print[c] * p / PRICE.base / 100) * 100, opt = v => Math.ceil(v * p / PRICE.base / 1000) * 1000;
+  const L = [`조건: ${p}쪽${pages ? '' : '(면수 미지정, 250쪽 기준)'}, ${Q}권${qty && qty < PRICE.minQty ? '(10권 미만이라 10권으로 계산)' : qty ? '' : '(부수 미지정, 최소 10권 기준)'}`];
+  for (const c of color ? [color] : ['bw', 'color']) L.push(`${c === 'bw' ? '1도 흑백' : '4도 컬러'}: 1권 ${wonK(unit(c))}, ${Q}권 인쇄비 ${wonK(unit(c) * Q)}`);
+  L.push(`편집기획 ${wonK(opt(PRICE.edit))}, 표지 디자인 ${wonK(PRICE.cover)}, 내지 디자인 ${wonK(opt(PRICE.layout))}`);
+  for (const c of color ? [color] : ['bw']) {
+    const pr = unit(c) * Q;
+    L.push(`합계 예(${c === 'bw' ? '흑백' : '컬러'}): 인쇄만 ${wonK(pr)} / 인쇄+표지+내지 디자인 ${wonK(pr + PRICE.cover + opt(PRICE.layout))} / 인쇄+표지+내지+편집기획 ${wonK(pr + PRICE.cover + opt(PRICE.layout) + opt(PRICE.edit))}`);
+  }
+  return '\n\n[서버 계산 결과 — 금액은 이 숫자만 사용, 모두 부가세 별도]\n' + L.join('\n');
+}
 async function chat(req, env) {
   const b = await readBody(req);
   const msgs = (Array.isArray(b.messages) ? b.messages : []).slice(-8)
@@ -235,7 +260,7 @@ async function chat(req, env) {
   if (Math.random() < 0.02) await env.DB.prepare('DELETE FROM chat_usage WHERE day < ?').bind(new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10)).run();
   const model = CHAT_MODELS.includes(env.CHAT_MODEL) ? env.CHAT_MODEL : CHAT_MODELS[0];
   let out;
-  try { out = await env.AI.run(model, { messages: [{ role: 'system', content: CHAT_SYS }, ...msgs], max_tokens: 700, temperature: 0.2 }); }
+  try { out = await env.AI.run(model, { messages: [{ role: 'system', content: CHAT_SYS + priceHint(msgs) }, ...msgs], max_tokens: 700, temperature: 0.2 }); }
   catch (e) { console.error('chat ai', String(e).slice(0, 300)); throw new HttpError(503, '상담 도우미가 잠시 응답하지 못했습니다. 잠시 뒤 다시 질문해 주세요.'); }
   let text = (out && (out.response ?? out.choices?.[0]?.message?.content)) || '';
   if (typeof text !== 'string') text = JSON.stringify(text);
