@@ -1,29 +1,114 @@
 [
-  {
-    "slug": "book-publishing-cost",
-    "md": "tools/knowhow/src/02_출판비용.md",
-    "date": "2026-12-10",
-    "desc": "책 출판 비용을 원고 다듬기, 표지·내지 디자인, 인쇄·제본, ISBN, 서점 유통의 여섯 항목으로 나누고, 250쪽 흑백 책 10권을 가정해 직접 계산해 봅니다.",
-    "thumb": "book-publishing-cost-1.jpg",
-    "imgs": ["book-publishing-cost-2.jpg", "book-publishing-cost-3.jpg"],
-    "alt": {"book-publishing-cost-1.jpg": "책 출판 비용을 항목별로 나누는 모습을 표현한 유화풍 그림", "book-publishing-cost-2.jpg": "완성된 책 몇 권을 품에 안은 한국인 저자", "book-publishing-cost-3.jpg": "책 출판 비용 계산을 표현한 추상 유화"}
-  },
-  {
-    "slug": "how-to-make-a-book",
-    "md": "tools/knowhow/src/03_책만들기.md",
-    "date": "2026-12-10",
-    "desc": "처음 책을 만들 때는 목적 정하기, 원고 정리, 판형과 쪽수, 표지·내지 디자인, 교정, 주문·인쇄의 여섯 단계를 차례로 밟으면 됩니다. 단계마다 직접 할 일과 맡길 일을 정리했습니다.",
-    "thumb": "how-to-make-a-book-1.jpg",
-    "imgs": ["how-to-make-a-book-2.jpg", "how-to-make-a-book-3.jpg"],
-    "alt": {"how-to-make-a-book-1.jpg": "처음 만든 책을 들고 웃는 한국인 저자", "how-to-make-a-book-2.jpg": "책장 앞에서 책 두 권의 판형을 비교하는 사람", "how-to-make-a-book-3.jpg": "두 사람이 인쇄 전 교정지를 함께 확인하는 모습"}
-  },
-  {
-    "slug": "book-binding-types",
-    "md": "tools/knowhow/src/04_제본방식.md",
-    "date": "2026-12-10",
-    "desc": "무선제본, 중철제본, 사철제본, PUR 제본, 양장이 각각 어떻게 묶는지, 몇 쪽 책에 맞는지, 단행본·소책자·사진집에는 무엇을 고르면 되는지 정리했습니다.",
-    "thumb": "book-binding-types-1.jpg",
-    "imgs": ["book-binding-types-2.jpg", "book-binding-types-3.jpg"],
-    "alt": {"book-binding-types-1.jpg": "실로 책을 꿰매 제본하는 장인", "book-binding-types-2.jpg": "나무 책상 위에 활짝 펼쳐진 책", "book-binding-types-3.jpg": "책장 앞에서 제본된 책을 살펴보는 사람"}
+ {
+  "slug": "book-publishing-cost",
+  "md": "tools/knowhow/src/02_출판비용.md",
+  "date": "2026-12-10",
+  "desc": "책 출판 비용을 원고 다듬기, 표지·내지 디자인, 인쇄·제본, ISBN, 서점 유통의 여섯 항목으로 나누고, 250쪽 흑백 책 10권을 가정해 직접 계산해 봅니다.",
+  "thumb": "book-publishing-cost-1.jpg",
+  "imgs": [
+   "book-publishing-cost-2.jpg",
+   "book-publishing-cost-3.jpg"
+  ],
+  "alt": {
+   "book-publishing-cost-1.jpg": "책 출판 비용을 항목별로 나누는 모습을 표현한 유화풍 그림",
+   "book-publishing-cost-2.jpg": "완성된 책 몇 권을 품에 안은 한국인 저자",
+   "book-publishing-cost-3.jpg": "책 출판 비용 계산을 표현한 추상 유화"
   }
+ },
+ {
+  "slug": "how-to-make-a-book",
+  "md": "tools/knowhow/src/03_책만들기.md",
+  "date": "2026-12-10",
+  "desc": "처음 책을 만들 때는 목적 정하기, 원고 정리, 판형과 쪽수, 표지·내지 디자인, 교정, 주문·인쇄의 여섯 단계를 차례로 밟으면 됩니다. 단계마다 직접 할 일과 맡길 일을 정리했습니다.",
+  "thumb": "how-to-make-a-book-1.jpg",
+  "imgs": [
+   "how-to-make-a-book-2.jpg",
+   "how-to-make-a-book-3.jpg"
+  ],
+  "alt": {
+   "how-to-make-a-book-1.jpg": "처음 만든 책을 들고 웃는 한국인 저자",
+   "how-to-make-a-book-2.jpg": "책장 앞에서 책 두 권의 판형을 비교하는 사람",
+   "how-to-make-a-book-3.jpg": "두 사람이 인쇄 전 교정지를 함께 확인하는 모습"
+  }
+ },
+ {
+  "slug": "book-binding-types",
+  "md": "tools/knowhow/src/04_제본방식.md",
+  "date": "2026-12-10",
+  "desc": "무선제본, 중철제본, 사철제본, PUR 제본, 양장이 각각 어떻게 묶는지, 몇 쪽 책에 맞는지, 단행본·소책자·사진집에는 무엇을 고르면 되는지 정리했습니다.",
+  "thumb": "book-binding-types-1.jpg",
+  "imgs": [
+   "book-binding-types-2.jpg",
+   "book-binding-types-3.jpg"
+  ],
+  "alt": {
+   "book-binding-types-1.jpg": "실로 책을 꿰매 제본하는 장인",
+   "book-binding-types-2.jpg": "나무 책상 위에 활짝 펼쳐진 책",
+   "book-binding-types-3.jpg": "책장 앞에서 제본된 책을 살펴보는 사람"
+  }
+ },
+ {
+  "slug": "copyright-page",
+  "md": "tools/knowhow/src/05_판권면.md",
+  "date": "2026-12-11",
+  "desc": "판권면에 꼭 적어야 할 일곱 가지 항목(도서명, 저자, 발행일과 판·쇄, 출판사 정보, ISBN, 정가, 저작권 표시)과 쓰는 법, 개정판·중쇄 때 고칠 곳, 인쇄 전 대조할 다섯 곳을 정리했습니다.",
+  "thumb": "copyright-page-1.jpg",
+  "imgs": [
+   "copyright-page-2.jpg",
+   "copyright-page-3.jpg"
+  ],
+  "alt": {
+   "copyright-page-1.jpg": "판권면을 살펴보는 한국인 편집자를 그린 펜화풍 그림",
+   "copyright-page-2.jpg": "서가에서 책의 판권면을 확인하는 한국인 여성",
+   "copyright-page-3.jpg": "판권면 정보를 함께 대조하는 두 한국인 편집자"
+  }
+ },
+ {
+  "slug": "book-cover-design",
+  "md": "tools/knowhow/src/06_표지디자인.md",
+  "date": "2026-12-11",
+  "desc": "책 표지 디자인을 직접 할지 맡길지 정하는 기준을 정리했습니다. 좋은 표지의 조건, 뒤표지·책등·날개 구성, 해상도와 CMYK, 글꼴·이미지 이용 조건, 맡길 때 비용과 준비물까지 다룹니다.",
+  "thumb": "book-cover-design-1.jpg",
+  "imgs": [
+   "book-cover-design-2.jpg",
+   "book-cover-design-3.jpg"
+  ],
+  "alt": {
+   "book-cover-design-1.jpg": "서가에서 책 표지를 살펴보는 한국인 독자를 표현한 입체 페이퍼 컷 아트",
+   "book-cover-design-2.jpg": "펼친 책 표지와 날개 구조를 형상화한 입체 페이퍼 컷 아트",
+   "book-cover-design-3.jpg": "표지 방향을 함께 의논하는 한국인 저자와 디자이너"
+  }
+ },
+ {
+  "slug": "book-making-sites",
+  "md": "tools/knowhow/src/07_책만들기사이트.md",
+  "date": "2026-12-11",
+  "desc": "책 만들기 사이트를 고를 때 비교할 여섯 가지 기준을 정리했습니다. 최소 인쇄 수량과 1권 인쇄비, 판매처별 인세, 서점 유통과 ISBN, 디자인·검수 지원, 전자책 제작을 차례로 확인해 보세요.",
+  "thumb": "book-making-sites-1.jpg",
+  "imgs": [
+   "book-making-sites-2.jpg",
+   "book-making-sites-3.jpg"
+  ],
+  "alt": {
+   "book-making-sites-1.jpg": "강변 산책로를 걷는 한국인 저자를 그린 점묘화풍 그림",
+   "book-making-sites-2.jpg": "완성한 책을 건네는 한국인 저자와 친구",
+   "book-making-sites-3.jpg": "전철 안에서 책을 읽는 한국인 독자들"
+  }
+ },
+ {
+  "slug": "book-isbn",
+  "md": "tools/knowhow/src/08_ISBN.md",
+  "date": "2026-12-11",
+  "desc": "ISBN의 뜻과 13자리 구성, 누가 어디서 받는지, ISBN 없이 책을 내면 생기는 문제, 소장용 책과 도서관 납본, 개정판·전자책의 번호 규칙을 정리했습니다.",
+  "thumb": "book-isbn-1.jpg",
+  "imgs": [
+   "book-isbn-2.jpg",
+   "book-isbn-3.jpg"
+  ],
+  "alt": {
+   "book-isbn-1.jpg": "도서관 건물 계단을 오르는 사람을 그린 그림",
+   "book-isbn-2.jpg": "책을 선물하는 두 한국인 여성",
+   "book-isbn-3.jpg": "도서관에서 책을 읽는 한국인 독자들"
+  }
+ }
 ]
