@@ -110,5 +110,69 @@
    "book-isbn-2.jpg": "책을 선물하는 두 한국인 여성",
    "book-isbn-3.jpg": "도서관에서 책을 읽는 한국인 독자들"
   }
+ },
+ {
+  "slug": "book-trim-sizes",
+  "md": "tools/knowhow/src/09_신국판.md",
+  "date": "2026-12-12",
+  "desc": "신국판 사이즈(152×225mm)와 46판·국판·크라운판·46배판·국배판 등 자주 쓰는 책 판형의 치수, 장르별로 흔히 고르는 판형, 판형이 쪽수와 인쇄비에 주는 영향, 판형을 고를 때 확인할 것을 정리했습니다.",
+  "thumb": "book-trim-sizes-1.jpg",
+  "imgs": [
+   "book-trim-sizes-2.jpg",
+   "book-trim-sizes-3.jpg"
+  ],
+  "alt": {
+   "book-trim-sizes-1.jpg": "서가에 둘러싸여 책을 읽는 한국인 독자를 그린 리소그래프풍 그림",
+   "book-trim-sizes-2.jpg": "크기가 다른 책 여러 권을 손에 쥔 모습",
+   "book-trim-sizes-3.jpg": "도시 위로 펼쳐져 날아가는 종이를 그린 그림"
+  }
+ },
+ {
+  "slug": "book-spine-calculator",
+  "md": "tools/knowhow/src/10_책등계산.md",
+  "date": "2026-12-12",
+  "desc": "책등 두께는 쪽수 ÷ 2로 종이 장수를 구한 뒤 종이 한 장 두께를 곱해 계산합니다. 평량별 종이 두께, 200쪽·300쪽 계산 예시, 제본 방식별 여유, 펼친 표지 파일에 반영하는 법을 정리했습니다.",
+  "thumb": "book-spine-calculator-1.jpg",
+  "imgs": [
+   "book-spine-calculator-2.jpg",
+   "book-spine-calculator-3.jpg"
+  ],
+  "alt": {
+   "book-spine-calculator-1.jpg": "서가에서 책등을 살펴보는 한국인 여성을 그린 유화풍 그림",
+   "book-spine-calculator-2.jpg": "캘리퍼스로 책등 두께를 재는 손",
+   "book-spine-calculator-3.jpg": "두께가 다른 책들이 줄지어 선 모습"
+  }
+ },
+ {
+  "slug": "book-paper-types",
+  "md": "tools/knowhow/src/11_모조지.md",
+  "date": "2026-12-12",
+  "desc": "책 본문 종이를 고르는 법을 정리했습니다. 모조지(백상지)의 뜻, 백색과 미색의 차이, 80g·100g 평량에 따른 비침·무게·넘김, 뉴플러스와 아트지·스노우지, 장르별로 흔히 고르는 본문 종이까지 다룹니다.",
+  "thumb": "book-paper-types-1.jpg",
+  "imgs": [
+   "book-paper-types-2.jpg",
+   "book-paper-types-3.jpg"
+  ],
+  "alt": {
+   "book-paper-types-1.jpg": "서점에서 책 종이를 살펴보는 한국인 여성을 그린 파스텔풍 그림",
+   "book-paper-types-2.jpg": "본문 종이 한 장을 손으로 넘겨 보는 모습",
+   "book-paper-types-3.jpg": "물결처럼 휘어지는 종이를 그린 그림"
+  }
+ },
+ {
+  "slug": "proofreading-copyediting",
+  "md": "tools/knowhow/src/12_교정교열.md",
+  "date": "2026-12-12",
+  "desc": "교정·교열·윤문의 차이, 혼자 원고를 볼 때 놓치기 쉬운 오류, 인쇄 뒤 오류를 찾았을 때 생기는 일, 혼자 교정하는 방법과 전문가에게 맡기기 전 준비할 것을 정리했습니다.",
+  "thumb": "proofreading-copyediting-1.jpg",
+  "imgs": [
+   "proofreading-copyediting-2.jpg",
+   "proofreading-copyediting-3.jpg"
+  ],
+  "alt": {
+   "proofreading-copyediting-1.jpg": "교정쇄를 걸어 두고 함께 살펴보는 한국인 두 사람을 그린 목판화풍 그림",
+   "proofreading-copyediting-2.jpg": "밤에 원고를 읽으며 고치는 한국인 남성",
+   "proofreading-copyediting-3.jpg": "돋보기로 얽힌 실을 풀어 살펴보는 모습"
+  }
  }
 ]
