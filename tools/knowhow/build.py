@@ -51,7 +51,7 @@ HEADER = f"""{LOGO_DEFS}
 <header><div class="wrap"><a class="logo" href="/" aria-label="셀더북 홈"><svg viewBox="0 0 1489 412" role="img" aria-label="셀더북"><use href="#lg-ic" width="420" height="412"/><use href="#lg-word" x="560" y="40" width="929" height="288"/></svg></a>
 <nav><a href="/knowhow/">출판 노하우</a><a href="/#pricing">견적 내기</a><a href="/#humantouch">휴먼터치</a><a class="cta" href="/#new-paper">출판하기</a></nav></div></header>"""
 
-FOOTER = """<footer><div class="wrap">리퍼블릭미디어(OHK출판사)가 운영하는 POD 출판 플랫폼 · 상호 OHK · 대표 오혜교 · 사업자등록번호 207-42-00085 · 통신판매업 제2022-서울강남-05499호 · 경기도 김포시 양촌읍 양촌로 495, 6층 · 대표전화 1800-9386 · soaprecord@gmail.com<br>© 셀더북. All rights reserved.</div></footer>"""
+FOOTER = """<footer><div class="wrap">리퍼블릭미디어(OHK출판사)가 운영하는 POD 출판 플랫폼 · 상호 오에이치케이(OHK) · 대표 오혜교 · 사업자등록번호 207-42-00085 · 통신판매업 제2026-경기김포-7283호 · 경기도 김포시 양촌읍 양곡로 495, 6층 605-EG74호 · 대표전화 1800-9386 · soaprecord@gmail.com<br>© 셀더북. All rights reserved.</div></footer>"""
 
 CTA = """<div class="cta-box"><b>원고가 있다면 셀더북에서 바로 시작하세요</b>AI 문체 점검과 휴먼터치 기본 검토는 무료이고, 인쇄는 10권부터 가능합니다.<br><a href="/#new-paper">출판하기</a><a class="sub" href="/#pricing">견적 내기</a><a class="sub" href="/#humantouch">휴먼터치 알아보기</a></div>"""
 
