@@ -209,7 +209,7 @@ async function googleComplete(req, env) {
 /* ---------- 상담 도우미 (사이트 안내 자료만으로 답하는 챗봇) ---------- */
 const CHAT_MODELS = ['@cf/mistralai/mistral-small-3.1-24b-instruct', '@cf/meta/llama-3.3-70b-instruct-fp8-fast'];
 const CHAT_DAILY = 30;
-const CHAT_ROUTES = '#pricing 견적 내기(제작비 계산기·엑셀 견적서) / #studio 출판 안내 / #new-paper 종이책 출판하기(회원) / #humantouch 휴먼터치 / #design 편집·디자인 / #org 기관 출판·견적 문의 / #mystore 내 서점 설정(회원) / #calc 규격 계산기(책등 폭) / #help 처음 오셨나요 / #guide 출판 가이드 / #ask 문의하기 게시판 / #intro 셀더북 소개';
+const CHAT_ROUTES = '#pricing 견적 내기(제작비 계산기·엑셀 견적서) / #studio 출판 안내 / #new-paper 종이책 출판하기(회원) / #humantouch 휴먼터치 / #design 편집·디자인 / #org 기관 출판·견적 문의 / #mystore 내 서점 설정(회원) / #calc 규격 계산기(책등 폭) / #help 처음 오셨나요 / #guide 출판 가이드 / #ask 문의하기 게시판 / #intro 셀더북 소개 / #terms 이용약관 / #privacy 개인정보 처리방침';
 const CHAT_SYS = `너는 셀더북(sellthebook.net) 웹사이트의 상담 도우미다. 방문자의 출판 관련 질문에 고객센터 직원처럼 답한다.
 
 [답하는 원칙]
