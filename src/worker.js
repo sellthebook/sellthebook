@@ -505,9 +505,43 @@ async function listInquiries(env, me) {
   return json({ admin, items: rows.map(r => ({ t: r.title, b: r.body, c: r.category, d: kst(r.created_at), s: r.status, ...(admin ? { name: r.name, email: r.email } : {}) })) });
 }
 
+
+/* ---------- 출판 노하우 작업용 임시 파일 보관(편집팀 전용, 키로 잠금) ---------- */
+const GX_KEY_HASH = 'aa25a420b4b4b358aee6568c9c1bf71b777f4f9ceba68426bc72894679cd386d';
+async function gxHandle(req, env, url) {
+  const key = req.headers.get('x-gx-key') || '';
+  const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key)))].map(b => b.toString(16).padStart(2, '0')).join('');
+  if (!key || h !== GX_KEY_HASH) throw new HttpError(403, '허용되지 않은 요청입니다.');
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS gx_files(name TEXT NOT NULL, part INTEGER NOT NULL, data TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY(name, part))').run();
+  const p = url.pathname, name = url.searchParams.get('name') || '', part = +(url.searchParams.get('part') || 0);
+  const okName = /^[\w.\-]{1,60}$/.test(name) && Number.isInteger(part) && part >= 0 && part < 200;
+  if (p === '/api/gx/put' && req.method === 'POST') {
+    if (!okName) throw new HttpError(400, '이름이 올바르지 않습니다.');
+    const data = await req.text();
+    if (data.length > 900000) throw new HttpError(413, '조각이 너무 큽니다.');
+    await env.DB.prepare('INSERT OR REPLACE INTO gx_files(name, part, data, created_at) VALUES(?,?,?,?)').bind(name, part, data, Date.now()).run();
+    return json({ ok: true, name, part, n: data.length });
+  }
+  if (p === '/api/gx/list' && req.method === 'GET') {
+    return json({ items: (await env.DB.prepare('SELECT name, part, length(data) AS n FROM gx_files ORDER BY name, part').all()).results });
+  }
+  if (p === '/api/gx/get' && req.method === 'GET') {
+    if (!okName) throw new HttpError(400, '이름이 올바르지 않습니다.');
+    const r = await env.DB.prepare('SELECT data FROM gx_files WHERE name = ? AND part = ?').bind(name, part).first();
+    if (!r) throw new HttpError(404, '없습니다.');
+    return new Response(r.data, { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
+  }
+  if (p === '/api/gx/clear' && req.method === 'POST') {
+    await env.DB.prepare('DELETE FROM gx_files').run();
+    return json({ ok: true });
+  }
+  throw new HttpError(404, '찾을 수 없는 주소입니다.');
+}
+
 /* ---------- 라우터 ---------- */
 async function handleApi(req, env, url) {
   const p = url.pathname, method = req.method;
+  if (p.startsWith('/api/gx/')) return gxHandle(req, env, url);
   if (method === 'POST') {
     const origin = req.headers.get('origin');
     if (origin && new URL(origin).host !== url.host) throw new HttpError(403, '허용되지 않은 요청입니다.');
