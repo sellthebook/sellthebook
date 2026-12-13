@@ -196,6 +196,17 @@ def main():
     open(os.path.join(PUB, 'sitemap.xml'), 'w', encoding='utf-8').write(
         '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
         ''.join(f'  <url>\n    <loc>{u}</loc>\n    <lastmod>{d}</lastmod>\n  </url>\n' for u, d in urls) + '</urlset>\n')
+    # RSS 2.0 피드(네이버 서치어드바이저 RSS 제출용): /rss.xml
+    from email.utils import format_datetime
+    def rfc(d):
+        y, m, dd = map(int, d.split('-'))
+        return format_datetime(datetime.datetime(y, m, dd, 9, 0, tzinfo=datetime.timezone(datetime.timedelta(hours=9))))
+    items = ''.join(f'<item><title>{e(p["t"])}</title><link>{SITE}/knowhow/{p["slug"]}/</link><guid isPermaLink="true">{SITE}/knowhow/{p["slug"]}/</guid>'
+                    f'<description>{e(p["desc"])}</description><pubDate>{rfc(p["date"])}</pubDate></item>\n' for p in built)
+    open(os.path.join(PUB, 'rss.xml'), 'w', encoding='utf-8').write(
+        '<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0"><channel><title>셀더북 출판 노하우</title>'
+        f'<link>{SITE}/knowhow/</link><description>셀더북 편집팀이 책을 만들며 쌓은 출판 노하우</description><language>ko</language>'
+        f'<lastBuildDate>{rfc(built[0]["date"])}</lastBuildDate>\n' + items + '</channel></rss>\n')
     print(f'built {len(built)} posts')
 
 
