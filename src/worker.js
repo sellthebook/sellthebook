@@ -27,6 +27,9 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS inquiries(id INTEGER PRIMARY KEY AUTOINCREMENT, member_id INTEGER, name TEXT NOT NULL, email TEXT NOT NULL, category TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL, status TEXT NOT NULL DEFAULT '접수', created_at TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS pay_orders(order_id TEXT PRIMARY KEY, member_id INTEGER NOT NULL, kind TEXT NOT NULL, order_name TEXT NOT NULL, supply INTEGER NOT NULL, vat INTEGER NOT NULL, amount INTEGER NOT NULL, spec TEXT NOT NULL, status TEXT NOT NULL, payment_key TEXT, method TEXT, approved_at TEXT, receipt_url TEXT, vbank TEXT, canceled_amount INTEGER NOT NULL DEFAULT 0, fail_msg TEXT, created_at TEXT NOT NULL, updated_at TEXT)`,
   `CREATE INDEX IF NOT EXISTS pay_orders_member ON pay_orders(member_id, created_at)`,
+  `CREATE TABLE IF NOT EXISTS books(id INTEGER PRIMARY KEY AUTOINCREMENT, pay_order_id TEXT UNIQUE NOT NULL, member_id INTEGER NOT NULL, title TEXT NOT NULL, author TEXT NOT NULL, price INTEGER NOT NULL, pages INTEGER NOT NULL, size TEXT NOT NULL, color TEXT NOT NULL, tpl INTEGER NOT NULL DEFAULT 0, own INTEGER NOT NULL DEFAULT 1, status TEXT NOT NULL DEFAULT 'MAKING', created_at TEXT NOT NULL, status_at TEXT)`,
+  `CREATE INDEX IF NOT EXISTS books_member ON books(member_id)`,
+  `CREATE TABLE IF NOT EXISTS stores(member_id INTEGER PRIMARY KEY, slug TEXT UNIQUE NOT NULL, name TEXT NOT NULL, intro TEXT NOT NULL DEFAULT '', color INTEGER NOT NULL DEFAULT 0, shelf TEXT NOT NULL DEFAULT '[]', updated_at TEXT NOT NULL)`,
 ];
 let ready = false;
 async function ensureSchema(db) {
@@ -586,11 +589,12 @@ function serviceQuote(s) {
 }
 function orderOut(o) {
   let va = null; try { va = o.vbank ? JSON.parse(o.vbank) : null; } catch (e) { }
-  return { orderId: o.order_id, orderName: o.order_name, amount: o.amount, supply: o.supply, vat: o.vat, status: o.status, method: o.method || '', approvedAt: o.approved_at || '', receipt: o.receipt_url || '', vbank: va, createdAt: o.created_at };
+  return { orderId: o.order_id, kind: o.kind, orderName: o.order_name, amount: o.amount, supply: o.supply, vat: o.vat, status: o.status, method: o.method || '', approvedAt: o.approved_at || '', receipt: o.receipt_url || '', vbank: va, createdAt: o.created_at };
 }
 async function payOrder(req, env, me) {
   if (!me) throw new HttpError(401, '로그인한 뒤 결제할 수 있습니다.');
   const b = await readBody(req), s = b.spec || {};
+  if (s.kind === 'store') return storeOrder(env, me, s);
   const service = s.kind === 'service';
   const q = service ? serviceQuote(s) : quoteOf(s);
   const title = clean(s.title, 80), author = clean(s.author, 40);
@@ -616,11 +620,13 @@ async function notifyPaid(env, orderId) {
     const o = await env.DB.prepare('SELECT p.*, m.name AS m_name, m.email AS m_email FROM pay_orders p JOIN members m ON m.id = p.member_id WHERE p.order_id = ?').bind(orderId).first();
     if (!o || (o.status !== 'DONE' && o.status !== 'WAITING_FOR_DEPOSIT')) return;
     let s = {}; try { s = JSON.parse(o.spec); } catch (e) { }
-    const lines = o.kind === 'service'
+    const lines = o.kind === 'store'
+      ? ['도서: ' + s.title + ' / 저자 ' + s.author, '수량: ' + s.qty + '권 (1권 ' + Number(s.price).toLocaleString('ko-KR') + '원)', '서점: sellthebook.net/@' + s.slug, '받는 분: ' + s.ship.name, '연락처: ' + s.ship.tel, '주소: ' + s.ship.addr, s.ship.memo ? '요청 사항: ' + s.ship.memo : '']
+      : o.kind === 'service'
       ? ['작업: ' + (SVC[s.svc] || s.svc), '도서: ' + s.title, s.pages ? '원고 면수: ' + s.pages + '쪽' : '', s.due ? '희망 완료일: ' + s.due : '', s.msg ? '요청 사항: ' + s.msg : '']
       : ['도서: ' + s.title + ' / 저자 ' + s.author, '사양: ' + (s.color === 'color' ? '4도 컬러' : '1도 흑백') + ' · ' + s.pages + '쪽 · ' + s.qty + '권', '휴먼터치: ' + (s.touch === 'edit' ? '편집기획(유료)' : '기본 검토'), '표지: ' + (s.cvMode === 'design' ? '디자인 맡김' : s.cvMode === 'up' ? '직접 제작' : '무료 템플릿·AI 시안'), '본문: ' + (s.msMode === 'layout' ? '내지 디자인 맡김' : s.msMode === 'auto' ? 'AI 자동 조판' : '본문 PDF')];
-    const head = o.status === 'DONE' ? '결제가 완료되었습니다.' : '가상계좌가 발급되었습니다. 입금되면 결제가 완료됩니다.';
-    const text = [head, '', '주문번호: ' + o.order_id, '주문명: ' + o.order_name, '금액: ' + o.amount.toLocaleString('ko-KR') + '원 (부가세 포함)', '결제 수단: ' + (o.method || ''), '회원: ' + o.m_name + ' <' + o.m_email + '>', '', ...lines.filter(Boolean)].join('\n');
+    const head = o.kind === 'store' ? (o.status === 'DONE' ? '내 서점에 독자 주문이 들어왔습니다. 결제가 완료되었습니다.' : '내 서점 독자 주문의 가상계좌가 발급되었습니다. 입금되면 결제가 완료됩니다.') : o.status === 'DONE' ? '결제가 완료되었습니다.' : '가상계좌가 발급되었습니다. 입금되면 결제가 완료됩니다.';
+    const text = [head, '', '주문번호: ' + o.order_id, '주문명: ' + o.order_name, '금액: ' + o.amount.toLocaleString('ko-KR') + '원' + (o.vat ? ' (부가세 포함)' : ''), '결제 수단: ' + (o.method || ''), '회원: ' + o.m_name + ' <' + o.m_email + '>', '', ...lines.filter(Boolean)].join('\n');
     const html = '<pre style="font-family:Apple SD Gothic Neo,Malgun Gothic,sans-serif;font-size:14px;line-height:1.7;white-space:pre-wrap">' + text.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])) + '</pre>';
     for (const to of adminSet(env)) await env.EMAIL.send({ to, from: MAIL_FROM, subject: '[셀더북 결제] ' + o.order_name + ' · ' + o.amount.toLocaleString('ko-KR') + '원', text, html });
   } catch (e) { console.error('notifyPaid', e); }
@@ -645,6 +651,7 @@ async function payConfirm(req, env, me) {
     throw new HttpError(400, t.message || '결제를 승인하지 못했습니다. 잠시 뒤 다시 시도해 주세요.');
   }
   await saveToss(env, orderId, t);
+  if (t.status === 'DONE') await syncBooks(env);
   await notifyPaid(env, orderId);
   return json({ order: orderOut(await find()) });
 }
@@ -659,6 +666,7 @@ async function payWebhook(req, env) {
   if (r.ok) {
     const t = await r.json();
     await saveToss(env, orderId, t);
+    if (t.status === 'DONE') await syncBooks(env);
     if (t.status === 'DONE' && o.status === 'WAITING_FOR_DEPOSIT') await notifyPaid(env, orderId);
   }
   return json({ ok: true });
@@ -670,6 +678,104 @@ async function payList(env, me, url) {
     ? await env.DB.prepare("SELECT * FROM pay_orders WHERE status != 'READY' ORDER BY created_at DESC LIMIT 200").all()
     : await env.DB.prepare("SELECT * FROM pay_orders WHERE member_id = ? AND status != 'READY' ORDER BY created_at DESC LIMIT 100").bind(me.id).all();
   return json({ orders: (rows.results || []).map(orderOut) });
+}
+
+/* ---------- 출간 도서 · 내 서점 ----------
+   출판 신청 결제가 끝난 책은 books에 '제작 중(MAKING)'으로 들어가고,
+   편집팀(관리자)이 '판매 중(ON_SALE)'으로 바꾼 책만 공개 서점에 진열된다. 독자 주문은 회원만 할 수 있다. */
+const SIZE_NAMES = { '46': '46판', a5: 'A5', sin: '신국판', b5: 'B5', a4: 'A4' };
+const BOOK_ST = ['MAKING', 'ON_SALE', 'STOPPED'];
+const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{1,28})[a-z0-9]$/, SLUG_RESERVED = ['admin', 'help', 'store', 'studio', 'sellthebook', 'ohk', 'api', 'www'];
+async function syncBooks(env) {
+  const rows = (await env.DB.prepare("SELECT * FROM pay_orders WHERE kind = 'publish' AND status = 'DONE' AND order_id NOT IN (SELECT pay_order_id FROM books)").all()).results || [];
+  for (const o of rows) {
+    let s = {}; try { s = JSON.parse(o.spec); } catch (e) { }
+    const pages = Math.round(+s.pages) || 0, color = s.color === 'color' ? 'color' : 'bw';
+    const unit = Math.ceil(PAY_PRICE.print[color] * pages / PAY_PRICE.basePages / 100) * 100, min = Math.ceil(unit * 2.4 / 100) * 100;
+    const price = Math.max(min, Math.ceil((+s.price || 0) / 100) * 100);
+    await env.DB.prepare('INSERT OR IGNORE INTO books(pay_order_id, member_id, title, author, price, pages, size, color, tpl, own, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(o.order_id, o.member_id, clean(s.title, 80) || '제목 없음', clean(s.author, 40) || '', price, pages, SIZE_NAMES[s.size] || 'A5', color, Math.max(0, Math.min(5, +s.tpl || 0)), s.own === false ? 0 : 1, 'MAKING', nowIso()).run();
+  }
+}
+const bookOut = b => ({ id: b.id, title: b.title, author: b.author, price: b.price, pages: b.pages, size: b.size, color: b.color, tpl: b.tpl, own: !!b.own, status: b.status });
+async function myBooks(env, me) {
+  if (!me) throw new HttpError(401, '로그인이 필요합니다.');
+  await syncBooks(env);
+  const r = await env.DB.prepare('SELECT * FROM books WHERE member_id = ? ORDER BY id DESC').bind(me.id).all();
+  return json({ books: (r.results || []).map(bookOut) });
+}
+function storeOut(s) { let shelf = []; try { shelf = JSON.parse(s.shelf); } catch (e) { } return { slug: s.slug, name: s.name, intro: s.intro, color: s.color, shelf }; }
+async function myStore(env, me) {
+  if (!me) throw new HttpError(401, '로그인이 필요합니다.');
+  const s = await env.DB.prepare('SELECT * FROM stores WHERE member_id = ?').bind(me.id).first();
+  return json({ store: s ? storeOut(s) : null });
+}
+async function saveStore(req, env, me) {
+  if (!me) throw new HttpError(401, '로그인이 필요합니다.');
+  const b = await readBody(req);
+  const slug = String(b.slug || '').trim().toLowerCase(), name = clean(b.name, 30), intro = clean(b.intro, 400), color = Math.max(0, Math.min(3, Math.round(+b.color || 0)));
+  if (!SLUG_RE.test(slug)) throw new HttpError(400, '서점 주소는 영문 소문자·숫자·하이픈 3~30자로 정해 주세요.');
+  if (SLUG_RESERVED.includes(slug)) throw new HttpError(400, '이미 예약된 주소입니다. 다른 주소를 정해 주세요.');
+  if (!name) throw new HttpError(400, '서점 이름을 입력해 주세요.');
+  const taken = await env.DB.prepare('SELECT member_id FROM stores WHERE slug = ? AND member_id != ?').bind(slug, me.id).first();
+  if (taken) throw new HttpError(409, '이미 다른 서점이 쓰는 주소입니다. 다른 주소를 정해 주세요.');
+  const mine = new Set(((await env.DB.prepare('SELECT id FROM books WHERE member_id = ? AND own = 1').bind(me.id).all()).results || []).map(r => r.id));
+  const shelf = [...new Set((Array.isArray(b.shelf) ? b.shelf : []).map(Number))].filter(id => mine.has(id)).slice(0, 100);
+  await env.DB.prepare('INSERT INTO stores(member_id, slug, name, intro, color, shelf, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(member_id) DO UPDATE SET slug = excluded.slug, name = excluded.name, intro = excluded.intro, color = excluded.color, shelf = excluded.shelf, updated_at = excluded.updated_at')
+    .bind(me.id, slug, name, intro, color, JSON.stringify(shelf), nowIso()).run();
+  return json({ store: { slug, name, intro, color, shelf } });
+}
+async function storeBooks(env, st) {
+  const shelf = storeOut(st).shelf;
+  if (!shelf.length) return [];
+  const r = await env.DB.prepare(`SELECT * FROM books WHERE member_id = ? AND own = 1 AND status = 'ON_SALE' AND id IN (${shelf.map(() => '?').join(',')})`).bind(st.member_id, ...shelf).all();
+  const by = new Map((r.results || []).map(x => [x.id, x]));
+  return shelf.map(id => by.get(id)).filter(Boolean);
+}
+async function publicStore(env, slug) {
+  const st = await env.DB.prepare('SELECT * FROM stores WHERE slug = ?').bind(String(slug).toLowerCase()).first();
+  if (!st) throw new HttpError(404, '서점을 찾을 수 없습니다. 주소를 다시 확인해 주세요.');
+  const o = storeOut(st);
+  return json({ store: { slug: o.slug, name: o.name, intro: o.intro, color: o.color }, books: (await storeBooks(env, st)).map(bookOut) });
+}
+async function storeOrder(env, me, s) {
+  const st = await env.DB.prepare('SELECT * FROM stores WHERE slug = ?').bind(String(s.slug || '').toLowerCase()).first();
+  if (!st) throw new HttpError(404, '서점을 찾을 수 없습니다.');
+  const book = (await storeBooks(env, st)).find(x => x.id === Math.round(+s.bookId));
+  if (!book) throw new HttpError(400, '지금은 주문할 수 없는 책입니다. 페이지를 새로 고쳐 다시 확인해 주세요.');
+  const qty = Math.round(+s.qty);
+  if (!(qty >= 10 && qty <= 1000)) throw new HttpError(400, '10권부터 1,000권까지 주문할 수 있습니다.');
+  const sh = s.ship || {}, ship = { name: clean(sh.name, 30), tel: clean(sh.tel, 20), addr: clean(sh.addr, 200), memo: clean(sh.memo, 200) };
+  if (!ship.name || !ship.addr || !/^[0-9+\-\s()]{9,20}$/.test(ship.tel)) throw new HttpError(400, '받는 분, 연락처, 받는 주소를 확인해 주세요.');
+  const amount = book.price * qty;
+  const d = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10).replace(/-/g, '');
+  const orderId = 'STB' + d + '-' + hex(crypto.getRandomValues(new Uint8Array(6)));
+  const orderName = ('셀더북 도서 · ' + book.title + ' ' + qty + '권').slice(0, 100);
+  const spec = JSON.stringify({ kind: 'store', slug: st.slug, authorId: st.member_id, bookId: book.id, title: book.title, author: book.author, price: book.price, qty, ship });
+  await env.DB.prepare('INSERT INTO pay_orders(order_id, member_id, kind, order_name, supply, vat, amount, spec, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(orderId, me.id, 'store', orderName, amount, 0, amount, spec, 'READY', nowIso()).run();
+  const customerKey = 'stb_' + (await sha256('customer:' + me.id)).slice(0, 40);
+  return json({ orderId, orderName, amount, supply: amount, vat: 0, taxFree: true, rows: [[book.title + ' (1권 ' + book.price.toLocaleString('ko-KR') + '원 × ' + qty + '권)', amount]], clientKey: tossClientKey(env), customerKey, customerName: me.name, customerEmail: me.email });
+}
+// 저자가 보는 내 서점 주문 (구매자 개인정보는 넣지 않는다)
+async function myStoreOrders(env, me) {
+  if (!me) throw new HttpError(401, '로그인이 필요합니다.');
+  const r = await env.DB.prepare("SELECT order_id, created_at, amount, status, spec FROM pay_orders WHERE kind = 'store' AND status IN ('DONE', 'WAITING_FOR_DEPOSIT', 'CANCELED', 'PARTIAL_CANCELED') AND json_extract(spec, '$.authorId') = ? ORDER BY created_at DESC LIMIT 200").bind(me.id).all();
+  return json({ orders: (r.results || []).map(o => { let s = {}; try { s = JSON.parse(o.spec); } catch (e) { } return { orderId: o.order_id, createdAt: o.created_at, title: s.title, qty: s.qty, amount: o.amount, status: o.status }; }) });
+}
+async function adminBooks(env, me) {
+  if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 볼 수 있습니다.');
+  await syncBooks(env);
+  const r = await env.DB.prepare('SELECT b.*, m.name AS m_name, m.email AS m_email FROM books b JOIN members m ON m.id = b.member_id ORDER BY b.id DESC LIMIT 300').all();
+  return json({ books: (r.results || []).map(b => ({ ...bookOut(b), member: b.m_name + ' <' + b.m_email + '>', orderId: b.pay_order_id, createdAt: b.created_at })) });
+}
+async function adminBookStatus(req, env, me) {
+  if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 바꿀 수 있습니다.');
+  const b = await readBody(req), id = Math.round(+b.id), st = String(b.status || '');
+  if (!BOOK_ST.includes(st)) throw new HttpError(400, '상태 값이 올바르지 않습니다.');
+  const r = await env.DB.prepare('UPDATE books SET status = ?, status_at = ? WHERE id = ?').bind(st, nowIso(), id).run();
+  if (!r.meta || !r.meta.changes) throw new HttpError(404, '책을 찾을 수 없습니다.');
+  return json({ ok: true });
 }
 
 async function handleApi(req, env, url) {
@@ -702,6 +808,13 @@ async function handleApi(req, env, url) {
   }
   if ((m = p.match(/^\/api\/boards\/(\w+)\/(\d+)\/replies$/)) && BOARDS.includes(m[1]) && method === 'POST') return createReply(req, env, m[1], +m[2], me);
   if ((m = p.match(/^\/api\/img\/(\d+)$/)) && method === 'GET') return serveImg(env, +m[1], me);
+  if (p === '/api/my/books' && method === 'GET') return myBooks(env, me);
+  if (p === '/api/my/store' && method === 'GET') return myStore(env, me);
+  if (p === '/api/my/store' && method === 'POST') return saveStore(req, env, me);
+  if (p === '/api/my/store-orders' && method === 'GET') return myStoreOrders(env, me);
+  if ((m = p.match(/^\/api\/store\/([a-z0-9-]{3,30})$/)) && method === 'GET') return publicStore(env, m[1]);
+  if (p === '/api/admin/books' && method === 'GET') return adminBooks(env, me);
+  if (p === '/api/admin/books/status' && method === 'POST') return adminBookStatus(req, env, me);
   if (p === '/api/pay/order' && method === 'POST') return payOrder(req, env, me);
   if (p === '/api/pay/confirm' && method === 'POST') return payConfirm(req, env, me);
   if (p === '/api/pay/webhook' && method === 'POST') return payWebhook(req, env);
@@ -717,6 +830,8 @@ async function handleApi(req, env, url) {
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
+    // 공개 서점 sellthebook.net/@주소 는 같은 화면(index.html)을 내보내고 화면에서 서점을 그린다
+    if (/^\/@[a-z0-9-]{3,30}\/?$/.test(url.pathname)) return env.ASSETS.fetch(new Request(new URL('/', url), req));
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
     try { return await handleApi(req, env, url); }
     catch (e) {
