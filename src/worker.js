@@ -29,6 +29,7 @@ const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS pay_orders_member ON pay_orders(member_id, created_at)`,
   `CREATE TABLE IF NOT EXISTS books(id INTEGER PRIMARY KEY AUTOINCREMENT, pay_order_id TEXT UNIQUE NOT NULL, member_id INTEGER NOT NULL, title TEXT NOT NULL, author TEXT NOT NULL, price INTEGER NOT NULL, pages INTEGER NOT NULL, size TEXT NOT NULL, color TEXT NOT NULL, tpl INTEGER NOT NULL DEFAULT 0, own INTEGER NOT NULL DEFAULT 1, status TEXT NOT NULL DEFAULT 'MAKING', created_at TEXT NOT NULL, status_at TEXT)`,
   `CREATE INDEX IF NOT EXISTS books_member ON books(member_id)`,
+  `CREATE TABLE IF NOT EXISTS drafts(member_id INTEGER NOT NULL, draft_id TEXT NOT NULL, title TEXT NOT NULL DEFAULT '', step INTEGER NOT NULL DEFAULT 1, data TEXT NOT NULL, updated_at INTEGER NOT NULL, PRIMARY KEY(member_id, draft_id))`,
   `CREATE TABLE IF NOT EXISTS stores(member_id INTEGER PRIMARY KEY, slug TEXT UNIQUE NOT NULL, name TEXT NOT NULL, intro TEXT NOT NULL DEFAULT '', color INTEGER NOT NULL DEFAULT 0, shelf TEXT NOT NULL DEFAULT '[]', updated_at TEXT NOT NULL)`,
 ];
 let ready = false;
@@ -779,6 +780,32 @@ async function adminBookStatus(req, env, me) {
   return json({ ok: true });
 }
 
+/* ---------- 작성 중인 책(출판 신청 임시 저장) ----------
+   로그인한 회원이 출판 신청을 쓰는 동안 화면이 자동으로 보내 오며, 다른 기기에서도 이어서 쓸 수 있다. */
+const DRAFT_MAX = 30, DRAFT_BYTES = 950000;
+async function listDrafts(env, me) {
+  if (!me) throw new HttpError(401, '로그인이 필요합니다.');
+  const r = await env.DB.prepare('SELECT draft_id, data FROM drafts WHERE member_id = ? ORDER BY updated_at DESC LIMIT ?').bind(me.id, DRAFT_MAX).all();
+  return json({ drafts: (r.results || []).map(x => { let d = null; try { d = JSON.parse(x.data); } catch (e) { } return d ? { id: x.draft_id, data: d } : null; }).filter(Boolean) });
+}
+async function saveDraft(req, env, me) {
+  if (!me) throw new HttpError(401, '로그인이 필요합니다.');
+  const b = await readBody(req), id = String(b.id || '');
+  if (!/^\d{10,16}$/.test(id) || !b.data || typeof b.data !== 'object') throw new HttpError(400, '저장할 내용이 올바르지 않습니다.');
+  const s = JSON.stringify(b.data);
+  if (s.length > DRAFT_BYTES) throw new HttpError(413, '저장할 내용이 너무 큽니다.');
+  await env.DB.prepare('INSERT INTO drafts(member_id, draft_id, title, step, data, updated_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(member_id, draft_id) DO UPDATE SET title = excluded.title, step = excluded.step, data = excluded.data, updated_at = excluded.updated_at')
+    .bind(me.id, id, clean(b.data.title, 80), Math.max(1, Math.min(9, Math.round(+b.data.step) || 1)), s, Date.now()).run();
+  await env.DB.prepare('DELETE FROM drafts WHERE member_id = ? AND draft_id NOT IN (SELECT draft_id FROM drafts WHERE member_id = ? ORDER BY updated_at DESC LIMIT ?)').bind(me.id, me.id, DRAFT_MAX).run();
+  return json({ ok: true });
+}
+async function deleteDraft(req, env, me) {
+  if (!me) throw new HttpError(401, '로그인이 필요합니다.');
+  const b = await readBody(req);
+  await env.DB.prepare('DELETE FROM drafts WHERE member_id = ? AND draft_id = ?').bind(me.id, String(b.id || '')).run();
+  return json({ ok: true });
+}
+
 async function handleApi(req, env, url) {
   const p = url.pathname, method = req.method;
   if (p.startsWith('/api/gx/')) return gxHandle(req, env, url);
@@ -809,6 +836,9 @@ async function handleApi(req, env, url) {
   }
   if ((m = p.match(/^\/api\/boards\/(\w+)\/(\d+)\/replies$/)) && BOARDS.includes(m[1]) && method === 'POST') return createReply(req, env, m[1], +m[2], me);
   if ((m = p.match(/^\/api\/img\/(\d+)$/)) && method === 'GET') return serveImg(env, +m[1], me);
+  if (p === '/api/my/drafts' && method === 'GET') return listDrafts(env, me);
+  if (p === '/api/my/drafts' && method === 'POST') return saveDraft(req, env, me);
+  if (p === '/api/my/drafts/delete' && method === 'POST') return deleteDraft(req, env, me);
   if (p === '/api/my/books' && method === 'GET') return myBooks(env, me);
   if (p === '/api/my/store' && method === 'GET') return myStore(env, me);
   if (p === '/api/my/store' && method === 'POST') return saveStore(req, env, me);
