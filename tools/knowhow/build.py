@@ -138,7 +138,7 @@ def page(p, title, body, faq, tags, brand, others):
     img = f'{SITE}/knowhow/{p["slug"]}/{p["thumb"]}' if p.get('thumb') else ''
     ld = [{"@context": "https://schema.org", "@type": "Article", "headline": title, "description": p['desc'],
            "datePublished": p['date'], "dateModified": p.get('updated', p['date']), "image": [img] if img else [],
-           "author": {"@type": "Organization", "name": "셀더북 편집팀"},
+           "author": {"@type": "Organization", "name": "셀더북 편집자"},
            "publisher": {"@type": "Organization", "name": "셀더북", "url": SITE}, "mainEntityOfPage": url, "keywords": tags},
           {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
               {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in faq]},
@@ -159,7 +159,7 @@ def page(p, title, body, faq, tags, brand, others):
 <script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script></head><body>
 {HEADER}
 <main class="wrap"><div class="crumb"><a href="/">셀더북</a> › <a href="/knowhow/">출판 노하우</a></div>
-<article><h1>{e(title)}</h1><time datetime="{p['date']}">{p['date'].replace('-', '.')}</time> · 셀더북 편집팀
+<article><h1>{e(title)}</h1><time datetime="{p['date']}">{p['date'].replace('-', '.')}</time> · 셀더북 편집자
 {cover}
 {body}
 {CTA}
