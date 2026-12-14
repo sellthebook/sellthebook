@@ -24,7 +24,9 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS email_codes(email TEXT PRIMARY KEY, code_hash TEXT NOT NULL, expires_at INTEGER NOT NULL, tries INTEGER NOT NULL DEFAULT 0, sent_at INTEGER NOT NULL, sends INTEGER NOT NULL DEFAULT 1, window_at INTEGER NOT NULL, vtoken_hash TEXT, verified_until INTEGER)`,
   `CREATE TABLE IF NOT EXISTS chat_usage(k TEXT NOT NULL, day TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY(k, day))`,
   `CREATE TABLE IF NOT EXISTS g_pending(token_hash TEXT PRIMARY KEY, sub TEXT NOT NULL, email TEXT NOT NULL, name TEXT NOT NULL, expires_at INTEGER NOT NULL)`,
-  `CREATE TABLE IF NOT EXISTS inquiries(id INTEGER PRIMARY KEY AUTOINCREMENT, member_id INTEGER, name TEXT NOT NULL, email TEXT NOT NULL, category TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL, status TEXT NOT NULL DEFAULT '접수', created_at TEXT NOT NULL)`
+  `CREATE TABLE IF NOT EXISTS inquiries(id INTEGER PRIMARY KEY AUTOINCREMENT, member_id INTEGER, name TEXT NOT NULL, email TEXT NOT NULL, category TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL, status TEXT NOT NULL DEFAULT '접수', created_at TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS pay_orders(order_id TEXT PRIMARY KEY, member_id INTEGER NOT NULL, kind TEXT NOT NULL, order_name TEXT NOT NULL, supply INTEGER NOT NULL, vat INTEGER NOT NULL, amount INTEGER NOT NULL, spec TEXT NOT NULL, status TEXT NOT NULL, payment_key TEXT, method TEXT, approved_at TEXT, receipt_url TEXT, vbank TEXT, canceled_amount INTEGER NOT NULL DEFAULT 0, fail_msg TEXT, created_at TEXT NOT NULL, updated_at TEXT)`,
+  `CREATE INDEX IF NOT EXISTS pay_orders_member ON pay_orders(member_id, created_at)`,
 ];
 let ready = false;
 async function ensureSchema(db) {
@@ -539,6 +541,103 @@ async function gxHandle(req, env, url) {
 }
 
 /* ---------- 라우터 ---------- */
+/* ---------- 결제 (토스페이먼츠 결제위젯) ----------
+   금액은 브라우저가 보낸 값을 믿지 않고 이 서버가 사양으로 다시 계산해 주문에 저장한다.
+   결제가 끝나 돌아오면 저장한 금액과 토스가 넘겨준 금액이 같을 때만 승인 API를 부른다.
+   TOSS_CLIENT_KEY(vars)가 토스 문서 공용 예제 키이면 공용 시크릿 키를 쓰고,
+   그 밖에는 대시보드 Secret TOSS_SECRET_KEY를 쓴다. 두 키는 같은 세트여야 한다. */
+const PAY_PRICE = { basePages: 250, print: { bw: 7000, color: 9000 }, minQty: 10, maxQty: 99999, opt: { edit: 480000, cover: 100000, layout: 250000 } };
+const TOSS_DOCS = { ck: 'test_gck_docs_Ovk5rk1EwkEbP0W43n07xlzm', sk: 'test_gsk_docs_OaPz8L5KdmQXkzRz3y47BMw6' };
+const TOSS_API = 'https://api.tosspayments.com/v1/payments';
+const tossClientKey = env => env.TOSS_CLIENT_KEY || TOSS_DOCS.ck;
+function tossAuth(env) {
+  const ck = tossClientKey(env);
+  const sk = ck === TOSS_DOCS.ck ? TOSS_DOCS.sk : env.TOSS_SECRET_KEY;
+  if (!sk) throw new HttpError(503, '결제 설정이 아직 끝나지 않았습니다. 대표전화 1800-9386으로 문의해 주세요.');
+  return 'Basic ' + btoa(sk + ':');
+}
+const BANKS = { 2: 'KDB산업', 3: 'IBK기업', 4: 'KB국민', 7: '수협', 11: 'NH농협', 20: '우리', 23: 'SC제일', 27: '씨티', 31: 'iM뱅크', 32: '부산', 34: '광주', 35: '제주', 37: '전북', 39: '경남', 45: '새마을금고', 48: '신협', 71: '우체국', 81: '하나', 88: '신한', 89: '케이뱅크', 90: '카카오뱅크', 92: '토스뱅크' };
+function quoteOf(s) {
+  const color = s.color === 'color' || s.color === 'bw' ? s.color : null;
+  const pages = Math.round(+s.pages), qty = Math.round(+s.qty);
+  if (!color || !(pages >= 24 && pages <= 800) || pages % 2 || !(qty >= PAY_PRICE.minQty && qty <= PAY_PRICE.maxQty))
+    throw new HttpError(400, '책 사양이 올바르지 않습니다. 신청 내용을 다시 확인해 주세요.');
+  const unit = Math.ceil(PAY_PRICE.print[color] * pages / PAY_PRICE.basePages / 100) * 100;
+  const opt = k => k === 'cover' ? PAY_PRICE.opt.cover : Math.ceil(PAY_PRICE.opt[k] * pages / PAY_PRICE.basePages / 1000) * 1000;
+  const rows = [['인쇄 ' + qty + '권 (1권 ' + unit.toLocaleString('ko-KR') + '원)', unit * qty]];
+  if (s.touch === 'edit') rows.push(['휴먼터치 편집기획', opt('edit')]);
+  if (s.cvMode === 'design') rows.push(['표지 디자인', opt('cover')]);
+  if (s.msMode === 'layout') rows.push(['내지 디자인', opt('layout')]);
+  const supply = rows.reduce((a, r) => a + r[1], 0), vat = Math.round(supply * 0.1);
+  return { rows, supply, vat, amount: supply + vat };
+}
+function orderOut(o) {
+  let va = null; try { va = o.vbank ? JSON.parse(o.vbank) : null; } catch (e) { }
+  return { orderId: o.order_id, orderName: o.order_name, amount: o.amount, supply: o.supply, vat: o.vat, status: o.status, method: o.method || '', approvedAt: o.approved_at || '', receipt: o.receipt_url || '', vbank: va, createdAt: o.created_at };
+}
+async function payOrder(req, env, me) {
+  if (!me) throw new HttpError(401, '로그인한 뒤 결제할 수 있습니다.');
+  const b = await readBody(req), s = b.spec || {};
+  const q = quoteOf(s);
+  const title = clean(s.title, 80), author = clean(s.author, 40);
+  if (!title || !author) throw new HttpError(400, '도서 제목과 저자명을 확인해 주세요.');
+  const d = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10).replace(/-/g, '');
+  const orderId = 'STB' + d + '-' + hex(crypto.getRandomValues(new Uint8Array(6)));
+  const orderName = ('셀더북 출판 · ' + title).slice(0, 100);
+  const spec = JSON.stringify({ ...s, title, author }).slice(0, 20000);
+  await env.DB.prepare('INSERT INTO pay_orders(order_id, member_id, kind, order_name, supply, vat, amount, spec, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(orderId, me.id, 'publish', orderName, q.supply, q.vat, q.amount, spec, 'READY', nowIso()).run();
+  const customerKey = 'stb_' + (await sha256('customer:' + me.id)).slice(0, 40);
+  return json({ orderId, orderName, amount: q.amount, supply: q.supply, vat: q.vat, rows: q.rows, clientKey: tossClientKey(env), customerKey, customerName: me.name, customerEmail: me.email });
+}
+async function saveToss(env, orderId, t) {
+  const va = t.virtualAccount ? JSON.stringify({ bank: BANKS[+t.virtualAccount.bankCode] || t.virtualAccount.bankCode, account: t.virtualAccount.accountNumber, holder: t.virtualAccount.customerName || '', due: t.virtualAccount.dueDate || '' }) : null;
+  const canceled = Math.max(0, (t.totalAmount || 0) - (t.balanceAmount ?? t.totalAmount ?? 0));
+  await env.DB.prepare('UPDATE pay_orders SET status = ?, payment_key = ?, method = ?, approved_at = ?, receipt_url = ?, vbank = COALESCE(?, vbank), canceled_amount = ?, updated_at = ? WHERE order_id = ?')
+    .bind(t.status || 'UNKNOWN', t.paymentKey || null, t.method || null, t.approvedAt || null, (t.receipt && t.receipt.url) || null, va, canceled, nowIso(), orderId).run();
+}
+async function payConfirm(req, env, me) {
+  if (!me) throw new HttpError(401, '로그인한 뒤 결제를 확인할 수 있습니다.');
+  const b = await readBody(req);
+  const paymentKey = String(b.paymentKey || ''), orderId = String(b.orderId || ''), amount = Number(b.amount);
+  if (!/^[\w-]{6,200}$/.test(paymentKey) || !/^STB\d{8}-[a-f0-9]{12}$/.test(orderId)) throw new HttpError(400, '결제 정보가 올바르지 않습니다.');
+  const find = () => env.DB.prepare('SELECT * FROM pay_orders WHERE order_id = ? AND member_id = ?').bind(orderId, me.id).first();
+  const o = await find();
+  if (!o) throw new HttpError(404, '주문을 찾을 수 없습니다.');
+  if (o.status !== 'READY' && o.status !== 'FAILED') return json({ order: orderOut(o) });
+  if (o.amount !== amount) {
+    await env.DB.prepare('UPDATE pay_orders SET status = ?, fail_msg = ?, updated_at = ? WHERE order_id = ?').bind('FAILED', 'amount mismatch ' + amount, nowIso(), orderId).run();
+    throw new HttpError(400, '결제 금액이 주문 금액과 달라 승인하지 않았습니다. 카드에서 돈은 빠져나가지 않습니다.');
+  }
+  const r = await fetch(TOSS_API + '/confirm', { method: 'POST', headers: { Authorization: tossAuth(env), 'Content-Type': 'application/json', 'Idempotency-Key': paymentKey }, body: JSON.stringify({ paymentKey, orderId, amount }) });
+  const t = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    await env.DB.prepare('UPDATE pay_orders SET status = ?, fail_msg = ?, updated_at = ? WHERE order_id = ?').bind('FAILED', String(t.code || r.status) + ' ' + String(t.message || ''), nowIso(), orderId).run();
+    throw new HttpError(400, t.message || '결제를 승인하지 못했습니다. 잠시 뒤 다시 시도해 주세요.');
+  }
+  await saveToss(env, orderId, t);
+  return json({ order: orderOut(await find()) });
+}
+// 상태 변경 알림(웹훅): 본문은 믿지 않고 토스에 주문을 다시 조회해 반영한다
+async function payWebhook(req, env) {
+  const b = await readBody(req);
+  const orderId = String((b.data && b.data.orderId) || b.orderId || '');
+  if (!/^STB\d{8}-[a-f0-9]{12}$/.test(orderId)) return json({ ok: true });
+  const o = await env.DB.prepare('SELECT order_id FROM pay_orders WHERE order_id = ?').bind(orderId).first();
+  if (!o) return json({ ok: true });
+  const r = await fetch(TOSS_API + '/orders/' + encodeURIComponent(orderId), { headers: { Authorization: tossAuth(env) } });
+  if (r.ok) await saveToss(env, orderId, await r.json());
+  return json({ ok: true });
+}
+async function payList(env, me, url) {
+  if (!me) throw new HttpError(401, '로그인이 필요합니다.');
+  const all = url.searchParams.get('all') === '1' && isAdmin(env, me.email);
+  const rows = all
+    ? await env.DB.prepare("SELECT * FROM pay_orders WHERE status != 'READY' ORDER BY created_at DESC LIMIT 200").all()
+    : await env.DB.prepare("SELECT * FROM pay_orders WHERE member_id = ? AND status != 'READY' ORDER BY created_at DESC LIMIT 100").bind(me.id).all();
+  return json({ orders: (rows.results || []).map(orderOut) });
+}
+
 async function handleApi(req, env, url) {
   const p = url.pathname, method = req.method;
   if (p.startsWith('/api/gx/')) return gxHandle(req, env, url);
@@ -569,6 +668,10 @@ async function handleApi(req, env, url) {
   }
   if ((m = p.match(/^\/api\/boards\/(\w+)\/(\d+)\/replies$/)) && BOARDS.includes(m[1]) && method === 'POST') return createReply(req, env, m[1], +m[2], me);
   if ((m = p.match(/^\/api\/img\/(\d+)$/)) && method === 'GET') return serveImg(env, +m[1], me);
+  if (p === '/api/pay/order' && method === 'POST') return payOrder(req, env, me);
+  if (p === '/api/pay/confirm' && method === 'POST') return payConfirm(req, env, me);
+  if (p === '/api/pay/webhook' && method === 'POST') return payWebhook(req, env);
+  if (p === '/api/pay/orders' && method === 'GET') return payList(env, me, url);
   if (p === '/api/cover/design' && method === 'POST') return coverDesign(req, env, me);
   if (p === '/api/inquiries') {
     if (method === 'GET') return listInquiries(env, me);
