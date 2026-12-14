@@ -238,5 +238,69 @@
    "isbn-application-2.jpg": "봉랍으로 봉투를 봉하는 손과 책, 열쇠를 그린 그림",
    "isbn-application-3.jpg": "밤바다 위 책으로 쌓은 등대를 그린 그림"
   }
+ },
+ {
+  "slug": "isbn-barcode",
+  "md": "tools/knowhow/src/17_ISBN바코드.md",
+  "date": "2026-12-15",
+  "desc": "뒤표지 ISBN 바코드의 13자리와 부가기호 다섯 자리를 차례로 읽는 법, 체크기호 계산, 부가기호 예시, 바코드 크기·위치·색상 기준과 인쇄 전 점검 순서를 정리했습니다.",
+  "thumb": "isbn-barcode-1.jpg",
+  "imgs": [
+   "isbn-barcode-2.jpg",
+   "isbn-barcode-3.jpg"
+  ],
+  "alt": {
+   "isbn-barcode-1.jpg": "서점 계산대에서 두 사람이 책 뒤표지를 함께 살펴보는 색연필 그림",
+   "isbn-barcode-2.jpg": "기둥 그림자가 물 위에 막대처럼 줄지어 비친 건물과 수영장 색연필 그림",
+   "isbn-barcode-3.jpg": "남색 양장본 뒤표지를 든 손과 색 견본 카드, 확대경 그림"
+  }
+ },
+ {
+  "slug": "book-interior-design",
+  "md": "tools/knowhow/src/18_내지디자인.md",
+  "date": "2026-12-15",
+  "desc": "내지 디자인에서 정해야 할 본문 서체·글자 크기·줄 간격, 안쪽 여백, 쪽 번호와 간지 위치, 넘어간 한 줄 처리, 워드·한글로 직접 조판할 때 자주 하는 실수와 맡기기 전 준비물을 정리했습니다.",
+  "thumb": "book-interior-design-1.jpg",
+  "imgs": [
+   "book-interior-design-2.jpg",
+   "book-interior-design-3.jpg"
+  ],
+  "alt": {
+   "book-interior-design-1.jpg": "작업대에 펼친 책 면을 내려다보며 고민하는 사람을 그린 연필 드로잉",
+   "book-interior-design-2.jpg": "두 손으로 펼쳐 든 빈 책을 그린 그림",
+   "book-interior-design-3.jpg": "긴 복도에 빛이 들고 붉은 리본이 날리는 그림"
+  }
+ },
+ {
+  "slug": "book-subheadings",
+  "md": "tools/knowhow/src/19_소제목.md",
+  "date": "2026-12-15",
+  "desc": "책 소제목을 질문형·결론형·숫자형·장면형으로 짓는 법, 피해야 할 소제목, 목차로 모아 순서·반복·균형을 확인하는 법과 고친 뒤 점검할 여섯 가지를 예시와 함께 정리했습니다.",
+  "thumb": "book-subheadings-1.jpg",
+  "imgs": [
+   "book-subheadings-2.jpg",
+   "book-subheadings-3.jpg"
+  ],
+  "alt": {
+   "book-subheadings-1.jpg": "벽 가득 붙은 색 카드를 바라보며 고민하는 사람을 그린 종이 공예풍 그림",
+   "book-subheadings-2.jpg": "계단식 언덕길이 정자로 이어지는 종이 공예풍 풍경",
+   "book-subheadings-3.jpg": "색 카드를 한 장씩 늘어놓는 두 손을 그린 종이 공예풍 그림"
+  }
+ },
+ {
+  "slug": "book-page-count",
+  "md": "tools/knowhow/src/20_책쪽수.md",
+  "date": "2026-12-15",
+  "desc": "장르별 책 쪽수, A4 원고 한 장이 책 몇 쪽이 되는지, 200자 원고지 매수 계산, 쪽수가 적거나 많을 때 생기는 일, 4의 배수로 끝나는 이유와 쪽수 조절법을 계산 예와 함께 정리했습니다.",
+  "thumb": "book-page-count-1.jpg",
+  "imgs": [
+   "book-page-count-2.jpg",
+   "book-page-count-3.jpg"
+  ],
+  "alt": {
+   "book-page-count-1.jpg": "창가 작업실에서 원고 더미 옆에 책을 내려놓는 사람을 그린 유화풍 그림",
+   "book-page-count-2.jpg": "펼친 책에서 종이가 하늘로 날아오르는 정원 테라스 그림",
+   "book-page-count-3.jpg": "끈으로 묶은 종이 묶음 옆에서 종이를 반으로 접는 손 그림"
+  }
  }
 ]
