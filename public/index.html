@@ -710,7 +710,7 @@ const up100=n=>Math.ceil(n/100)*100;
 const S={get(k,d){try{const v=localStorage.getItem('stb_'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('stb_'+k,JSON.stringify(v))}catch(e){}}};
 const MAILRE=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 let API=false,ME=null,RESET='',GJOIN='',GERRC='',PAYQ=null;
-const PUBSLUG=(location.pathname.match(/^\/@([a-z0-9-]{3,30})\/?$/)||[])[1]||'';
+const PUBSLUG=(((()=>{try{return decodeURIComponent(location.pathname).toLowerCase()}catch(e){return ''}})()).match(/^\/@([a-z0-9-]{3,30})\/?$/)||[])[1]||'';
 try{const q=new URLSearchParams(location.search),rt=q.get('reset'),gj=q.get('gjoin'),ge=q.get('gerr');if(rt&&/^[a-f0-9]{64}$/.test(rt))RESET=rt;if(gj&&/^[a-f0-9]{64}$/.test(gj))GJOIN=gj;if(ge&&/^\w{1,12}$/.test(ge))GERRC=ge;
   const py=q.get('pay');if(py==='ok'||py==='fail'){PAYQ={pay:py};['paymentKey','orderId','amount','code','message'].forEach(k=>{const v=q.get(k);if(v)PAYQ[k]=v.slice(0,300)})}
   if(rt||gj||ge||py)history.replaceState(null,'',location.pathname+location.hash)}catch(e){}

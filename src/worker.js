@@ -831,7 +831,7 @@ export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     // 공개 서점 sellthebook.net/@주소 는 같은 화면(index.html)을 내보내고 화면에서 서점을 그린다
-    if (/^\/@[a-z0-9-]{3,30}\/?$/.test(url.pathname)) return env.ASSETS.fetch(new Request(new URL('/', url), req));
+    if (/^\/(?:@|%40)[a-z0-9-]{3,30}\/?$/i.test(url.pathname)) return env.ASSETS.fetch(new Request(new URL('/', url), req));
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
     try { return await handleApi(req, env, url); }
     catch (e) {
