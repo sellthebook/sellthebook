@@ -747,15 +747,16 @@ async function storeOrder(env, me, s) {
   if (!(qty >= 10 && qty <= 1000)) throw new HttpError(400, '10권부터 1,000권까지 주문할 수 있습니다.');
   const sh = s.ship || {}, ship = { name: clean(sh.name, 30), tel: clean(sh.tel, 20), addr: clean(sh.addr, 200), memo: clean(sh.memo, 200) };
   if (!ship.name || !ship.addr || !/^[0-9+\-\s()]{9,20}$/.test(ship.tel)) throw new HttpError(400, '받는 분, 연락처, 받는 주소를 확인해 주세요.');
-  const amount = book.price * qty;
+  // 정가에 부가세가 포함된 것으로 본다: 결제 금액은 정가 × 수량, 그 안의 부가세는 1/11
+  const amount = book.price * qty, vat = Math.round(amount / 11), supply = amount - vat;
   const d = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10).replace(/-/g, '');
   const orderId = 'STB' + d + '-' + hex(crypto.getRandomValues(new Uint8Array(6)));
   const orderName = ('셀더북 도서 · ' + book.title + ' ' + qty + '권').slice(0, 100);
   const spec = JSON.stringify({ kind: 'store', slug: st.slug, authorId: st.member_id, bookId: book.id, title: book.title, author: book.author, price: book.price, qty, ship });
   await env.DB.prepare('INSERT INTO pay_orders(order_id, member_id, kind, order_name, supply, vat, amount, spec, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-    .bind(orderId, me.id, 'store', orderName, amount, 0, amount, spec, 'READY', nowIso()).run();
+    .bind(orderId, me.id, 'store', orderName, supply, vat, amount, spec, 'READY', nowIso()).run();
   const customerKey = 'stb_' + (await sha256('customer:' + me.id)).slice(0, 40);
-  return json({ orderId, orderName, amount, supply: amount, vat: 0, taxFree: true, rows: [[book.title + ' (1권 ' + book.price.toLocaleString('ko-KR') + '원 × ' + qty + '권)', amount]], clientKey: tossClientKey(env), customerKey, customerName: me.name, customerEmail: me.email });
+  return json({ orderId, orderName, amount, supply, vat, vatIncluded: true, rows: [[book.title + ' (1권 ' + book.price.toLocaleString('ko-KR') + '원 × ' + qty + '권)', amount]], clientKey: tossClientKey(env), customerKey, customerName: me.name, customerEmail: me.email });
 }
 // 저자가 보는 내 서점 주문 (구매자 개인정보는 넣지 않는다)
 async function myStoreOrders(env, me) {
