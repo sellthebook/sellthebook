@@ -571,6 +571,19 @@ function quoteOf(s) {
   const supply = rows.reduce((a, r) => a + r[1], 0), vat = Math.round(supply * 0.1);
   return { rows, supply, vat, amount: supply + vat };
 }
+const SVC = { edit: '휴먼터치 편집기획', cover: '표지 디자인', layout: '내지 디자인' };
+function serviceQuote(s) {
+  const svc = s.svc;
+  if (!SVC[svc]) throw new HttpError(400, '신청할 작업을 다시 골라 주세요.');
+  let pages = 0;
+  if (svc !== 'cover') {
+    pages = Math.round(+s.pages);
+    if (!(pages >= 24 && pages <= 800)) throw new HttpError(400, '원고 면수는 24쪽에서 800쪽 사이로 입력해 주세요.');
+  }
+  const price = svc === 'cover' ? PAY_PRICE.opt.cover : Math.ceil(PAY_PRICE.opt[svc] * pages / PAY_PRICE.basePages / 1000) * 1000;
+  const vat = Math.round(price * 0.1);
+  return { name: SVC[svc], rows: [[SVC[svc] + (pages ? ' (' + pages + '쪽)' : ''), price]], supply: price, vat, amount: price + vat };
+}
 function orderOut(o) {
   let va = null; try { va = o.vbank ? JSON.parse(o.vbank) : null; } catch (e) { }
   return { orderId: o.order_id, orderName: o.order_name, amount: o.amount, supply: o.supply, vat: o.vat, status: o.status, method: o.method || '', approvedAt: o.approved_at || '', receipt: o.receipt_url || '', vbank: va, createdAt: o.created_at };
@@ -578,15 +591,16 @@ function orderOut(o) {
 async function payOrder(req, env, me) {
   if (!me) throw new HttpError(401, '로그인한 뒤 결제할 수 있습니다.');
   const b = await readBody(req), s = b.spec || {};
-  const q = quoteOf(s);
+  const service = s.kind === 'service';
+  const q = service ? serviceQuote(s) : quoteOf(s);
   const title = clean(s.title, 80), author = clean(s.author, 40);
-  if (!title || !author) throw new HttpError(400, '도서 제목과 저자명을 확인해 주세요.');
+  if (!title || (!service && !author)) throw new HttpError(400, service ? '도서 제목을 입력해 주세요.' : '도서 제목과 저자명을 확인해 주세요.');
   const d = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10).replace(/-/g, '');
   const orderId = 'STB' + d + '-' + hex(crypto.getRandomValues(new Uint8Array(6)));
-  const orderName = ('셀더북 출판 · ' + title).slice(0, 100);
-  const spec = JSON.stringify({ ...s, title, author }).slice(0, 20000);
+  const orderName = ((service ? '셀더북 ' + q.name : '셀더북 출판') + ' · ' + title).slice(0, 100);
+  const spec = JSON.stringify(service ? { kind: 'service', svc: s.svc, title, pages: s.svc === 'cover' ? 0 : Math.round(+s.pages), due: clean(s.due, 20), msg: clean(s.msg, 2000) } : { ...s, title, author }).slice(0, 20000);
   await env.DB.prepare('INSERT INTO pay_orders(order_id, member_id, kind, order_name, supply, vat, amount, spec, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-    .bind(orderId, me.id, 'publish', orderName, q.supply, q.vat, q.amount, spec, 'READY', nowIso()).run();
+    .bind(orderId, me.id, service ? 'service' : 'publish', orderName, q.supply, q.vat, q.amount, spec, 'READY', nowIso()).run();
   const customerKey = 'stb_' + (await sha256('customer:' + me.id)).slice(0, 40);
   return json({ orderId, orderName, amount: q.amount, supply: q.supply, vat: q.vat, rows: q.rows, clientKey: tossClientKey(env), customerKey, customerName: me.name, customerEmail: me.email });
 }
@@ -595,6 +609,21 @@ async function saveToss(env, orderId, t) {
   const canceled = Math.max(0, (t.totalAmount || 0) - (t.balanceAmount ?? t.totalAmount ?? 0));
   await env.DB.prepare('UPDATE pay_orders SET status = ?, payment_key = ?, method = ?, approved_at = ?, receipt_url = ?, vbank = COALESCE(?, vbank), canceled_amount = ?, updated_at = ? WHERE order_id = ?')
     .bind(t.status || 'UNKNOWN', t.paymentKey || null, t.method || null, t.approvedAt || null, (t.receipt && t.receipt.url) || null, va, canceled, nowIso(), orderId).run();
+}
+// 결제가 끝나거나 가상계좌가 발급되면 편집팀(ADMIN_EMAILS)에 알린다
+async function notifyPaid(env, orderId) {
+  try {
+    const o = await env.DB.prepare('SELECT p.*, m.name AS m_name, m.email AS m_email FROM pay_orders p JOIN members m ON m.id = p.member_id WHERE p.order_id = ?').bind(orderId).first();
+    if (!o || (o.status !== 'DONE' && o.status !== 'WAITING_FOR_DEPOSIT')) return;
+    let s = {}; try { s = JSON.parse(o.spec); } catch (e) { }
+    const lines = o.kind === 'service'
+      ? ['작업: ' + (SVC[s.svc] || s.svc), '도서: ' + s.title, s.pages ? '원고 면수: ' + s.pages + '쪽' : '', s.due ? '희망 완료일: ' + s.due : '', s.msg ? '요청 사항: ' + s.msg : '']
+      : ['도서: ' + s.title + ' / 저자 ' + s.author, '사양: ' + (s.color === 'color' ? '4도 컬러' : '1도 흑백') + ' · ' + s.pages + '쪽 · ' + s.qty + '권', '휴먼터치: ' + (s.touch === 'edit' ? '편집기획(유료)' : '기본 검토'), '표지: ' + (s.cvMode === 'design' ? '디자인 맡김' : s.cvMode === 'up' ? '직접 제작' : '무료 템플릿·AI 시안'), '본문: ' + (s.msMode === 'layout' ? '내지 디자인 맡김' : s.msMode === 'auto' ? 'AI 자동 조판' : '본문 PDF')];
+    const head = o.status === 'DONE' ? '결제가 완료되었습니다.' : '가상계좌가 발급되었습니다. 입금되면 결제가 완료됩니다.';
+    const text = [head, '', '주문번호: ' + o.order_id, '주문명: ' + o.order_name, '금액: ' + o.amount.toLocaleString('ko-KR') + '원 (부가세 포함)', '결제 수단: ' + (o.method || ''), '회원: ' + o.m_name + ' <' + o.m_email + '>', '', ...lines.filter(Boolean)].join('\n');
+    const html = '<pre style="font-family:Apple SD Gothic Neo,Malgun Gothic,sans-serif;font-size:14px;line-height:1.7;white-space:pre-wrap">' + text.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])) + '</pre>';
+    for (const to of adminSet(env)) await env.EMAIL.send({ to, from: MAIL_FROM, subject: '[셀더북 결제] ' + o.order_name + ' · ' + o.amount.toLocaleString('ko-KR') + '원', text, html });
+  } catch (e) { console.error('notifyPaid', e); }
 }
 async function payConfirm(req, env, me) {
   if (!me) throw new HttpError(401, '로그인한 뒤 결제를 확인할 수 있습니다.');
@@ -616,6 +645,7 @@ async function payConfirm(req, env, me) {
     throw new HttpError(400, t.message || '결제를 승인하지 못했습니다. 잠시 뒤 다시 시도해 주세요.');
   }
   await saveToss(env, orderId, t);
+  await notifyPaid(env, orderId);
   return json({ order: orderOut(await find()) });
 }
 // 상태 변경 알림(웹훅): 본문은 믿지 않고 토스에 주문을 다시 조회해 반영한다
@@ -623,10 +653,14 @@ async function payWebhook(req, env) {
   const b = await readBody(req);
   const orderId = String((b.data && b.data.orderId) || b.orderId || '');
   if (!/^STB\d{8}-[a-f0-9]{12}$/.test(orderId)) return json({ ok: true });
-  const o = await env.DB.prepare('SELECT order_id FROM pay_orders WHERE order_id = ?').bind(orderId).first();
+  const o = await env.DB.prepare('SELECT order_id, status FROM pay_orders WHERE order_id = ?').bind(orderId).first();
   if (!o) return json({ ok: true });
   const r = await fetch(TOSS_API + '/orders/' + encodeURIComponent(orderId), { headers: { Authorization: tossAuth(env) } });
-  if (r.ok) await saveToss(env, orderId, await r.json());
+  if (r.ok) {
+    const t = await r.json();
+    await saveToss(env, orderId, t);
+    if (t.status === 'DONE' && o.status === 'WAITING_FOR_DEPOSIT') await notifyPaid(env, orderId);
+  }
   return json({ ok: true });
 }
 async function payList(env, me, url) {

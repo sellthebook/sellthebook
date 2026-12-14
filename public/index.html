@@ -883,11 +883,32 @@ $('#homeFaq').innerHTML=HOMEFAQ.map(i=>'<a href="#guide" data-faq="'+FAQ[i].c+'"
 document.addEventListener('click',e=>{const h=e.target.closest('[data-case]');if(h){const i=+h.dataset.case;caseOpen=caseOpen===i?-1:i;renderHelp();return}const a=e.target.closest('[data-faq]');if(a){faqC=a.dataset.faq;if(location.hash==='#guide')renderFaq();else location.hash='guide'}});
 
 /* ---- 편집·디자인 ---- */
-$('#coreItems').innerHTML=CORE.map(c=>'<div class="card"><span class="chip" style="align-self:flex-start">'+(c.k==='edit'?'휴먼터치':'디자인')+'</span><h3 style="margin-top:12px">'+c.t+'</h3><span class="won">'+won(C.opt[c.k])+'</span><span class="note">'+c.u+'</span><ul>'+c.li.map(l=>'<li>'+l+'</li>').join('')+'</ul><button class="btn p" type="button" data-req="'+c.t+'" data-price="'+won(C.opt[c.k])+' ('+c.u+')" style="margin-top:auto;align-self:flex-start">신청하기</button></div>').join('');
+$('#coreItems').innerHTML=CORE.map(c=>'<div class="card"><span class="chip" style="align-self:flex-start">'+(c.k==='edit'?'휴먼터치':'디자인')+'</span><h3 style="margin-top:12px">'+c.t+'</h3><span class="won">'+won(C.opt[c.k])+'</span><span class="note">'+c.u+'</span><ul>'+c.li.map(l=>'<li>'+l+'</li>').join('')+'</ul><button class="btn p" type="button" data-req="'+c.t+'" data-k="'+c.k+'" data-price="'+won(C.opt[c.k])+' ('+c.u+')" style="margin-top:auto;align-self:flex-start">신청하기</button></div>').join('');
 $('#etcItems').innerHTML=ETC.map(x=>'<div class="card"><h3>'+x.t+'</h3><p class="muted">'+x.d+'</p><button class="btn" type="button" data-req="'+x.t+'" data-price="견적 상담">견적 문의</button></div>').join('');
-document.addEventListener('click',e=>{const b=e.target.closest('[data-req]');if(!b)return;const t=b.dataset.req,p=b.dataset.price;
-  modal('<h2 id="mdT">'+esc(t)+'</h2><p class="muted" style="margin:0">OHK 편집팀 · <b style="color:var(--ink)">'+esc(p)+'</b></p><form onsubmit="return false"><label class="f" for="oBook">도서 제목·분량</label><input id="oBook" placeholder="예: 에세이, 약 220쪽"><label class="f" for="oDue">희망 완료일</label><input id="oDue" type="date"><label class="f" for="oMsg">요청 사항</label><textarea id="oMsg" rows="3"></textarea><p class="note">결제는 PG 연동 후 작동합니다.</p><button class="btn p" type="button" id="oGo" style="width:100%">신청하기</button></form>');
-  $('#oGo').addEventListener('click',()=>{const o=S.get('orders',[]);o.unshift({t,s:'OHK 편집팀',d:today()});S.set('orders',o);closeM();location.hash='requests'})});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-req]');if(!b)return;const t=b.dataset.req,p=b.dataset.price,k=b.dataset.k||'';
+  if(k){svcOpen(k,t);return}
+  modal('<h2 id="mdT">'+esc(t)+'</h2><p class="muted" style="margin:0">OHK 편집팀 · <b style="color:var(--ink)">'+esc(p)+'</b></p><form onsubmit="return false"><label class="f" for="oBook">도서 제목·분량</label><input id="oBook" placeholder="예: 에세이, 약 220쪽"><label class="f" for="oDue">희망 완료일</label><input id="oDue" type="date"><label class="f" for="oMsg">요청 사항</label><textarea id="oMsg" rows="3"></textarea><p class="err" id="oErr" role="alert"></p><p class="note">편집팀이 내용을 확인하고 가입하신 이메일로 견적을 안내합니다.</p><button class="btn p" type="button" id="oGo" style="width:100%">견적 문의하기</button></form>');
+  $('#oGo').addEventListener('click',()=>{const bk=$('#oBook').value.trim(),due=$('#oDue').value,msg=$('#oMsg').value.trim(),er=$('#oErr');
+    if(!bk){er.textContent='도서 제목과 분량을 입력해 주세요.';return}
+    const done=()=>{const o=S.get('orders',[]);o.unshift({t:t+' · '+bk,s:'OHK 편집팀',d:today(),st:'견적 문의'});S.set('orders',o);closeM();location.hash='requests'};
+    if(!API){done();return}
+    if(!getMember()){er.textContent='로그인한 뒤 문의할 수 있습니다.';return}
+    $('#oGo').disabled=true;api('/inquiries',{category:'기타',title:t+' 견적 문의 · '+bk.slice(0,40),body:'도서 제목·분량: '+bk+'\n희망 완료일: '+(due||'미정')+'\n요청 사항: '+(msg||'없음')}).then(done).catch(x=>{er.textContent=x.message;$('#oGo').disabled=false})})});
+/* 편집·디자인 단독 의뢰: 면수로 금액을 계산하고 바로 결제한다 (표지 디자인은 정액) */
+function svcOpen(k,t){const cover=k==='cover';
+  modal('<h2 id="mdT">'+esc(t)+'</h2><p class="muted" style="margin:0">OHK 편집팀 · '+(cover?'앞·뒤표지·책등 정액':'250쪽 기준가를 원고 면수에 비례해 계산')+'</p><form onsubmit="return false"><label class="f" for="oTitle">도서 제목</label><input id="oTitle" maxlength="80" placeholder="예: 나의 첫 번째 책">'+(cover?'':'<label class="f" for="oPages">원고 면수 <small class="note">책으로 만들었을 때의 예상 쪽수</small></label><input id="oPages" type="number" min="24" max="800" step="1" inputmode="numeric" placeholder="예: 220">')+'<label class="f" for="oDue">희망 완료일</label><input id="oDue" type="date"><label class="f" for="oMsg">요청 사항</label><textarea id="oMsg" rows="3"></textarea><dl class="paysum" id="oSum"></dl><p class="err" id="oErr" role="alert"></p><button class="btn p" type="button" id="oGo" style="width:100%">'+(API?'결제하고 신청':'신청하기')+'</button><p class="note" style="margin-bottom:0">'+(cover?'':'실제 원고 분량이 입력한 면수와 크게 다르면 편집팀이 차액을 안내합니다. ')+'결제 후 편집팀이 가입하신 이메일로 연락드려 원고를 받고 일정을 정합니다.</p></form>');
+  const pg=()=>cover?0:Math.round(+($('#oPages').value||0)),ok=()=>cover||(pg()>=24&&pg()<=800);
+  const sum=()=>{const el=$('#oSum');if(!ok()){el.innerHTML='<dt>결제 금액</dt><dd>면수를 입력하면 계산됩니다</dd>';return}const s=optOf(k,pg()),v=Math.round(s*.1);el.innerHTML='<dt>'+esc(t)+(cover?'':' ('+pg()+'쪽)')+'</dt><dd>'+won(s)+'</dd><dt>부가세 (10%)</dt><dd>'+won(v)+'</dd><dt class="tot">결제 금액</dt><dd class="tot">'+won(s+v)+'</dd>'};sum();
+  if(!cover)$('#oPages').addEventListener('input',sum);
+  $('#oGo').addEventListener('click',async()=>{const er=$('#oErr'),title=$('#oTitle').value.trim();er.textContent='';
+    if(!title){er.textContent='도서 제목을 입력해 주세요.';return}
+    if(!ok()){er.textContent='원고 면수를 24쪽에서 800쪽 사이로 입력해 주세요.';return}
+    const req={k,t,title,pages:pg(),due:$('#oDue').value,msg:$('#oMsg').value.trim()};
+    if(!API){const o=S.get('orders',[]);o.unshift({t:t+' · '+title,s:'OHK 편집팀',d:today()});S.set('orders',o);closeM();location.hash='requests';return}
+    if(!getMember()){er.textContent='로그인한 뒤 신청할 수 있습니다.';return}
+    const b=$('#oGo');b.disabled=true;let o;
+    try{o=await api('/pay/order',{spec:{kind:'service',svc:k,title,pages:req.pages,due:req.due,msg:req.msg}})}catch(x){er.textContent=x.message;b.disabled=false;return}
+    payOpen(o,{kind:'service',req})})}
 
 /* ---- 요금 계산 ---- */
 function est(){let p=Math.min(800,Math.max(24,Math.round(+$('#xPages').value||250)));if(p%2)p++;const q=Math.max(C.minQty,Math.round(+$('#xQty').value||C.minQty));
@@ -1153,7 +1174,7 @@ $('#bNext').addEventListener('click',()=>{
 /* 신청 기록(내 출판 현황·맡긴 작업). 결제를 거친 신청이면 pay에 승인된 주문 정보가 들어온다 */
 function applyDone(w,pay){const r=calc(w),rv=S.get('reviews',[]),wait=pay&&pay.status==='WAITING_FOR_DEPOSIT';
   rv.unshift({id:Date.now(),a:w.author,price:r.price,pages:w.pages,size:r.sz.name,color:w.color,tpl:w.tpl,cv:w.cvMode==='free'?{v:w.aiv||tplVariant(w.tpl),spine:r.spine,isbn:w.isbn,confirmed:today()}:null,t:w.title,k:'종이책',d:today(),spec:r.sz.name+' · '+w.pages+'쪽 · '+r.k.qty+'권'+(w.ebook?' + 전자책':'')+' · '+(pay?(wait?'입금 대기 ':'결제 ')+won(pay.amount)+' (부가세 포함)':won(r.k.total)),pay:pay?{id:pay.orderId,amount:pay.amount,status:pay.status}:null,st:wait?'입금 대기':w.touch==='edit'?'편집기획 진행':'기본 검토 중'});S.set('reviews',rv);
-  if(w.touch==='edit'||w.cvMode==='design'||w.msMode==='layout'){const o=S.get('orders',[]);[[w.touch==='edit','휴먼터치 편집기획'],[w.cvMode==='design','표지 디자인'],[w.msMode==='layout','내지 디자인']].forEach(([on,t])=>{if(on)o.unshift({t:t+' · '+w.title,s:'OHK 편집팀',d:today()})});S.set('orders',o)}
+  if(w.touch==='edit'||w.cvMode==='design'||w.msMode==='layout'){const o=S.get('orders',[]);[[w.touch==='edit','휴먼터치 편집기획'],[w.cvMode==='design','표지 디자인'],[w.msMode==='layout','내지 디자인']].forEach(([on,t])=>{if(on)o.unshift({t:t+' · '+w.title,s:'OHK 편집팀',d:today(),pay:pay?{id:pay.orderId,status:pay.status,inc:1}:null})});S.set('orders',o)}
   if(w.id)S.set('drafts',S.get('drafts',[]).filter(x=>x.id!==w.id))}
 /* ---- 결제 (토스페이먼츠 결제위젯) ----
    서버가 사양으로 금액을 다시 계산해 주문을 만든 뒤 결제위젯을 띄운다.
@@ -1165,7 +1186,8 @@ const payMsg=x=>x&&x.code==='USER_CANCEL'?'결제를 마치지 않았습니다. 
 async function payStart(){const b=$('#bNext'),er=$('#wzErr');er.textContent='';b.disabled=true;let o;
   try{o=await api('/pay/order',{spec:{title:W.title,author:W.author,color:W.color,pages:W.pages,qty:calc(W).k.qty,touch:W.touch,cvMode:W.cvMode,msMode:W.msMode,size:W.size,cover:W.cover,wing:W.wing,isbn:W.isbn,price:calc(W).price,own:W.own,ext:W.ext&&W.isbn,ebook:W.ebook}})}
   catch(x){er.textContent=x.message;b.disabled=false;return}
-  b.disabled=false;S.set('pay_pending',{orderId:o.orderId,w:{...W},at:Date.now()});
+  b.disabled=false;payOpen(o,{kind:'publish',w:{...W}})}
+async function payOpen(o,pend){S.set('pay_pending',{...pend,orderId:o.orderId,at:Date.now()});
   modal('<h2 id="mdT">결제</h2><p class="note" style="margin-top:0">'+esc(o.orderName)+'</p><dl class="paysum">'+o.rows.map(r=>'<dt>'+esc(r[0])+'</dt><dd>'+won(r[1])+'</dd>').join('')+'<dt>공급가액</dt><dd>'+won(o.supply)+'</dd><dt>부가세 (10%)</dt><dd>'+won(o.vat)+'</dd><dt class="tot">결제 금액</dt><dd class="tot">'+won(o.amount)+'</dd></dl><div id="payMethods"></div><div id="payAgree"></div><p class="err" id="payErr" role="alert"></p><button class="btn p" type="button" style="width:100%" id="payGo" disabled>'+won(o.amount)+' 결제하기</button><p class="note" style="text-align:center;margin-bottom:0">결제는 토스페이먼츠가 처리하며, 셀더북은 카드 번호를 받지 않습니다.</p>');
   try{await tossSdk();const wg=TossPayments(o.clientKey).widgets({customerKey:o.customerKey});await wg.setAmount({currency:'KRW',value:o.amount});
     await Promise.all([wg.renderPaymentMethods({selector:'#payMethods',variantKey:'DEFAULT'}),wg.renderAgreement({selector:'#payAgree',variantKey:'AGREEMENT'})]);
@@ -1174,16 +1196,18 @@ async function payStart(){const b=$('#bNext'),er=$('#wzErr');er.textContent='';b
       try{await wg.requestPayment({orderId:o.orderId,orderName:o.orderName,successUrl:location.origin+'/?pay=ok',failUrl:location.origin+'/?pay=fail',customerEmail:o.customerEmail,customerName:o.customerName})}
       catch(x){go.disabled=false;const e=$('#payErr');if(e)e.textContent=payMsg(x)}})}
   catch(x){const e=$('#payErr');if(e)e.textContent=payMsg(x)}}
-function payRestore(){const p=S.get('pay_pending',null);if(p&&p.w){W={...blank(),...p.w,step:STEPS.length};return true}return false}
+function payRestore(){const p=S.get('pay_pending',null);if(p&&p.kind!=='service'&&p.w){W={...blank(),...p.w,step:STEPS.length};return true}return false}
 function payReturn(q){
+  const pend=S.get('pay_pending',null),svc=pend&&pend.kind==='service';
+  if(q.pay==='fail'&&svc){location.hash='design';modal('<h2 id="mdT">결제가 완료되지 않았습니다</h2><p>'+esc(q.code==='PAY_PROCESS_CANCELED'||q.code==='USER_CANCEL'?'결제를 취소하셨습니다.':q.message||'결제 중 문제가 생겼습니다.')+'</p><p class="note">의뢰는 접수되지 않았습니다. 준비되면 편집·디자인 페이지에서 다시 신청해 주세요.</p>');return}
   if(q.pay==='fail'){const back=payRestore();location.hash=back?'new-paper':'progress';
     modal('<h2 id="mdT">결제가 완료되지 않았습니다</h2><p>'+esc(q.code==='PAY_PROCESS_CANCELED'||q.code==='USER_CANCEL'?'결제를 취소하셨습니다.':q.message||'결제 중 문제가 생겼습니다.')+'</p><p class="note">'+(back?'작성하신 신청 내용은 그대로 남아 있습니다. 마지막 단계에서 확인 항목에 다시 동의하고 결제하시면 됩니다.':'출판 신청을 처음부터 다시 진행해 주세요.')+'</p>');return}
-  location.hash='progress';modal('<h2 id="mdT">결제를 확인하고 있습니다</h2><p class="note">창을 닫지 말고 잠시 기다려 주세요.</p>');
+  location.hash=svc?'requests':'progress';modal('<h2 id="mdT">결제를 확인하고 있습니다</h2><p class="note">창을 닫지 말고 잠시 기다려 주세요.</p>');
   api('/pay/confirm',{paymentKey:q.paymentKey,orderId:q.orderId,amount:+q.amount}).then(j=>{const o=j.order,p=S.get('pay_pending',null);
-    if(p&&p.orderId===o.orderId){applyDone(p.w,o);S.set('pay_pending',null);route()}
+    if(p&&p.orderId===o.orderId){if(p.kind==='service'){const od=S.get('orders',[]);od.unshift({t:p.req.t+' · '+p.req.title,s:'OHK 편집팀',d:today(),pay:{id:o.orderId,amount:o.amount,status:o.status}});S.set('orders',od)}else applyDone(p.w,o);S.set('pay_pending',null);route()}
     const wait=o.status==='WAITING_FOR_DEPOSIT',va=o.vbank;
-    modal('<h2 id="mdT">'+(wait?'입금 계좌를 안내해 드립니다':'결제가 끝났습니다')+'</h2><dl class="paysum"><dt>주문번호</dt><dd>'+esc(o.orderId)+'</dd><dt>'+(wait?'입금할 금액':'결제 금액')+'</dt><dd>'+won(o.amount)+'</dd>'+(o.method?'<dt>결제 수단</dt><dd>'+esc(o.method)+'</dd>':'')+(wait&&va?'<dt>입금 계좌</dt><dd>'+esc(va.bank)+' '+esc(va.account)+'</dd>'+(va.due?'<dt>입금 기한</dt><dd>'+esc(va.due.slice(0,16).replace('T',' '))+'</dd>':''):'')+'</dl><p>'+(wait?'기한 안에 입금하시면 결제가 끝나고 기본 검토를 시작합니다.':'출판 신청이 접수되었습니다. 에디터의 기본 검토가 시작되면 이메일과 내 출판 현황으로 알려 드립니다.')+'</p>'+(o.receipt?'<p class="note"><a href="'+esc(o.receipt)+'" target="_blank" rel="noopener">결제 영수증 보기</a></p>':'')+'<button class="btn p" type="button" style="width:100%" data-close>확인</button>')})
-  .catch(x=>{const back=payRestore();if(back)location.hash='new-paper';
+    modal('<h2 id="mdT">'+(wait?'입금 계좌를 안내해 드립니다':'결제가 끝났습니다')+'</h2><dl class="paysum"><dt>주문번호</dt><dd>'+esc(o.orderId)+'</dd><dt>'+(wait?'입금할 금액':'결제 금액')+'</dt><dd>'+won(o.amount)+'</dd>'+(o.method?'<dt>결제 수단</dt><dd>'+esc(o.method)+'</dd>':'')+(wait&&va?'<dt>입금 계좌</dt><dd>'+esc(va.bank)+' '+esc(va.account)+'</dd>'+(va.due?'<dt>입금 기한</dt><dd>'+esc(va.due.slice(0,16).replace('T',' '))+'</dd>':''):'')+'</dl><p>'+(svc?(wait?'기한 안에 입금하시면 결제가 끝나고 의뢰가 접수됩니다.':'의뢰가 접수되었습니다. 편집팀이 가입하신 이메일로 연락드려 원고를 받고 일정을 정합니다.'):wait?'기한 안에 입금하시면 결제가 끝나고 기본 검토를 시작합니다.':'출판 신청이 접수되었습니다. 에디터의 기본 검토가 시작되면 이메일과 내 출판 현황으로 알려 드립니다.')+'</p>'+(o.receipt?'<p class="note"><a href="'+esc(o.receipt)+'" target="_blank" rel="noopener">결제 영수증 보기</a></p>':'')+'<button class="btn p" type="button" style="width:100%" data-close>확인</button>')})
+  .catch(x=>{const back=!svc&&payRestore();if(back)location.hash='new-paper';else if(svc)location.hash='design';
     modal('<h2 id="mdT">결제를 승인하지 못했습니다</h2><p>'+esc(x.message)+'</p><p class="note">승인되지 않은 결제는 청구되지 않습니다. 카드사 문자로 결제 알림을 받으셨다면 대표전화 1800-9386으로 알려 주세요.</p>')})}
 $('#bPrev').addEventListener('click',()=>{if(W.step>1){W.step--;wzRender()}});
 $('#bSave').addEventListener('click',()=>{const d=S.get('drafts',[]);if(!W.id)W.id=Date.now();const i=d.findIndex(x=>x.id===W.id);const c={...W,saved:today()};if(i>=0)d[i]=c;else d.unshift(c);S.set('drafts',d);counts();const b=$('#bSave');b.textContent='저장됨';setTimeout(()=>b.textContent='저장',1500)});
@@ -1196,7 +1220,7 @@ $('#tempList').addEventListener('click',e=>{const l=e.target.closest('[data-load
 function renderRev(){const r=S.get('reviews',[]);
   $('#revList').innerHTML=r.length?'<table class="stack"><thead><tr><th>신청일</th><th>구분</th><th>제목</th><th>사양</th><th>상태</th></tr></thead><tbody>'+r.map(x=>'<tr><td>'+esc(x.d)+'</td><td>'+esc(x.k)+'</td><td>'+esc(x.t)+'</td><td>'+esc(x.spec)+'</td><td><span class="badge w">'+esc(x.st)+'</span></td></tr>').join('')+'</tbody></table>':'<div class="empty">신청한 책이 없습니다.</div>'}
 function renderOrd(){const o=S.get('orders',[]);
-  $('#ordList').innerHTML=o.length?'<table class="stack"><thead><tr><th>신청일</th><th>작업</th><th>작업자</th><th>상태</th></tr></thead><tbody>'+o.map(x=>'<tr><td>'+esc(x.d)+'</td><td>'+esc(x.t)+'</td><td>'+esc(x.s)+'</td><td><span class="badge w">접수</span></td></tr>').join('')+'</tbody></table>':'<div class="empty">맡긴 작업이 없습니다.<br><a class="btn p" href="#design" style="margin-top:14px">편집·디자인 보기</a></div>'}
+  $('#ordList').innerHTML=o.length?'<table class="stack"><thead><tr><th>신청일</th><th>작업</th><th>작업자</th><th>상태</th></tr></thead><tbody>'+o.map(x=>'<tr><td>'+esc(x.d)+'</td><td>'+esc(x.t)+'</td><td>'+esc(x.s)+'</td><td><span class="badge w">'+esc(x.st||(x.pay?(x.pay.status==='WAITING_FOR_DEPOSIT'?'입금 대기':'결제 완료'):'접수'))+'</span></td></tr>').join('')+'</tbody></table>':'<div class="empty">맡긴 작업이 없습니다.<br><a class="btn p" href="#design" style="margin-top:14px">편집·디자인 보기</a></div>'}
 
 /* ---- 내 서점 ---- */
 const SCOL=['#017cb7','#111111','#14524b','#8a5a44'],MINQ=10;
