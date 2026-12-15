@@ -341,11 +341,9 @@ mark.ck{background:var(--hl);color:inherit;border-radius:3px;padding:0 2px}
       <h3>출판은 이렇게 진행됩니다</h3>
       <ol class="gsteps">
         <li><b>책 정보</b><span>제목, 저자, 판형을 정합니다.</span></li>
-        <li><b>인쇄 사양</b><span>흑백·컬러와 표지 사양을 고릅니다.</span></li>
-        <li><b>파일 준비</b><span>원고와 표지를 올리거나 디자인을 맡깁니다.</span></li>
-        <li><b>휴먼터치</b><span>에디터 기본 검토(무료)와 편집기획(유료) 중에서 고릅니다. AI 문체 점검은 신청 후 원고 전체에 자동으로 진행됩니다.</span></li>
-        <li><b>판매 설정</b><span>정가와 판매처를 정합니다.</span></li>
-        <li><b>검토·신청</b><span>최종 확인 후 출판을 신청합니다.</span></li>
+        <li><b>인쇄 사양</b><span>흑백·컬러, 표지 사양, 정가와 판매처를 정합니다.</span></li>
+        <li><b>파일 준비</b><span>원고를 올리면 AI가 표지 시안과 내지 조판안을 만듭니다. 디자인을 맡기거나 완성 파일을 올릴 수도 있습니다.</span></li>
+        <li><b>최종 검토</b><span>표지와 주요 면을 확인하고 결제하면 편집팀에 검토 요청이 접수됩니다.</span></li>
       </ol>
       <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));margin-top:28px">
         <div class="card"><span class="chip">종이책</span><h3 style="margin-top:10px">10권부터 인쇄</h3><p class="muted">250쪽 기준 1도 흑백 7,000원, 4도 컬러 9,000원입니다. (부가세 별도)</p></div>
@@ -359,7 +357,7 @@ mark.ck{background:var(--hl);color:inherit;border-radius:3px;padding:0 2px}
       <h2 class="h1">출판 현황</h2>
       <div class="kpi"><div class="card"><span>진행 중인 책</span><b id="kpiWork">0권</b><span>작성 중 + 검토 중</span></div><div class="card"><span>이번 달 판매</span><b>0부</b><span>모든 판매처 합계</span></div><div class="card"><span>누적 인세</span><b>0원</b><span>출간 후 전체</span></div><div class="card"><span>정산 예정</span><b>0원</b><span>다음 정산일 입금분</span></div></div>
       <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));margin-top:24px">
-        <a class="card" href="#new-paper" style="text-decoration:none"><span class="chip">종이책</span><h3 style="margin-top:10px">종이책 출판</h3><p class="muted">책 정보부터 원고 점검, 판매 설정까지 여섯 단계로 진행합니다.</p></a>
+        <a class="card" href="#new-paper" style="text-decoration:none"><span class="chip">종이책</span><h3 style="margin-top:10px">종이책 출판</h3><p class="muted">책 정보, 인쇄 사양, 파일 준비, 최종 검토 네 단계로 진행합니다.</p></a>
         <div class="card"><span class="chip">전자책</span><h3 style="margin-top:10px">전자책은 무료</h3><p class="muted">종이책을 출판하면 전자책을 무료로 함께 만들어 드립니다.</p></div>
         <a class="card" href="#mystore" style="text-decoration:none"><span class="chip">내 서점</span><h3 style="margin-top:10px">나만의 판매 페이지</h3><p class="muted">고유 주소로 서점을 열고 독자에게 10권부터 직접 판매합니다.</p></a>
         <a class="card" href="#humantouch" style="text-decoration:none;background:var(--soft);border:0"><span class="chip">휴먼터치</span><h3 style="margin-top:10px">편집기획 맡기기</h3><p class="muted">에디터가 전면 윤문과 편집기획으로 출판용 원고를 완성합니다.</p></a>
@@ -407,47 +405,11 @@ body:not(.is-member) .side .m-only,body.is-member .side .g-only{display:none}
             <div class="q">본문 인쇄</div><div class="opt" id="oColor"></div>
             <div class="q">면수와 첫 인쇄 부수</div>
             <div style="display:grid;grid-template-columns:repeat(2,minmax(0,160px));gap:12px"><div><label class="f" for="iPages" style="margin-top:0">면수</label><input type="number" id="iPages" min="24" max="800" step="2" inputmode="numeric"></div><div><label class="f" for="iQty" style="margin-top:0">인쇄 부수</label><input type="number" id="iQty" min="10" max="10000" inputmode="numeric"></div></div>
-            <p class="note">면수는 24~800쪽 짝수, 인쇄는 10권부터입니다.</p>
+            <p class="note">면수는 24~800쪽 짝수, 인쇄는 10권부터입니다. AI 자동 조판을 고르면 파일 준비 단계에서 실제 조판 면수로 바뀝니다.</p>
             <div class="q">표지 마감</div><div class="opt" id="oCover"></div>
             <div class="q">책날개</div><div class="opt" id="oWing"></div><p class="note">A4 판형과 AI 표지 시안에는 날개를 붙이지 않습니다.</p>
             <p class="note">제본은 무선입니다.</p>
-          </div>
-          <div class="st" data-s="3" hidden>
-            <div class="q">파일은 어디까지 준비되었나요?</div><div class="opt" id="oPreset"></div>
-            <div id="docBox" class="sub"><div class="q">원고 파일</div>
-              <div class="drop" style="margin-top:4px"><p style="margin:0 0 10px">완성된 워드·한글 원고 1개 <small class="note">(.docx · .doc · .hwp · .hwpx)</small></p><input type="file" id="fDoc" accept=".docx,.doc,.hwp,.hwpx,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword" style="max-width:360px;margin:0 auto" aria-label="원고 파일"><p class="note" id="docInfo"></p></div>
-            </div>
-            <div id="dsgBox" class="sub"><div class="q">디자인은 어떻게 할까요?</div><div class="opt" id="oDsg"></div></div>
-            <div id="msReady" class="sub"><div class="q">본문 파일</div>
-              <div class="drop" id="dropMs" style="margin-top:4px"><p style="margin:0 0 10px">인쇄용 PDF 1개 · 문서 크기 <b id="msSize"></b></p><input type="file" id="fMs" accept="application/pdf,.pdf" style="max-width:360px;margin:0 auto" aria-label="본문 PDF"><p class="note" id="msInfo"></p></div>
-              <ul class="chk"><li><label><input type="checkbox">문서 크기는 판형보다 사방 3mm 크게(재단 여유) 잡았습니다.</label></li><li><label><input type="checkbox">글꼴을 모두 PDF에 포함했습니다.</label></li><li><label><input type="checkbox">글자와 그림은 재단선에서 10mm 이상 안쪽에 있습니다.</label></li><li><label><input type="checkbox">PDF 쪽수와 입력한 면수가 같습니다.</label></li></ul>
-            </div>
-            <div id="msAuto" hidden><p class="msnote"><b>내지는 AI가 무료로 자동 조판합니다.</b> 올린 원고를 선택한 판형과 분야에 맞는 본문 서식(글꼴·행간·여백·장 제목·쪽번호)으로 조판하며, 조판된 본문 PDF는 검토 단계에서 확인할 수 있습니다.</p></div>
-            <div id="msLayout" hidden><p class="msnote"><b>내지 디자인은 OHK 편집팀이 맡습니다 · <span id="layoutP"></span></b> 원고를 선택한 판형에 맞춰 조판하며, 250쪽 기준 250,000원에서 면수에 따라 조정합니다.</p></div>
-            <div class="sub" id="cvBox"><div class="q" id="cvQ">표지</div>
-              <label id="cvProBox" style="display:flex;gap:10px;align-items:flex-start;margin:4px 0 6px;cursor:pointer"><input type="checkbox" id="cCvPro" style="width:22px;min-height:22px;margin-top:2px"><span><b>표지 디자인 맡기기 · 100,000원</b><br><span class="note">표지 PDF 대신 편집팀이 새로 디자인합니다.</span></span></label>
-              <div id="cvFree"><div class="card aic">
-                <h3 style="margin-top:0">AI 표지 시안 <span class="chip">무료</span></h3>
-                <p class="muted">마음에 드는 표지·사진·그림을 올리면 셀더북 AI가 그 분위기를 참고해 단행본 표지 시안 3개를 만듭니다. 제목과 저자명은 실제 서체로 얹습니다.</p>
-                <label class="f" for="aiRef">참고 이미지 (JPG·PNG)</label><input type="file" id="aiRef" accept="image/jpeg,image/png,image/webp">
-                <div id="aiRefPrev" class="airef" hidden></div>
-                <label class="f" for="aiMemo">요청 사항 <small class="note">선택</small></label><textarea id="aiMemo" rows="2" maxlength="300" placeholder="예: 차분한 파란색, 새벽 바다 느낌, 제목은 크게"></textarea>
-                <p class="note">참고 이미지는 색과 분위기를 참고하는 데만 씁니다. 다른 책 표지나 사진의 구도·글자·로고·인물을 그대로 옮기지 않습니다. 하루 2번까지 만들 수 있습니다.</p>
-                <p class="err" id="aiErr" role="alert"></p>
-                <button class="btn p" id="aiGo" type="button">시안 만들기</button>
-                <div id="aiOut" aria-live="polite"></div>
-              </div>
-              <details class="tplalt"><summary>참고 이미지 없이 기본 템플릿 쓰기</summary><p class="note" style="margin:12px 0">템플릿을 고르면 입력한 제목과 저자명이 들어갑니다.</p><div class="tpls" id="tpls"></div></details></div>
-              <div id="cvUp" hidden><div class="drop" id="dropCv" style="margin-top:4px"><p style="margin:0 0 10px">표지 펼침 PDF · 전체 크기 <b id="cvSize"></b></p><input type="file" id="fCv" accept="application/pdf,.pdf" style="max-width:360px;margin:0 auto" aria-label="표지 PDF"><p class="note">뒷날개·뒤표지·책등·앞표지·앞날개 순서, 사방 3mm 재단 여유 포함. 치수는 <a href="#calc">규격 계산기</a>에서 확인하세요.</p></div></div>
-              <div id="cvDesign" hidden><div class="card" style="margin-top:14px"><h3>표지 디자인을 맡깁니다 · <span class="won">100,000원</span></h3><p class="muted">디자이너가 원고를 보고 앞·뒤표지와 책등을 규격에 맞춰 만듭니다.</p></div></div>
-            </div>
-          </div>
-          <div class="st" data-s="4" hidden>
-            <div class="q">휴먼터치</div><div class="opt" id="oTouch"></div>
-            <p class="note">기본 검토는 모든 원고에 포함됩니다. 편집기획은 전면 윤문과 구성 재편까지 하는 유료 옵션입니다.</p>
-            <p class="msnote"><b>AI 문체 점검은 따로 하지 않으셔도 됩니다.</b> 신청하면 올린 원고 전체를 자동으로 점검합니다. 미리 몇 문단을 확인해 보고 싶다면 <a href="#humantouch">휴먼터치</a> 페이지에서 해 볼 수 있습니다.</p>
-          </div>
-          <div class="st" data-s="5" hidden>
+            <h3 class="wzsec">판매 설정</h3>
             <div class="q">정가</div>
             <div style="display:flex;gap:10px;align-items:center;max-width:320px"><input type="number" id="iPrice" step="100" inputmode="numeric" aria-label="정가"><span>원</span></div>
             <p class="note">이 사양의 최저 정가는 <b id="minP"></b>입니다. 100원 단위로 정합니다.</p>
@@ -459,7 +421,50 @@ body:not(.is-member) .side .m-only,body.is-member .side .g-only{display:none}
             <div class="opt"><label><input type="checkbox" id="cEbook" checked><b>전자책 함께 출간</b><small>종이책 출판 시 무료 제공</small></label></div>
             <div class="card" style="margin-top:20px"><h3>판매처별 인세</h3><table class="stack" id="royTbl"></table><p class="note" style="margin-top:8px">인세는 정가 기준입니다. 셀더북 플랫폼 구매 50%, 대형 서점 판매 10%.</p></div>
           </div>
-          <div class="st" data-s="6" hidden>
+          <div class="st" data-s="3" hidden>
+            <div class="q">파일은 어디까지 준비되었나요?</div><div class="opt" id="oPreset"></div>
+            <div id="docBox" class="sub"><div class="q">원고 파일</div>
+              <div class="drop" style="margin-top:4px"><p style="margin:0 0 10px">완성된 워드·한글 원고 1개 <small class="note">(.docx · .doc · .hwp · .hwpx)</small></p><input type="file" id="fDoc" accept=".docx,.doc,.hwp,.hwpx,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword" style="max-width:360px;margin:0 auto" aria-label="원고 파일"><p class="note" id="docInfo"></p></div>
+            </div>
+            <div id="dsgBox" class="sub"><div class="q">디자인은 어떻게 할까요?</div><div class="opt" id="oDsg"></div></div>
+            <div id="msReady" class="sub"><div class="q">본문 파일</div>
+              <div class="drop" id="dropMs" style="margin-top:4px"><p style="margin:0 0 10px">인쇄용 PDF 1개 · 문서 크기 <b id="msSize"></b></p><input type="file" id="fMs" accept="application/pdf,.pdf" style="max-width:360px;margin:0 auto" aria-label="본문 PDF"><p class="note" id="msInfo"></p></div>
+              <ul class="chk"><li><label><input type="checkbox">문서 크기는 판형보다 사방 3mm 크게(재단 여유) 잡았습니다.</label></li><li><label><input type="checkbox">글꼴을 모두 PDF에 포함했습니다.</label></li><li><label><input type="checkbox">글자와 그림은 재단선에서 10mm 이상 안쪽에 있습니다.</label></li><li><label><input type="checkbox">PDF 쪽수와 입력한 면수가 같습니다.</label></li></ul>
+            </div>
+            <div id="msLayout" hidden><p class="msnote"><b>내지 디자인은 OHK 편집팀이 맡습니다 · <span id="layoutP"></span></b> 원고를 선택한 판형에 맞춰 조판하며, 250쪽 기준 250,000원에서 면수에 따라 조정합니다.</p></div>
+            <div class="sub" id="cvBox"><div class="q" id="cvQ">표지</div>
+              <label id="cvProBox" style="display:flex;gap:10px;align-items:flex-start;margin:4px 0 6px;cursor:pointer"><input type="checkbox" id="cCvPro" style="width:22px;min-height:22px;margin-top:2px"><span><b>표지 디자인 맡기기 · 100,000원</b><br><span class="note">표지 PDF 대신 편집팀이 새로 디자인합니다.</span></span></label>
+              <div id="cvFree"><div class="card aic">
+                <h3 style="margin-top:0">AI 표지 시안 A·B·C <span class="chip">무료</span></h3>
+                <p class="muted">마음에 드는 표지(벤치마크)를 한두 장 올리면 셀더북 AI가 원고와 벤치마크를 함께 분석해 앞표지 시안 3개를 만듭니다. A는 벤치마크 1, B는 벤치마크 2를 중심으로, C는 두 장점을 결합해 설계합니다. 제목·저자·카피는 실제 서체로 얹습니다.</p>
+                <div class="refs">
+                  <div><label class="f" for="aiRef">벤치마크 표지 1 <small class="note">선택</small></label><input type="file" id="aiRef" data-ref="0" accept="image/jpeg,image/png,image/webp"><div id="aiRefPrev0" class="airef" hidden></div></div>
+                  <div><label class="f" for="aiRef2">벤치마크 표지 2 <small class="note">선택</small></label><input type="file" id="aiRef2" data-ref="1" accept="image/jpeg,image/png,image/webp"><div id="aiRefPrev1" class="airef" hidden></div></div>
+                </div>
+                <label class="f" for="aiMemo">요청 사항 <small class="note">선택</small></label><textarea id="aiMemo" rows="2" maxlength="300" placeholder="예: 차분한 파란색, 새벽 바다 느낌, 제목은 크게"></textarea>
+                <p class="note">벤치마크는 분위기·서체 감도·공간 활용을 참고하는 데만 씁니다. 다른 책 표지의 그림·구도·글자·로고를 그대로 옮기지 않으며, 원고에 없는 이력·수상·추천 문구는 넣지 않습니다. 하루 2번까지 만들 수 있습니다.</p>
+                <p class="err" id="aiErr" role="alert"></p>
+                <button class="btn p" id="aiGo" type="button">표지 시안 만들기</button>
+                <div id="aiOut" aria-live="polite"></div>
+              </div>
+              <details class="tplalt"><summary>AI 시안 대신 기본 템플릿 쓰기</summary><p class="note" style="margin:12px 0">템플릿을 고르면 입력한 제목과 저자명이 들어갑니다.</p><div class="tpls" id="tpls"></div></details></div>
+              <div id="cvUp" hidden><div class="drop" id="dropCv" style="margin-top:4px"><p style="margin:0 0 10px">표지 펼침 PDF · 전체 크기 <b id="cvSize"></b></p><input type="file" id="fCv" accept="application/pdf,.pdf" style="max-width:360px;margin:0 auto" aria-label="표지 PDF"><p class="note">뒷날개·뒤표지·책등·앞표지·앞날개 순서, 사방 3mm 재단 여유 포함. 치수는 <a href="#calc">규격 계산기</a>에서 확인하세요.</p></div></div>
+              <div id="cvDesign" hidden><div class="card" style="margin-top:14px"><h3>표지 디자인을 맡깁니다 · <span class="won">100,000원</span></h3><p class="muted">디자이너가 원고를 보고 앞·뒤표지와 책등을 규격에 맞춰 만듭니다.</p></div></div>
+            </div>
+            <div id="msAuto" hidden><p class="msnote"><b>내지는 AI가 무료로 자동 조판합니다.</b> 올린 원고를 고른 판형에 맞춰 조판하고 차례와 쪽번호를 넣습니다. 조판안이 나와야 다음 단계로 넘어갈 수 있습니다.</p>
+              <div id="tsOut" aria-live="polite"></div>
+              <p class="err" id="tsErr" role="alert"></p>
+              <button class="btn" type="button" id="tsGo" hidden>내지 조판안 만들기</button></div>
+            <h3 class="wzsec">휴먼터치</h3><div class="opt" id="oTouch"></div>
+            <p class="note">기본 검토는 모든 원고에 포함됩니다. 편집기획은 전면 윤문과 구성 재편까지 하는 유료 옵션입니다.</p>
+            <p class="msnote"><b>AI 문체 점검은 따로 하지 않으셔도 됩니다.</b> 신청하면 올린 원고 전체를 자동으로 점검합니다. 미리 몇 문단을 확인해 보고 싶다면 <a href="#humantouch">휴먼터치</a> 페이지에서 해 볼 수 있습니다.</p>
+          </div>
+          <div class="st" data-s="4" hidden>
+            <div id="rvBox">
+              <div class="q" style="margin-top:0">완성된 표지와 내지 미리보기</div>
+              <p class="note" style="margin-top:0">주요 면만 보여 드립니다. 인쇄용 파일은 결제 후 편집팀이 검토하고 만들어, 확정 전에 다시 확인을 요청드립니다.</p>
+              <div class="rv"><div class="rvcv" id="rvCover"></div><div><div class="rvpg" id="rvPages"></div><p class="note" id="rvNote"></p></div></div>
+            </div>
             <div class="q">신청 전에 확인해 주세요</div>
             <table id="finalTbl"></table>
             <div id="spreadBox" hidden>
@@ -558,7 +563,7 @@ body:not(.is-member) .side .m-only,body.is-member .side .g-only{display:none}
 .docpull{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:var(--soft);border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:14px}.docpull .btn{min-height:36px;padding:0 12px;font-size:14px}
 .spread{overflow-x:auto;padding:4px 0 8px}.spread svg{display:block;width:100%;height:auto;box-shadow:0 6px 18px rgba(0,0,0,.18)}
 .aic h3 .chip{vertical-align:middle;margin-left:6px}.airef{display:flex;gap:12px;align-items:center;margin-top:10px}.airef img{width:84px;height:112px;object-fit:cover;border-radius:6px;border:1px solid var(--line)}.airef .sw{display:flex;gap:4px}.airef .sw i{width:20px;height:20px;border-radius:50%;border:1px solid var(--line)}
-.aiout{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:16px;margin-top:18px}.aiv{display:flex;flex-direction:column;gap:8px}.aiv svg{width:100%;height:auto;border-radius:4px;box-shadow:0 6px 18px rgba(0,0,0,.18);background:#ddd}.aiv b{font-size:15px}.aiv .note{margin:0}.aiv.sel svg{outline:3px solid var(--key);outline-offset:3px}.aiload{margin-top:16px;padding:16px;border-radius:10px;background:var(--soft)}.tplalt{margin-top:14px}.tplalt summary{cursor:pointer;color:var(--mute);font-size:15px}
+.wzsec{margin:40px 0 4px;padding-top:24px;border-top:1px solid var(--line);font-size:19px}.refs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:4px 16px}.tsres{margin-top:14px;padding:14px 16px;border-radius:10px;background:var(--soft)}.tsres ul{margin:8px 0 0;padding-left:18px;font-size:14px;color:var(--mute)}.tspv,.rvpg{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:10px;margin-top:12px}.tspv img,.rvpg img{width:100%;height:auto;display:block;box-shadow:0 2px 8px rgba(0,0,0,.18);background:#fff;pointer-events:none;user-select:none;-webkit-user-drag:none}.rv{display:grid;grid-template-columns:minmax(140px,220px) 1fr;gap:20px;align-items:start;margin:8px 0 28px}@media(max-width:620px){.rv{grid-template-columns:1fr}}.rvcv{position:relative;overflow:hidden;border-radius:4px;box-shadow:0 6px 18px rgba(0,0,0,.18);user-select:none}.rvcv svg{display:block;width:100%;height:auto;pointer-events:none}.rvcv::after{content:'셀더북 미리보기  셀더북 미리보기  셀더북 미리보기';position:absolute;left:-20%;top:46%;width:140%;text-align:center;transform:rotate(-28deg);font-weight:800;font-size:15px;letter-spacing:.08em;color:rgba(255,255,255,.55);text-shadow:0 0 2px rgba(0,0,0,.35);pointer-events:none}.aiout{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:16px;margin-top:18px}.aiv{display:flex;flex-direction:column;gap:8px}.aiv svg{width:100%;height:auto;border-radius:4px;box-shadow:0 6px 18px rgba(0,0,0,.18);background:#ddd}.aiv b{font-size:15px}.aiv .note{margin:0}.aiv.sel svg{outline:3px solid var(--key);outline-offset:3px}.aiload{margin-top:16px;padding:16px;border-radius:10px;background:var(--soft)}.tplalt{margin-top:14px}.tplalt summary{cursor:pointer;color:var(--mute);font-size:15px}
 .stbar{position:sticky;bottom:0;z-index:5;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:16px;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:var(--bg)}.stbar.dirty{border:2px solid var(--key);box-shadow:0 -6px 20px rgba(0,0,0,.12)}.stbar.dirty #stState{color:var(--key)}.stbar.saved #stState{color:light-dark(#127a4a,#5fd39b)}.stbar-t b{display:block}.stbar-t .err{margin:4px 0 0}.stbar-t .err:empty{display:none}
 .bkrow .stc{margin-left:auto;flex:none;font-size:12px;font-weight:700;border-radius:6px;padding:2px 8px;background:var(--soft);color:var(--mute)}.bkrow .stc.on{background:light-dark(#dff3e9,#123a28);color:light-dark(#127a4a,#5fd39b)}.bkrow .stc.pend{background:var(--brand2);color:var(--brand)}
 .bkrow{display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.bkrow:last-child{border-bottom:0}.bkrow input{width:22px;min-height:22px;flex:none}.bkrow .mini{width:40px;height:54px;font-size:7px;padding:4px}.bkrow b{display:block}.bkrow small{color:var(--mute);font-size:13px}
@@ -851,7 +856,7 @@ const FAQ=[
  {c:'휴먼터치',q:'AI로 쓴 원고도 출판할 수 있나요?',a:'출판할 수 있습니다. 다만 AI가 쓴 문장은 맥락이 느슨하고 저자의 목소리가 묻히기 쉽습니다. 셀더북은 모든 원고를 AI 문체 점검과 에디터 기본 검토로 다듬은 뒤 출판합니다.'},
  {c:'휴먼터치',q:'기본 검토와 편집기획은 어떻게 다른가요?',a:'기본 검토(무료)는 에디터가 원고를 읽고 고칠 곳을 짚어 드리는 단계입니다. 편집기획(250쪽 기준 48만 원)은 에디터가 전면 윤문과 구성 재편까지 맡아 출판용 도서로 완성하는 작업입니다.'},
  {c:'휴먼터치',q:'AI 문체 점검에 표시되면 AI가 쓴 글이라는 뜻인가요?',a:'아닙니다. 번역투 구문, 모호한 비유, 우회 표현처럼 읽는 흐름을 막는 곳과 고칠 방향을 짚는 편집 의견입니다. 사람이 쓴 글에도 나타날 수 있습니다.'},
- {c:'출판',q:'ISBN은 어떻게 받나요?',a:'판매 설정 단계에서 "발급 · 판매용"을 고르면 OHK출판사가 발행처로 ISBN을 신청합니다. ISBN이 있는 책은 국립중앙도서관 납본 대상이며 납본도 함께 처리합니다.'},
+ {c:'출판',q:'ISBN은 어떻게 받나요?',a:'인쇄 사양 단계의 판매 설정에서 "발급 · 판매용"을 고르면 OHK출판사가 발행처로 ISBN을 신청합니다. ISBN이 있는 책은 국립중앙도서관 납본 대상이며 납본도 함께 처리합니다.'},
  {c:'출판',q:'판형은 어떻게 고르나요?',a:'시·에세이는 46판, 소설·에세이는 A5, 인문·경제경영은 신국판, 교재·실용서는 B5, 문제집·작품집은 A4를 많이 씁니다.'},
  {c:'출판',q:'본문 PDF는 어떻게 만드나요?',a:'판형보다 사방 3mm 큰 문서 크기로 만들고, 글꼴을 모두 포함해 PDF로 저장합니다. 원고만 있다면 파일 준비 단계에서 내지 디자인(250쪽 기준 25만 원)을 맡길 수 있습니다.'},
  {c:'디자인',q:'표지와 내지 디자인 비용은요?',a:'표지 디자인은 100,000원, 내지 디자인은 250쪽 기준 250,000원입니다. 셀더북에서 출판하는 저자를 위한 출판사 편집팀의 작업입니다.'},
@@ -860,7 +865,7 @@ const FAQ=[
  {c:'내 서점',q:'내 서점은 어떻게 여나요?',a:'출판하기의 "내 서점"에서 서점 주소와 이름을 정하고 진열할 책을 고르면 나만의 판매 페이지가 열립니다. 그 주소를 독자에게 공유하면 됩니다.'},
  {c:'내 서점',q:'독자는 몇 권부터 살 수 있나요?',a:'내 서점에서는 한 번에 10권부터 주문할 수 있습니다. 결제는 셀더북이 받고, 인쇄와 배송까지 처리합니다.'},
  {c:'내 서점',q:'내 서점에서 팔리면 인세는 얼마인가요?',a:'셀더북 플랫폼 판매와 같이 판매 금액(정가 기준)의 50%를 인세로 정산합니다.'},
- {c:'출판',q:'전자책도 낼 수 있나요?',a:'종이책을 출판하면 전자책을 무료로 함께 만들어 드립니다. 판매 설정 단계에서 "전자책 함께 출간"을 선택하면 됩니다.'}];
+ {c:'출판',q:'전자책도 낼 수 있나요?',a:'종이책을 출판하면 전자책을 무료로 함께 만들어 드립니다. 인쇄 사양 단계의 판매 설정에서 "전자책 함께 출간"을 선택하면 됩니다.'}];
 const HOMEFAQ=[0,3,4,10];
 const CASES=[
  {k:'글만 있는 경우',s:'워드·한글 원고만 있으면 출판할 수 있습니다. 표지와 내지는 셀더북 편집팀에 맡기거나, 표지는 무료 템플릿으로 만들 수 있습니다.',
@@ -873,10 +878,10 @@ const CASES=[
   how:'출판하기 → 파일 준비 단계에서 <b>완성된 PDF 있음</b>을 고르고 PDF 두 개를 올립니다. 표지만 완성됐다면 <b>표지만 있음</b>을 고르면 내지는 AI가 자동 조판합니다.',go:['#calc','규격 계산기']},
  {k:'서점 유통을 하는 경우',s:'ISBN을 받아 교보문고·알라딘·예스24 같은 대형 서점과 셀더북에서 함께 판매합니다.',
   rows:[['ISBN 발급 · 납본','무료 <small>OHK출판사가 발행처로 신청하고 국립중앙도서관 납본까지 처리</small>'],['셀더북 판매 페이지 · 내 서점 인세','정가의 50%'],['대형 서점 인세','정가의 10%'],['전자책','무료로 함께 출간']],
-  how:'출판하기 → 판매 설정 단계에서 ISBN <b>발급 · 판매용</b>을 고르고 판매처를 선택합니다.',go:['#new-paper','출판 시작하기']},
+  how:'출판하기 → 인쇄 사양 단계의 판매 설정에서 ISBN <b>발급 · 판매용</b>을 고르고 판매처를 선택합니다.',go:['#new-paper','출판 시작하기']},
  {k:'소장본으로 진행하는 경우',s:'가족·모임·기관이 간직할 책을 ISBN 없이 필요한 부수만 만듭니다. 서점에는 유통하지 않습니다.',
   rows:[['ISBN','발급하지 않음'],['인쇄','10권부터 <small>추가 인쇄도 10권부터</small>'],['디자인','필요한 것만 선택 <small>표지 100,000원 · 내지 250,000원(250쪽 기준)</small>'],['판매','원하면 셀더북 판매 페이지·내 서점에서만 판매']],
-  how:'출판하기 → 판매 설정 단계에서 ISBN <b>미발급 · 소장용</b>을 고릅니다. 학교·기관·단체의 소장본은 기관 출판에서 견적을 받아 보세요.',go:['#org','기관 출판 견적']},
+  how:'출판하기 → 인쇄 사양 단계의 판매 설정에서 ISBN <b>미발급 · 소장용</b>을 고릅니다. 학교·기관·단체의 소장본은 기관 출판에서 견적을 받아 보세요.',go:['#org','기관 출판 견적']},
  {k:'인쇄 비용과 정산 절차',s:'인쇄비는 쪽수와 색에 따라 1권 단가가 정해지고, 판매된 책은 정가 기준으로 인세를 정산합니다.',
   rows:[['1도 흑백','1권 7,000원 <small>250쪽 기준</small>'],['4도 컬러','1권 9,000원 <small>250쪽 기준</small>'],['쪽수가 다를 때','쪽수에 비례 <small>예: 200쪽 흑백 1권 5,600원</small>'],['최소 부수','10권'],['인세','셀더북 판매 페이지·내 서점 50% · 대형 서점 10% <small>정가 기준</small>'],['정산 확인','출판하기 → 판매·인세, 정산 내역'],['정산 주기 · 최소 지급액','확정 후 안내']],
   how:'내 책의 판형·쪽수·부수로 정확한 금액을 계산해 보세요.',go:['#pricing','견적 내기']}];
@@ -1023,10 +1028,10 @@ function syncPrep(){if(!W.prep)W.prep=W.msMode==='ready'?'pdf':W.cvMode==='up'?'
   else if(W.prep==='cover'){W.msMode='auto';W.cvMode='up'}
   else{W.msMode='ready';W.cvMode=W.cvPro?'design':'up'}}
 document.addEventListener('click',e=>{const a=e.target.closest('[data-preset]');if(a&&a.dataset.preset==='all'){W.prep='pdf';W.cvPro=false;syncPrep();if(W.step<3&&W.title&&W.author)W.step=3}});
-const STEPS=['책 정보','인쇄 사양','파일 준비','휴먼터치','판매 설정','검토·신청'];
-const blank=()=>({id:null,step:1,title:'',sub:'',author:'',cat:'',age:'전체 이용가',size:'a5',color:'bw',pages:250,qty:10,cover:'matte',wing:false,prep:'ms',dsg:'ai',cvPro:false,doc:'',msMode:'auto',ms:'',cvMode:'free',tpl:0,aiv:null,cvFile:'',touch:'basic',price:0,isbn:true,own:true,ext:true,ebook:true});
+const STEPS=['책 정보','인쇄 사양','파일 준비','최종 검토'];
+const blank=()=>({id:null,step:1,title:'',sub:'',author:'',cat:'',age:'전체 이용가',size:'a5',color:'bw',pages:250,qty:10,cover:'matte',wing:false,prep:'ms',dsg:'ai',cvPro:false,doc:'',msMode:'auto',ms:'',cvMode:'free',tpl:0,aiv:null,tplOk:false,pid:null,tset:null,cvFile:'',touch:'basic',price:0,isbn:true,own:true,ext:true,ebook:true});
 /* ===== AI 표지 시안: 참고 이미지 → 서버(비전 모델이 8가지 단행본 구성 중 3개 설계 + FLUX.2 배경 아트) → 실제 서체로 제목 합성 ===== */
-let AIREF=null,AIRES=null;
+let AIREF=[null,null],AIRES=null,TSPV=null,TSBUSY=false,AIBUSY=false;
 const AIFONT={serif:"'Noto Serif KR','Nanum Myeongjo',serif",sans:"Pretendard,'Apple SD Gothic Neo',sans-serif",hand:"'Nanum Pen Script',cursive"};
 const LNAME={type:'타이포 중심형',object:'중앙 오브젝트형',photo:'풀블리드 사진형',illust:'일러스트 전면형',split:'분할 구성형',frame:'프레임형',pattern:'패턴·질감형',minimal:'미니멀 여백형'};
 const xe=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1053,6 +1058,8 @@ function coverSVG(v0,meta,ratio){const v={...v0};if(/^#[0-9a-f]{6}$/i.test(v.acc
   else if(L==='frame'){b+='<rect width="600" height="'+H+'" fill="'+v.bg+'"/><rect x="26" y="26" width="548" height="'+(H-52)+'" fill="none" stroke="'+v.accent+'" stroke-width="2"/><rect x="34" y="34" width="532" height="'+(H-68)+'" fill="none" stroke="'+v.accent+'" stroke-width=".8"/><g clip-path="url(#k'+id+')">'+img(150,Math.round(H*.52)-150,300,300)+'</g><circle cx="300" cy="'+Math.round(H*.52)+'" r="150" fill="none" stroke="'+v.accent+'" stroke-width="2"/>';const t=tblock(T,cx,76,470,H*.52-150-110,54,v,{align:'center',lines:3});b+=t.svg+small(S,cx,88+t.h+14,20,v.accent,'middle',v)+small(A,cx,H-96,24,v.ink,'middle',v,700)+small(P,cx,H-58,15,v.accent,'middle',v,800)}
   else if(L==='pattern'){const ly=Math.round(H*.3),lh=Math.round(H*.4);b+=img(0,0,600,H)+'<rect x="78" y="'+ly+'" width="444" height="'+lh+'" fill="'+v.bg+'"/><rect x="88" y="'+(ly+10)+'" width="424" height="'+(lh-20)+'" fill="none" stroke="'+v.accent+'" stroke-width="1.5"/>';const t=tblock(T,cx,ly+36,380,lh-150,54,v,{align:'center',lines:3});b+=t.svg+small(S,cx,ly+56+t.h+12,19,v.accent,'middle',v)+small(A,cx,ly+lh-40,22,v.ink,'middle',v,700)}
   else{b+='<rect width="600" height="'+H+'" fill="'+v.bg+'"/>'+(art?'<g>'+img(300,Math.round(H*.5),240,Math.round(H*.36))+'</g>':'');const t=tblock(T,52,96,380,H*.34,44,v,{align:'left',lines:4});b+=t.svg+small(S,52,120+t.h+12,19,v.accent,'start',v)+small(A,52,120+t.h+(S?52:20),20,v.ink,'start',v,600)+small(P,52,H-44,15,v.accent,'start',v,800)}
+  /* 메인 카피(선택): 구성마다 제목·저자와 겹치지 않는 자리에 작게 얹는다 */
+  const CP=String(v.copy||'').slice(0,40);if(CP){const at={type:[tx,52,left?'start':'middle'],object:[cx,H-114,'middle'],photo:[tx,H*.62-26,left?'start':'middle'],split:[tx,H-88,left?'start':'middle'],frame:[cx,H-136,'middle'],minimal:[52,H-82,'start']}[L];const fz=Math.max(11,Math.min(17,Math.floor(470/(CP.length*.95))));if(at)b+=small(CP,at[0],Math.round(at[1]),fz,L==='photo'?v.ink:v.accent,at[2],v,500)}
   return '<svg viewBox="0 0 600 '+H+'" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="'+xe(T)+' 표지 시안">'+defs+b+'</svg>'}
 /* ---- 펼침면 표지(뒤표지·책등·앞표지)와 ISBN 바코드. 같은 함수로 미리보기와 인쇄용 파일(mm 단위)을 만든다 ---- */
 const EAN_L=['0001101','0011001','0010011','0111101','0100011','0110001','0101111','0111011','0110111','0001011'],EAN_P=['LLLLLL','LLGLGG','LLGGLG','LLGGGL','LGLLGG','LGGLLG','LGGGLL','LGLGLG','LGLGGL','LGGLGL'];
@@ -1091,27 +1098,35 @@ function aiDraw(){const o=$('#aiOut');if(!o)return;
   if(!AIRES&&!W.aiv){o.innerHTML='';return}
   const list=AIRES?AIRES.variants:[W.aiv];
   o.innerHTML=(AIRES&&AIRES.mood?'<p class="note" style="margin-top:16px">'+esc(AIRES.mood)+(AIRES.left!=null?' · 오늘 '+AIRES.left+'번 더 만들 수 있습니다.':'')+'</p>':'')+
-    '<div class="aiout">'+list.map((v,i)=>{const sel=W.aiv&&W.aiv.name===v.name&&W.aiv.layout===v.layout;return '<div class="aiv'+(sel?' sel':'')+'">'+coverSVG(v,aiMeta(),aiRatio())+'<b>'+esc(v.name)+'</b><span class="note">'+esc(LNAME[v.layout]||'')+(v.reason?' · '+esc(v.reason):'')+'</span>'+(AIRES?'<button class="btn'+(sel?'':' p')+'" type="button" data-aipick="'+i+'">'+(sel?'선택한 시안':'이 시안 선택')+'</button>':'<span class="chip">선택한 시안</span>')+'</div>'}).join('')+'</div>'}
+    (AIRES&&AIRES.bench&&AIRES.bench.length?'<details class="tplalt"><summary>벤치마크 분석 보기</summary><ul class="note">'+AIRES.bench.map((b,i)=>'<li>벤치마크 '+(i+1)+': '+esc(b)+'</li>').join('')+'</ul></details>':'')+
+    (AIRES&&AIRES.pickReason?'<p class="note" style="margin:8px 0 0">추천: '+esc((AIRES.variants[AIRES.pick]||{}).name||'')+' — '+esc(AIRES.pickReason)+'</p>':'')+
+    '<div class="aiout">'+list.map((v,i)=>{const sel=W.aiv&&W.aiv.name===v.name&&W.aiv.layout===v.layout;return '<div class="aiv'+(sel?' sel':'')+'">'+coverSVG(v,aiMeta(),aiRatio())+'<b>'+esc(v.name)+'</b><span class="note">'+esc(LNAME[v.layout]||'')+(v.reason?' · '+esc(v.reason):'')+(v.copy?'<br>카피 '+(v.copyFrom==='quote'?'(원고 인용)':'(새로 씀)')+': '+esc(v.copy):'')+'</span>'+(AIRES?'<button class="btn'+(sel?'':' p')+'" type="button" data-aipick="'+i+'">'+(sel?'선택한 시안':'이 시안 선택')+'</button>':'<span class="chip">선택한 시안</span>')+'</div>'}).join('')+'</div>'}
 function palOf(img){const c=document.createElement('canvas');c.width=c.height=48;const x=c.getContext('2d');x.drawImage(img,0,0,48,48);const d=x.getImageData(0,0,48,48).data,m={};
   for(let i=0;i<d.length;i+=4){const k=(d[i]>>5)+','+(d[i+1]>>5)+','+(d[i+2]>>5);(m[k]=m[k]||{n:0,r:0,g:0,b:0}).n++;m[k].r+=d[i];m[k].g+=d[i+1];m[k].b+=d[i+2]}
   return Object.values(m).sort((a,b)=>b.n-a.n).slice(0,6).map(o=>'#'+[o.r,o.g,o.b].map(v=>Math.round(v/o.n).toString(16).padStart(2,'0')).join(''))}
 function toJpeg(src,max,q){return new Promise((res,rej)=>{const im=new Image();im.onload=()=>{const s=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);res({url:c.toDataURL('image/jpeg',q),img:im})};im.onerror=rej;im.src=src})}
-document.addEventListener('change',async e=>{if(e.target.id!=='aiRef')return;const f=e.target.files[0],er=$('#aiErr');er.textContent='';if(!f)return;
+document.addEventListener('change',async e=>{const ri=e.target.dataset&&e.target.dataset.ref;if(ri===undefined||!e.target.closest('#cvFree'))return;const f=e.target.files[0],er=$('#aiErr'),pv=$('#aiRefPrev'+ri);er.textContent='';
+  if(!f){AIREF[+ri]=null;pv.hidden=true;return}
   if(!/^image\/(jpeg|png|webp)$/.test(f.type)){er.textContent='JPG·PNG 이미지를 올려 주세요.';return}if(f.size>15e6){er.textContent='15MB 이하 이미지를 올려 주세요.';return}
   const raw=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(f)});
-  try{const j=await toJpeg(raw,504,.86);AIREF={url:j.url,pal:palOf(j.img)};const p=$('#aiRefPrev');p.hidden=false;p.innerHTML='<img src="'+j.url+'" alt="참고 이미지"><div><span class="note">참고 이미지에서 뽑은 색</span><div class="sw">'+AIREF.pal.map(c=>'<i style="background:'+c+'"></i>').join('')+'</div></div>'}catch(x){er.textContent='이미지를 읽지 못했습니다. 다른 파일로 시도해 주세요.'}});
-document.addEventListener('click',async e=>{const pk=e.target.closest('[data-aipick]');if(pk&&AIRES){W.aiv=AIRES.variants[+pk.dataset.aipick];aiDraw();if(typeof wzSum==='function')wzSum();return}
+  try{const j=await toJpeg(raw,504,.86);AIREF[+ri]={url:j.url,pal:palOf(j.img)};pv.hidden=false;pv.innerHTML='<img src="'+j.url+'" alt="벤치마크 표지 '+(+ri+1)+'"><div><span class="note">벤치마크에서 뽑은 색</span><div class="sw">'+AIREF[+ri].pal.map(c=>'<i style="background:'+c+'"></i>').join('')+'</div></div>'}catch(x){er.textContent='이미지를 읽지 못했습니다. 다른 파일로 시도해 주세요.'}});
+document.addEventListener('click',async e=>{const pk=e.target.closest('[data-aipick]');if(pk&&AIRES){W.aiv=AIRES.variants[+pk.dataset.aipick];aiDraw();if(typeof wzSum==='function'){wzSum();rvDraw()}return}
   if(!e.target.closest('#aiGo'))return;const er=$('#aiErr'),btn=$('#aiGo');er.textContent='';
-  if(!AIREF){er.textContent='참고 이미지를 먼저 올려 주세요.';return}
   if(!W.title||!W.author){er.textContent='책 정보 단계에서 제목과 저자를 먼저 입력해 주세요.';return}
-  if(!API){er.textContent='AI 표지 시안은 정식 사이트(sellthebook.net)에서 로그인한 뒤 이용할 수 있습니다.';return}
-  btn.disabled=true;btn.textContent='시안을 만드는 중…';$('#aiOut').innerHTML='<div class="aiload">참고 이미지를 분석하고 표지 시안 3개를 그리고 있습니다. 30초에서 1분쯤 걸립니다.</div>';
-  try{const j=await api('/cover/design',{ref:AIREF.url,palette:AIREF.pal,title:W.title,sub:W.sub,author:W.author,genre:W.cat,size:W.size,memo:$('#aiMemo').value.trim()});
-    for(const v of j.variants)if(v.art){try{v.art=(await toJpeg(v.art,720,.86)).url}catch(x){}}
-    AIRES=j;W.aiv=null;aiDraw()}
-  catch(x){er.textContent=x.message;aiDraw()}finally{btn.disabled=false;btn.textContent='다시 만들기'}});
+  if(!API){er.textContent='AI 표지 시안과 자동 조판은 정식 사이트(sellthebook.net)에서 로그인한 뒤 이용할 수 있습니다.';return}
+  const withTs=W.msMode==='auto',bl=docBlocks();
+  if(withTs&&!bl){er.textContent=W.doc?'조판하려면 원고 파일(.docx·.hwpx)을 다시 선택해 주세요.':'원고 파일을 먼저 올려 주세요.';return}
+  const refs=AIREF.filter(Boolean);AIBUSY=true;btn.disabled=true;wzRender();
+  $('#aiOut').innerHTML='<div class="aiload">'+(refs.length?'벤치마크 표지 '+refs.length+'장과 ':'')+'원고를 분석해 앞표지 시안 A·B·C를 그리고 있습니다. 1분쯤 걸립니다.</div>';
+  const pCover=api('/cover/design',{refs:refs.map(r=>r.url),palette:refs.flatMap(r=>r.pal).slice(0,6),title:W.title,sub:W.sub,author:W.author,genre:W.cat,size:W.size,memo:$('#aiMemo').value.trim(),excerpt:bl?docExcerpt(bl):''})
+    .then(async j=>{for(const v of j.variants)if(v.art){try{v.art=(await toJpeg(v.art,720,.86)).url}catch(x){}}AIRES=j;W.aiv=null;W.tplOk=false});
+  const pTs=withTs&&tsStale()?tsRun():Promise.resolve();
+  const [rc,rt]=await Promise.allSettled([pCover,pTs]);AIBUSY=false;btn.disabled=false;
+  if(rc.status==='rejected')er.textContent=rc.reason.message;
+  if(rt.status==='rejected'){const te=$('#tsErr');if(te)te.textContent=rt.reason.message}
+  wzRender()});
 /* ---- 원고 파일 읽기: .docx·.hwpx(압축 XML)는 브라우저에서 바로 본문을 뽑아 원고 점검에 쓴다. .doc·.hwp는 직접 붙여 넣기 ---- */
-let DOC={name:'',chunks:[],i:0};
+let DOC={name:'',chunks:[],i:0,blocks:null};
 async function zipEntries(buf){const v=new DataView(buf),u8=new Uint8Array(buf);let e=-1;for(let i=buf.byteLength-22;i>=Math.max(0,buf.byteLength-66000);i--)if(v.getUint32(i,true)===0x06054b50){e=i;break}
   if(e<0)throw new Error('zip');const n=v.getUint16(e+10,true);let o=v.getUint32(e+16,true);const list=[];
   for(let k=0;k<n;k++){if(v.getUint32(o,true)!==0x02014b50)break;const m=v.getUint16(o+10,true),cs=v.getUint32(o+20,true),nl=v.getUint16(o+28,true),xl=v.getUint16(o+30,true),cl=v.getUint16(o+32,true),lo=v.getUint32(o+42,true);
@@ -1125,6 +1140,31 @@ async function readDoc(file){const ext=(file.name.split('.').pop()||'').toLowerC
   if(ext==='docx'){const en=z.list.find(x=>x.name==='word/document.xml');if(!en)return [];paras=xmlParas(await z.read(en),'w:p','w:t')}
   else{const secs=z.list.filter(x=>/^Contents\/section\d+\.xml$/i.test(x.name)).sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));for(const en of secs)paras=paras.concat(xmlParas(await z.read(en),'hp:p','hp:t'))}
   return paras}
+/* 조판용 원고 읽기: 문단마다 종류(부 part·꼭지 chap·소제목 sub·본문 p)와 굵게(b) 런을 뽑는다. 규칙: tools/typeset/RULES.md 1장 */
+const PART_RE=/^(제\s*\d+\s*부|\d+\s*부(\s|$|[.:·])|PART\s*\d+|Part\s*\d+)/,CHAP_RE=/^(제\s*\d+\s*장|\d+\s*장(\s|$|[.:·])|CHAPTER\s*\d+|Chapter\s*\d+|\d{1,2}[.)]\s|프롤로그|에필로그|머리말|서문|들어가며|나가며|맺음말|여는\s*글|닫는\s*글|작가의\s*말|감사의\s*글)/;
+async function readDocBlocks(file){const ext=(file.name.split('.').pop()||'').toLowerCase();if(!['docx','hwpx'].includes(ext))return null;
+  const z=await zipEntries(await file.arrayBuffer()),dp=new DOMParser(),rd=async n=>{const en=z.list.find(x=>x.name===n);return en?dp.parseFromString(await z.read(en),'application/xml'):null};
+  const lvlOf=name=>{const t=String(name||'').toLowerCase().replace(/\s+/g,'');let m=t.match(/^(heading|제목|개요)([1-9])$/);if(m)return +m[2];return 0};
+  const raw=[];
+  if(ext==='docx'){const st=await rd('word/styles.xml'),doc=await rd('word/document.xml');if(!doc)return [];const smap={};
+    if(st)for(const e of st.getElementsByTagName('w:style')){const id=e.getAttribute('w:styleId'),nm=e.getElementsByTagName('w:name')[0],ol=e.getElementsByTagName('w:outlineLvl')[0];smap[id]=ol?+ol.getAttribute('w:val')+1:lvlOf(nm&&nm.getAttribute('w:val'))||lvlOf(id)}
+    for(const p of doc.getElementsByTagName('w:p')){if(p.parentNode&&p.parentNode.nodeName==='w:pPr')continue;const ps=p.getElementsByTagName('w:pStyle')[0],ol=p.getElementsByTagName('w:outlineLvl')[0];let lv=ol?+ol.getAttribute('w:val')+1:ps?smap[ps.getAttribute('w:val')]||0:0;
+      const runs=[];for(const r of p.getElementsByTagName('w:r')){const rp=r.getElementsByTagName('w:rPr')[0],bEl=rp&&rp.getElementsByTagName('w:b')[0],b=!!bEl&&!['0','false'].includes(bEl.getAttribute('w:val'));let t='';for(const c of r.childNodes){if(c.nodeName==='w:t')t+=c.textContent;else if(c.nodeName==='w:tab')t+=' ';else if(c.nodeName==='w:br')t+=' '}if(t)runs.push({t,b})}
+      raw.push({lv,runs})}}
+  else{const hd=await rd('Contents/header.xml'),smap={},bold={};
+    if(hd){for(const e of hd.getElementsByTagName('hh:style'))smap[e.getAttribute('id')]=lvlOf(e.getAttribute('name'))||lvlOf(e.getAttribute('engName'));for(const e of hd.getElementsByTagName('hh:charPr'))bold[e.getAttribute('id')]=e.getElementsByTagName('hh:bold').length>0}
+    const secs=z.list.filter(x=>/^Contents\/section\d+\.xml$/i.test(x.name)).sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
+    for(const en of secs){const d=dp.parseFromString(await z.read(en),'application/xml');for(const p of d.getElementsByTagName('hp:p')){if(p.parentNode&&/hp:(subList|tc)/.test(p.parentNode.nodeName))continue;const lv=smap[p.getAttribute('styleIDRef')]||0,runs=[];
+      for(const r of p.getElementsByTagName('hp:run')){let t='';for(const c of r.getElementsByTagName('hp:t'))t+=c.textContent;if(t)runs.push({t,b:!!bold[r.getAttribute('charPrIDRef')]})}raw.push({lv,runs})}}}
+  const paras=raw.map(x=>({lv:x.lv,r:x.runs.map(r=>({t:r.t.replace(/[\t ]/g,' '),b:r.b})),t:x.runs.map(r=>r.t).join('').replace(/\s+/g,' ').trim()})).filter(x=>x.t);
+  const lvs=[...new Set(paras.map(x=>x.lv).filter(Boolean))].sort();let inferred=false,map={};
+  if(lvs.length>=2){map[lvs[0]]='part';map[lvs[1]]='chap';if(lvs[2])map[lvs[2]]='sub';if(paras.filter(x=>x.lv===lvs[0]).length<2){map[lvs[0]]='chap';map[lvs[1]]='sub'}}
+  else if(lvs.length===1)map[lvs[0]]='chap';
+  const out=paras.map(x=>{let k=map[x.lv]||'p';if(!lvs.length&&x.t.length<=40&&!/[.?!”"']$/.test(x.t)){if(PART_RE.test(x.t)){k='part';inferred=true}else if(CHAP_RE.test(x.t)){k='chap';inferred=true}}
+    const b=x.r.every(r=>r.b);return k==='p'?{k,t:x.t,r:b?x.r.map(r=>({...r,b:false})):x.r}:{k,t:x.t}});
+  if(out.length&&W.title&&out[0].k!=='p'&&out[0].t.replace(/\s/g,'')===W.title.replace(/\s/g,''))out.shift();
+  out.inferred=inferred||!lvs.length;return out}
+function docExcerpt(bl){const heads=bl.filter(b=>b.k!=='p').slice(0,40).map(b=>(b.k==='part'?'[부] ':b.k==='chap'?'[꼭지] ':'- ')+b.t).join('\n');let body='';for(const b of bl){if(b.k!=='p')continue;body+=b.t+'\n';if(body.length>3200)break}return ('차례\n'+heads+'\n\n본문 앞부분\n'+body).slice(0,5800)}
 function chunkParas(paras){const out=[];let cur=[],len=0;for(const p of paras){cur.push(p);len+=p.length;if(len>=500){out.push(cur.join('\n\n'));cur=[];len=0}}if(cur.length&&len>=80)out.push(cur.join('\n\n'));
   return out.filter(c=>c.length>=80)}
 function docPullDraw(load){const box=$('#docPull');if(!box)return;const ta=$('#wzChecker .ck-in');
@@ -1135,7 +1175,40 @@ function docPullDraw(load){const box=$('#docPull');if(!box)return;const ta=$('#w
 document.addEventListener('click',e=>{if(!e.target.closest('#docNext'))return;DOC.i=(DOC.i+1)%DOC.chunks.length;docPullDraw(true);$('#wzChecker .ck-out').innerHTML='<p class="muted" style="margin:0">점검 결과가 여기에 나옵니다.</p>'});
 let W=blank();
 const radio=(name,items,cur)=>items.map(i=>'<label><input type="radio" name="'+name+'" value="'+i.v+'"'+(i.v===cur?' checked':'')+(i.dis?' disabled':'')+'><b>'+i.b+'</b><small>'+i.s+'</small></label>').join('');
-function wzRender(){
+function docNote(){const el=$('#docInfo');if(!el)return;if(!W.doc){el.textContent='';return}
+  const bl=DOC.blocks&&DOC.name&&W.doc.startsWith(DOC.name)?DOC.blocks:null;
+  if(!bl){el.textContent='선택한 파일: '+W.doc+(W.msMode==='auto'?(/\.(doc|hwp) /i.test(W.doc+' ')?' · AI 자동 조판은 .docx·.hwpx 원고로 할 수 있습니다. 워드는 .docx로, 한글은 [다른 이름으로 저장 → HWPX]로 저장해 다시 올려 주세요.':W.tset?'':' · 조판안을 다시 만들려면 원고 파일을 다시 선택해 주세요.'):'');return}
+  const n=k=>bl.filter(b=>b.k===k).length;el.textContent='선택한 파일: '+W.doc+' · 부 '+n('part')+' · 꼭지 '+n('chap')+' · 문단 '+(n('p')+n('q'))+'개를 읽었습니다'+(bl.inferred?' (제목 스타일이 없어 문장 모양으로 구조를 추정했습니다)':'')+'.'}
+const tsSig=()=>[W.size,W.color,W.title,W.sub,W.author,W.doc].join('|');
+const tsStale=()=>!W.tset||W.tset.sig!==tsSig();
+const docBlocks=()=>DOC.blocks&&DOC.name&&W.doc&&W.doc.startsWith(DOC.name)&&DOC.blocks.length?DOC.blocks:null;
+async function tsRun(){const er=$('#tsErr');if(er)er.textContent='';const bl=docBlocks();
+  if(!bl)throw new Error(W.doc?'조판하려면 원고 파일(.docx·.hwpx)을 다시 선택해 주세요.':'원고 파일을 먼저 올려 주세요.');
+  if(!W.title||!W.author)throw new Error('책 정보 단계에서 제목과 저자를 먼저 입력해 주세요.');
+  if(!API)throw new Error('내지 자동 조판은 정식 사이트(sellthebook.net)에서 로그인한 뒤 이용할 수 있습니다.');
+  TSBUSY=true;tsDraw();
+  try{const j=await api('/typeset',{id:W.pid,title:W.title,sub:W.sub,author:W.author,size:W.size,color:W.color,accent:W.aiv&&W.aiv.accent||'',blocks:bl});
+    W.pid=j.id;W.tset={id:j.id,sig:tsSig(),pages:j.pages,lines:j.params&&j.params.lines,structure:j.structure,warnings:j.warnings||[],stats:j.stats};TSPV=j.previews||[];
+    const before=W.pages;W.pages=j.pages;const m=calc({...W,price:0}).min;let msg='';if(W.price<m){W.price=m;msg=' 면수가 바뀌어 정가를 최저 정가 '+won(m)+'으로 맞췄습니다.'}
+    W.tset.note=(before!==j.pages?'면수를 조판 결과에 맞춰 '+before+'쪽에서 '+j.pages+'쪽으로 바꿨습니다.':'')+msg;autoSave(true)}
+  finally{TSBUSY=false;wzRender()}}
+function tsDraw(){const o=$('#tsOut'),go=$('#tsGo');if(!o)return;
+  if(TSBUSY){o.innerHTML='<div class="aiload">원고를 조판하고 있습니다. 판형에 맞춰 행을 나누고 차례·쪽번호를 넣은 뒤 검증합니다. 30초쯤 걸립니다.</div>';if(go)go.hidden=true;return}
+  const t=W.tset;if(go){go.hidden=false;go.textContent=t?'내지 다시 조판하기':'내지 조판안 만들기'}
+  if(!t){o.innerHTML='';return}
+  if(t.id&&!TSPV&&API){TSPV=[];api('/typeset/'+t.id).then(j=>{TSPV=j.previews||[];tsDraw();rvDraw()}).catch(()=>{})}
+  const st=t.structure||{},stale=tsStale();
+  o.innerHTML='<div class="tsres"><b>내지 조판안 · '+t.pages+'쪽</b> <span class="note" style="margin:0">'+(st.parts?'부 '+st.parts+' · ':'')+'꼭지 '+(st.chaps||0)+' · 한 면 '+(t.lines||20)+'행 · 차례·쪽번호 포함 · 검증 통과</span>'+
+    (stale?'<p class="err" style="margin:8px 0 0">판형이나 책 정보, 원고가 바뀌었습니다. 내지를 다시 조판해 주세요.</p>':'')+(t.note?'<p class="note" style="margin:8px 0 0">'+esc(t.note)+'</p>':'')+
+    (t.warnings&&t.warnings.length?'<ul>'+t.warnings.map(w=>'<li>원고 확인: '+esc(w)+'</li>').join('')+'</ul>':'')+
+    (TSPV&&TSPV.length?'<div class="tspv">'+TSPV.slice(0,4).map(p=>'<img src="'+p.src+'" alt="'+p.n+'쪽 미리보기" draggable="false">').join('')+'</div>':'')+'</div>'}
+function rvDraw(){const box=$('#rvBox');if(!box)return;const on=W.cvMode==='free'||W.msMode==='auto';box.hidden=!on;if(!on)return;
+  const v=W.aiv||tplVariant(W.tpl);$('#rvCover').innerHTML=W.cvMode==='free'?coverSVG(v,aiMeta(),aiRatio()):'<p class="note" style="padding:12px">표지: '+esc(W.cvMode==='up'?'직접 올린 표지 파일':'편집팀 디자인')+'</p>';
+  const pv=W.msMode==='auto'&&TSPV?TSPV:[];$('#rvPages').innerHTML=pv.map(p=>'<img src="'+p.src+'" alt="'+p.n+'쪽 미리보기" draggable="false">').join('');
+  $('#rvNote').textContent=W.msMode==='auto'&&W.tset?'내지 '+W.tset.pages+'쪽 가운데 표제지·차례·부 표지·본문 첫 면 등 주요 면입니다.':W.msMode==='layout'?'내지는 편집팀이 디자인합니다.':''}
+document.addEventListener('contextmenu',e=>{if(e.target.closest('.tspv,.rvpg,.rvcv'))e.preventDefault()});
+document.addEventListener('click',async e=>{if(!e.target.closest('#tsGo'))return;try{await tsRun()}catch(x){const er=$('#tsErr');if(er)er.textContent=x.message;tsDraw()}});
+function wzRender(){if(W.step>STEPS.length)W.step=STEPS.length;
   $('#wzTabs').innerHTML=STEPS.map((s,i)=>'<li><button type="button" data-go="'+(i+1)+'" class="'+(W.step===i+1?'on':W.step>i+1?'done':'')+'">'+(i+1)+'. '+s+'</button></li>').join('');
   $$('#wzForm .st').forEach(s=>s.hidden=+s.dataset.s!==W.step);
   const noWing=W.size==='a4'||W.cvMode==='free';if(noWing)W.wing=false;
@@ -1146,7 +1219,7 @@ function wzRender(){
   syncPrep();
   $('#oPreset').innerHTML=radio('preset',[{v:'ms',b:'원고만 있음',s:'워드·한글 원고 · 디자인 전'},{v:'cover',b:'표지만 있음',s:'완성 표지 + 워드·한글 원고'},{v:'pdf',b:'완성된 PDF 있음',s:'인쇄용 본문·표지 PDF'}],W.prep);
   $('#oDsg').innerHTML=radio('dsg',[{v:'ai',b:'AI 표지 시안 + AI 자동 조판',s:'무료 · 표지는 시안 중 선택'},{v:'pro',b:'표지·내지 디자인 맡기기',s:won(optOf('cover',W.pages)+optOf('layout',W.pages))+' · OHK 편집팀'}],W.dsg);
-  $('#docBox').hidden=W.prep==='pdf';$('#dsgBox').hidden=W.prep!=='ms';$('#cvProBox').hidden=W.prep!=='pdf';$('#cCvPro').checked=!!W.cvPro;$('#docInfo').textContent=W.doc?'선택한 파일: '+W.doc:'';
+  $('#docBox').hidden=W.prep==='pdf';$('#dsgBox').hidden=W.prep!=='ms';$('#cvProBox').hidden=W.prep!=='pdf';$('#cCvPro').checked=!!W.cvPro;docNote();
   $('#cvQ').textContent=W.prep==='cover'?'완성된 표지 파일':W.prep==='pdf'?'표지 파일':'표지';$('#msAuto').hidden=W.msMode!=='auto';
   $('#oTouch').innerHTML=radio('touch',[{v:'basic',b:'기본 검토',s:'무료 · 모든 원고 포함'},{v:'edit',b:'편집기획',s:won(optOf('edit',W.pages))+' · 전면 윤문·편집기획'}],W.touch);
   $('#msReady').hidden=W.msMode!=='ready';$('#msLayout').hidden=W.msMode!=='layout';$('#layoutP').textContent=won(optOf('layout',W.pages));
@@ -1158,7 +1231,8 @@ function wzRender(){
   $$('input[name=isbn]').forEach(r=>r.checked=(r.value==='1')===W.isbn);
   $('#cOwn').checked=W.own;$('#cEbook').checked=W.ebook;$('#cExt').checked=W.ext&&W.isbn;$('#cExt').disabled=!W.isbn;
   $('#msInfo').textContent=W.ms?'선택한 파일: '+W.ms:'파일은 신청할 때 전송됩니다. 지금은 이름과 크기만 확인합니다.';$('#dropMs').classList.toggle('ok',!!W.ms);
-  $('#bPrev').disabled=W.step===1;$('#bNext').textContent=W.step===STEPS.length?(API?'결제하고 신청':'검토 신청'):'다음';$('#wzErr').textContent='';
+  $('#aiGo').textContent=AIBUSY?'만드는 중…':(W.msMode==='auto'?(AIRES?'표지·내지 조판안 다시 만들기':'표지·내지 조판안 만들기'):(AIRES?'다시 만들기':'표지 시안 만들기'));tsDraw();rvDraw();
+  $('#bPrev').disabled=W.step===1;$('#bNext').textContent=W.step===STEPS.length?(API?'결제하고 검토 요청':'검토 요청'):'다음';$('#wzErr').textContent='';
   wzSum();
 }
 function wzSum(){spreadDraw();
@@ -1180,13 +1254,14 @@ function wzSum(){spreadDraw();
 }
 $('#wzForm').addEventListener('change',e=>{const t=e.target,n=t.name;
   if(t.closest('[data-checker]')||t.closest('.chk'))return;
-  if(n==='color')W.color=t.value;else if(n==='size')W.size=t.value;else if(n==='cover')W.cover=t.value;else if(n==='wing')W.wing=t.value==='1';else if(n==='dsg')W.dsg=t.value;else if(n==='tpl'){W.tpl=+t.value;W.aiv=null;aiDraw()}else if(n==='isbn')W.isbn=t.value==='1';else if(n==='touch')W.touch=t.value;else if(n==='preset'){W.prep=t.value}
+  if(n==='color')W.color=t.value;else if(n==='size')W.size=t.value;else if(n==='cover')W.cover=t.value;else if(n==='wing')W.wing=t.value==='1';else if(n==='dsg')W.dsg=t.value;else if(n==='tpl'){W.tpl=+t.value;W.aiv=null;W.tplOk=true;aiDraw()}else if(n==='isbn')W.isbn=t.value==='1';else if(n==='touch')W.touch=t.value;else if(n==='preset'){W.prep=t.value}
   else if(t.id==='cOwn')W.own=t.checked;else if(t.id==='cEbook')W.ebook=t.checked;else if(t.id==='cExt')W.ext=t.checked;else if(t.id==='iCat')W.cat=t.value;else if(t.id==='iAge')W.age=t.value;
   else if(t.id==='fMs'){const f=t.files[0];if(f&&!/\.pdf$/i.test(f.name)){W.ms='';t.value='';wzRender();$('#wzErr').textContent='PDF 파일만 올릴 수 있습니다.';return}W.ms=f?f.name+' ('+(f.size/1048576).toFixed(1)+'MB)':''}
   else if(t.id==='fCv'){const f=t.files[0];W.cvFile=f?f.name:''}
   else if(t.id==='cCvPro')W.cvPro=t.checked;
   else if(t.id==='fDoc'){const f=t.files[0];if(f&&!/\.(docx?|hwpx?)$/i.test(f.name)){W.doc='';t.value='';wzRender();$('#wzErr').textContent='워드(.docx·.doc)나 한글(.hwp·.hwpx) 파일만 올릴 수 있습니다.';return}W.doc=f?f.name+' ('+(f.size/1048576).toFixed(1)+'MB)':'';DOC={name:'',chunks:[],i:0};{const ta0=$('#wzChecker .ck-in');if(ta0)ta0.value=''}
-    if(f)readDoc(f).then(ps=>{if(ps===null)return;DOC={name:f.name,chunks:chunkParas(ps),i:0};const ta=$('#wzChecker .ck-in');if(ta)ta.value='';$('#docInfo').textContent='선택한 파일: '+W.doc+(DOC.chunks.length?' · 본문 '+ps.length+'개 문단을 읽었습니다.':'')}).catch(()=>{$('#docInfo').textContent='선택한 파일: '+W.doc+''})}
+    W.tset=null;TSPV=null;
+    if(f)readDocBlocks(f).then(bl=>{if(bl===null){DOC={name:f.name,chunks:[],i:0,blocks:null};docNote();return}DOC={name:f.name,chunks:[],i:0,blocks:bl};docNote()}).catch(()=>{DOC={name:f.name,chunks:[],i:0,blocks:[]};docNote()})}
   else if(t.id==='iPrice'){const p=+t.value||0,m=calc({...W,price:0}).min,fix=Math.max(up100(p),m);W.price=fix;wzRender();if(fix!==p)$('#wzErr').textContent='정가를 '+won(fix)+'으로 맞췄습니다. 최저 정가 이상, 100원 단위로 정합니다.';return}
   else if(t.id==='iPages'){let v=Math.round(+t.value||0);v=Math.min(800,Math.max(24,v));if(v%2)v++;W.pages=v;t.value=v}
   else if(t.id==='iQty'){const v=Math.round(+t.value||0);W.qty=Math.max(C.minQty,v);wzRender();if(v<C.minQty)$('#wzErr').textContent='인쇄는 10권부터라 10권으로 맞췄습니다.';return}
@@ -1198,12 +1273,20 @@ $('#wzForm').addEventListener('input',e=>{const t=e.target;if(t.closest('[data-c
   else if(t.id==='iQty'){const v=+t.value;if(v>=C.minQty){W.qty=Math.round(v);wzSum()}}});
 function valid(s){const er=$('#wzErr');er.textContent='';
   if(s===1&&(!W.title.trim()||!W.author.trim())){er.textContent='도서 제목과 저자명을 입력해 주세요.';return false}
-  if(s===5){const r=calc(W),p=+$('#iPrice').value||0;if(p<r.min||p%100){er.textContent='정가는 '+won(r.min)+' 이상, 100원 단위로 정해 주세요.';return false}W.price=p;if(!W.own&&!(W.ext&&W.isbn)){er.textContent='판매처를 하나 이상 골라 주세요.';return false}}
+  if(s===3){
+    if(W.msMode!=='ready'&&!W.doc){er.textContent='원고 파일을 올려 주세요.';return false}
+    if(W.msMode==='auto'&&(!W.tset||TSBUSY)){er.textContent='내지 조판안을 먼저 만들어 주세요. 조판안이 나와야 다음 단계로 넘어갈 수 있습니다.';return false}
+    if(W.msMode==='auto'&&tsStale()){er.textContent='판형이나 책 정보, 원고가 바뀌었습니다. 내지를 다시 조판해 주세요.';return false}
+    if(W.cvMode==='free'&&!W.aiv&&!W.tplOk){er.textContent='표지 시안을 하나 고르거나 기본 템플릿을 골라 주세요.';return false}
+    if(W.msMode==='ready'&&!W.ms){er.textContent='인쇄용 본문 PDF를 올려 주세요.';return false}
+  }
+  if(s===2){const r=calc(W),p=+$('#iPrice').value||0;if(p<r.min||p%100){er.textContent='정가는 '+won(r.min)+' 이상, 100원 단위로 정해 주세요.';return false}W.price=p;if(!W.own&&!(W.ext&&W.isbn)){er.textContent='판매처를 하나 이상 골라 주세요.';return false}}
   return true}
 $('#wzTabs').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;const s=+b.dataset.go;if(s<=W.step){W.step=s;wzRender()}else if(s===W.step+1)$('#bNext').click()});
 $('#bNext').addEventListener('click',()=>{
   if(!valid(W.step))return;
   if(W.step<STEPS.length){W.step++;wzRender();window.scrollTo(0,0);return}
+  for(const k of [2,3])if(!valid(k)){W.step=k;wzRender();$('#wzErr').textContent=$('#wzErr').textContent||'이 단계를 다시 확인해 주세요.';return}
   if(W.cvMode==='free'&&!$('#cSpread').checked){$('#wzErr').textContent='펼침면 표지를 확인하고 체크해 주세요.';return}
   if(!$('#cRefund').checked||!$('#cTouch').checked||!$('#cAgree').checked){$('#wzErr').textContent='필수 확인 항목에 모두 동의해 주세요.';return}
   if(API){payStart();return}
@@ -1221,7 +1304,8 @@ function tossSdk(){if(window.TossPayments)return Promise.resolve();if(tossP)retu
   tossP=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://js.tosspayments.com/v2/standard';s.onload=ok;s.onerror=()=>{tossP=null;no(new Error('결제 화면을 불러오지 못했습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.'))};document.head.appendChild(s)});return tossP}
 const payMsg=x=>x&&x.code==='USER_CANCEL'?'결제를 마치지 않았습니다. 준비되면 다시 결제하기를 눌러 주세요.':(x&&x.message)||'결제를 시작하지 못했습니다. 잠시 뒤 다시 시도해 주세요.';
 async function payStart(){const b=$('#bNext'),er=$('#wzErr');er.textContent='';b.disabled=true;let o;
-  try{o=await api('/pay/order',{spec:{title:W.title,author:W.author,color:W.color,pages:W.pages,qty:calc(W).k.qty,touch:W.touch,cvMode:W.cvMode,msMode:W.msMode,size:W.size,cover:W.cover,wing:W.wing,isbn:W.isbn,price:calc(W).price,own:W.own,ext:W.ext&&W.isbn,ebook:W.ebook,tpl:W.tpl}})}
+  try{if(W.cvMode==='free'){const v=W.aiv||tplVariant(W.tpl),j=await api('/typeset/cover',{id:W.pid,variant:{...v,tpl:W.aiv?null:W.tpl}});W.pid=j.id}
+    o=await api('/pay/order',{spec:{title:W.title,author:W.author,color:W.color,pages:W.pages,qty:calc(W).k.qty,touch:W.touch,cvMode:W.cvMode,msMode:W.msMode,size:W.size,cover:W.cover,wing:W.wing,isbn:W.isbn,price:calc(W).price,own:W.own,ext:W.ext&&W.isbn,ebook:W.ebook,tpl:W.tpl,proposalId:W.pid||''}})}
   catch(x){er.textContent=x.message;b.disabled=false;return}
   b.disabled=false;payOpen(o,{kind:'publish',w:{...W}})}
 async function payOpen(o,pend){S.set('pay_pending',{...pend,orderId:o.orderId,at:Date.now()});
@@ -1305,8 +1389,15 @@ function renderBooks(){const el=$('#bookList');if(!API||!getMember())return;cons
   el.innerHTML='<p class="note">불러오는 중입니다.</p>';
   (adm?api('/admin/books').then(j=>j.books):loadMine(true).then(()=>SRV.books.map(b=>({id:+b.id,title:b.t,author:b.a,price:b.price,pages:b.pages,size:b.size,status:b.status})))).then(bs=>{
     if(!bs.length){el.innerHTML='<div class="empty">아직 출간된 책이 없습니다.<br><a class="btn p" href="#new-paper" style="margin-top:14px">첫 책 출판하기</a></div>';return}
-    el.innerHTML='<table class="stack"><thead><tr><th>도서</th><th>사양</th><th>정가</th>'+(adm?'<th>저자 계정</th>':'')+'<th>상태</th>'+(adm?'<th></th>':'')+'</tr></thead><tbody>'+bs.map(b=>'<tr><td>'+esc(b.title)+(b.author?' <small class="note">'+esc(b.author)+'</small>':'')+'</td><td>'+esc(b.size)+' · '+b.pages+'쪽</td><td class="n">'+won(b.price)+'</td>'+(adm?'<td><small>'+esc(b.member)+'</small></td>':'')+'<td><span class="badge'+(b.status==='ON_SALE'?'':' w')+'">'+esc(BKST[b.status]||b.status)+'</span></td>'+(adm?'<td class="n">'+(b.status==='ON_SALE'?'<button class="btn" type="button" data-bst="STOPPED" data-bid="'+b.id+'">판매 중지</button>':'<button class="btn p" type="button" data-bst="ON_SALE" data-bid="'+b.id+'">판매 시작</button>')+'</td>':'')+'</tr>').join('')+'</tbody></table><p class="err" id="bkErr" role="alert"></p>'})
+    el.innerHTML='<table class="stack"><thead><tr><th>도서</th><th>사양</th><th>정가</th>'+(adm?'<th>저자 계정</th>':'')+'<th>상태</th>'+(adm?'<th></th>':'')+'</tr></thead><tbody>'+bs.map(b=>'<tr><td>'+esc(b.title)+(b.author?' <small class="note">'+esc(b.author)+'</small>':'')+'</td><td>'+esc(b.size)+' · '+b.pages+'쪽</td><td class="n">'+won(b.price)+'</td>'+(adm?'<td><small>'+esc(b.member)+'</small></td>':'')+'<td><span class="badge'+(b.status==='ON_SALE'?'':' w')+'">'+esc(BKST[b.status]||b.status)+'</span></td>'+(adm?'<td class="n">'+(b.proposalId?'<button class="btn" type="button" data-prop="'+esc(b.proposalId)+'">조판·표지</button> ':'')+(b.status==='ON_SALE'?'<button class="btn" type="button" data-bst="STOPPED" data-bid="'+b.id+'">판매 중지</button>':'<button class="btn p" type="button" data-bst="ON_SALE" data-bid="'+b.id+'">판매 시작</button>')+'</td>':'')+'</tr>').join('')+'</tbody></table><p class="err" id="bkErr" role="alert"></p>'})
   .catch(x=>{el.innerHTML='<p class="err">'+esc(x.message)+'</p>'})}
+/* 편집팀: 결제된 책의 조판안·표지 시안 확인과 인쇄용 내지 조판본(RGB) 내려받기 */
+document.addEventListener('click',e=>{const b=e.target.closest('[data-prop]');if(!b)return;const id=b.dataset.prop;b.disabled=true;
+  api('/admin/proposal/'+id).then(p=>{b.disabled=false;const sp=p.spec||{},sz=sp.size||sizeOf('sin'),cv=p.cover,rp=p.report;
+    modal('<h2 id="mdT">'+esc(p.title||'조판안')+'</h2><p class="note" style="margin-top:0">'+esc(p.member)+' · 주문 '+esc(p.orderId||'-')+' · '+esc(sz.w+'×'+sz.h)+'mm'+(p.pages?' · '+p.pages+'쪽':'')+'</p>'+
+      (cv?'<div style="max-width:240px">'+coverSVG(cv,{title:sp.title||p.title,sub:sp.sub,author:sp.author},sz.h/sz.w)+'</div><p class="note">표지: '+esc(cv.name||('템플릿 '+'ABCDEF'[cv.tpl||0]))+' · 배경 '+esc(cv.bg)+' · 글자 '+esc(cv.ink)+' · 강조 '+esc(cv.accent)+' · '+esc(cv.font)+(cv.copy?' · 카피 「'+esc(cv.copy)+'」':'')+'</p>':'<p class="note">표지 시안 없음</p>')+
+      (rp?'<div class="tspv">'+(p.previews||[]).map(x=>'<img src="'+x.src+'" alt="'+x.n+'쪽">').join('')+'</div><ul class="note">'+rp.checks.map(c=>'<li>'+(c.ok?'통과':'실패')+' · '+esc(c.msg)+'</li>').join('')+(rp.warnings||[]).map(w=>'<li>원고 확인 · '+esc(w)+'</li>').join('')+'</ul><a class="btn p" href="/api/admin/proposal/'+esc(id)+'/pdf">내지 조판본 PDF 받기</a><p class="note">RGB 조판본입니다. 인쇄 입고 전 CMYK·K100 변환과 최종 검수 프로토콜을 거쳐 주세요. 만드는 데 20~40초 걸립니다.</p>':''))})
+  .catch(x=>{b.disabled=false;const er=$('#bkErr');if(er)er.textContent=x.message})});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-bst]');if(!b)return;b.disabled=true;
   api('/admin/books/status',{id:+b.dataset.bid,status:b.dataset.bst}).then(()=>{SRV.books=null;PUB=null;renderBooks()}).catch(x=>{b.disabled=false;const er=$('#bkErr');if(er)er.textContent=x.message})});
 

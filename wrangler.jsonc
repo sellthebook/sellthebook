@@ -3,6 +3,8 @@
   "name": "sellthebook",
   "main": "src/worker.js",
   "compatibility_date": "2026-12-01",
+  // 조판 엔진(@cloudflare/puppeteer 사본)이 node:fs·node:path를 쓴다
+  "compatibility_flags": ["nodejs_compat"],
   "assets": {
     "directory": "./public",
     "binding": "ASSETS"
@@ -15,6 +17,8 @@
     }
   ],
   "ai": { "binding": "AI" },
+  // 내지 자동 조판: public/typeset/render.html을 헤드리스 브라우저로 열어 미리보기·인쇄용 PDF를 만든다
+  "browser": { "binding": "BROWSER" },
   "send_email": [
     { "name": "EMAIL", "remote": true }
   ],

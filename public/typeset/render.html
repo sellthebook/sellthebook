@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>셀더북 내지 조판</title>
+<style>
+/* 서체: Noto Serif KR·Noto Sans KR(SIL OFL) 정적 TrueType을 한글·라틴 묶음과 한자 묶음으로 나눠 직접 올렸다.
+   가변 글꼴은 크롬 PDF에서 Type 3 글꼴로 바뀌어 인쇄소 RIP 사고가 날 수 있어 쓰지 않는다 */
+@font-face{font-family:'STB Serif';font-weight:400;font-style:normal;font-display:block;src:url(fonts/NotoSerifKR-400-core.woff2) format('woff2');unicode-range:U+0020-007E,U+00A0-00FF,U+0131,U+0152-0153,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20A9,U+20AC,U+2100-215F,U+2190-21FF,U+2200-22FF,U+2460-24FF,U+25A0-25FF,U+2600-26FF,U+3000-303F,U+3131-318E,U+1100-11FF,U+AC00-D7A3,U+FF01-FFEF}
+@font-face{font-family:'STB Serif';font-weight:400;font-style:normal;font-display:block;src:url(fonts/NotoSerifKR-400-hanja.woff2) format('woff2');unicode-range:U+3400-4DBF,U+4E00-9FFF,U+F900-FAFF}
+@font-face{font-family:'STB Serif';font-weight:700;font-style:normal;font-display:block;src:url(fonts/NotoSerifKR-700-core.woff2) format('woff2');unicode-range:U+0020-007E,U+00A0-00FF,U+0131,U+0152-0153,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20A9,U+20AC,U+2100-215F,U+2190-21FF,U+2200-22FF,U+2460-24FF,U+25A0-25FF,U+2600-26FF,U+3000-303F,U+3131-318E,U+1100-11FF,U+AC00-D7A3,U+FF01-FFEF}
+@font-face{font-family:'STB Serif';font-weight:700;font-style:normal;font-display:block;src:url(fonts/NotoSerifKR-700-hanja.woff2) format('woff2');unicode-range:U+3400-4DBF,U+4E00-9FFF,U+F900-FAFF}
+@font-face{font-family:'STB Sans';font-weight:400;font-style:normal;font-display:block;src:url(fonts/NotoSansKR-400-core.woff2) format('woff2');unicode-range:U+0020-007E,U+00A0-00FF,U+0131,U+0152-0153,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20A9,U+20AC,U+2100-215F,U+2190-21FF,U+2200-22FF,U+2460-24FF,U+25A0-25FF,U+2600-26FF,U+3000-303F,U+3131-318E,U+1100-11FF,U+AC00-D7A3,U+FF01-FFEF}
+@font-face{font-family:'STB Sans';font-weight:400;font-style:normal;font-display:block;src:url(fonts/NotoSansKR-400-hanja.woff2) format('woff2');unicode-range:U+3400-4DBF,U+4E00-9FFF,U+F900-FAFF}
+@font-face{font-family:'STB Sans';font-weight:700;font-style:normal;font-display:block;src:url(fonts/NotoSansKR-700-core.woff2) format('woff2');unicode-range:U+0020-007E,U+00A0-00FF,U+0131,U+0152-0153,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20A9,U+20AC,U+2100-215F,U+2190-21FF,U+2200-22FF,U+2460-24FF,U+25A0-25FF,U+2600-26FF,U+3000-303F,U+3131-318E,U+1100-11FF,U+AC00-D7A3,U+FF01-FFEF}
+@font-face{font-family:'STB Sans';font-weight:700;font-style:normal;font-display:block;src:url(fonts/NotoSansKR-700-hanja.woff2) format('woff2');unicode-range:U+3400-4DBF,U+4E00-9FFF,U+F900-FAFF}
+
+/* 셀더북 내지 자동 조판 엔진 — 규칙: tools/typeset/RULES.md
+   이 페이지는 서버(Cloudflare 브라우저 렌더링)에서만 열린다. window.typeset(data)가 조판하고 보고서를 돌려준다. */
+html,body{margin:0;padding:0;background:#888}
+#book{display:flex;flex-direction:column;gap:10mm;padding:10mm;align-items:flex-start}
+.pg{position:relative;overflow:hidden;background:#fff;color:#000;flex:none}
+.tb{position:absolute;font-family:"STB Serif",serif;font-weight:400}
+.tb p{margin:0;text-align:justify;word-break:keep-all;line-break:strict;overflow-wrap:break-word;text-indent:1em;hyphens:none}
+.tb p.cont{text-indent:0}
+.tb p.splitA{text-align-last:justify}
+.tb p b{font-weight:700}
+.tb p.q{padding:0 1em;font-size:.95em}
+.tb .sub{font-family:"STB Sans",sans-serif;font-weight:700;margin:0;text-indent:0;text-align:left;word-break:keep-all}
+.tb .gap{margin:0}
+.chead{position:relative}
+.chead .no{font-family:"STB Sans",sans-serif;font-weight:700;letter-spacing:.08em}
+.chead .ti{font-family:"STB Serif",serif;font-weight:700;word-break:keep-all;line-height:1.45}
+.folio{position:absolute;white-space:nowrap;line-height:1}
+.folio .bt{font-family:"STB Serif",serif;font-weight:400}
+.folio .pn{font-family:"STB Sans",sans-serif;font-weight:700}
+.folio .pt{font-family:"STB Serif",serif;font-weight:700}
+.popen{position:absolute;left:0;right:0;text-align:center}
+.popen .pl{font-family:"STB Sans",sans-serif;font-weight:700;letter-spacing:.2em}
+.popen .pt{font-family:"STB Serif",serif;font-weight:700;word-break:keep-all;line-height:1.4}
+.popen .rule{margin:0 auto;height:0}
+.toc .row{display:flex;align-items:baseline;gap:2mm;text-indent:0}
+.toc .row .n{font-family:"STB Sans",sans-serif;font-weight:700;flex:none}
+.toc .row .t{flex:0 1 auto;word-break:keep-all}
+.toc .row .d{flex:1 1 4mm;border-bottom:.35pt dotted #777;transform:translateY(-.25em);min-width:4mm}
+.toc .row .p{font-family:"STB Sans",sans-serif;font-weight:400;flex:none}
+.toc .part{font-family:"STB Sans",sans-serif;font-weight:700}
+.wm{position:absolute;inset:-20%;display:flex;flex-wrap:wrap;align-content:center;justify-content:center;gap:16mm 10mm;transform:rotate(-28deg);pointer-events:none;font-family:"STB Sans",sans-serif;font-weight:700;color:rgba(0,0,0,.13);font-size:12pt;letter-spacing:.1em}
+#fontwarm{position:absolute;left:-99999px;top:0;width:2000px;visibility:hidden}
+</style>
+</head>
+<body>
+<div id="book"></div>
+<div id="fontwarm"></div>
+<script>
+'use strict';
+const MM = 96 / 25.4, PT = 96 / 72;             // CSS px per mm / per pt
+const FRONT_RE = /^(머리말|서문|프롤로그|들어가며|들어가는\s*글|여는\s*글|추천사|작가의\s*말|저자의\s*말|시작하며)/;
+const BACK_RE = /^(에필로그|맺음말|나가며|나오며|닫는\s*글|마치며|감사의\s*글|부록|참고\s*문헌|주석)/;
+/* 판형별 기본값: 본문 크기(pt), 여백 [위, 아래, 안쪽, 바깥](mm). 안쪽은 무선제본 손실(3~5mm)을 감안해 바깥보다 넓다.
+   행간은 본문 크기의 약 2.2배에서 판면 높이를 행수로 나눠 정한다 → 신국판·A5 한 면 20행 */
+const SPEC = {
+  '46':  { font: 10.0, m: [20, 27, 20, 15] },
+  'a5':  { font: 10.3, m: [22, 29, 21, 16] },
+  'sin': { font: 10.5, m: [26, 33, 22, 17] },
+  'b5':  { font: 10.5, m: [27, 34, 24, 19] },
+  'a4':  { font: 11.0, m: [28, 35, 26, 21] },
+};
+const BLEED = 3, FOLIO_Y = 12;               // 도련 3mm, 폴리오 베이스라인: 재단 하단에서 12mm 위
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const norm = s => String(s).replace(/\s+/g, '');
+
+function runsHTML(runs) { return runs.map(r => r.b ? '<b>' + esc(r.t) + '</b>' : esc(r.t)).join(''); }
+function runsText(runs) { return runs.map(r => r.t).join(''); }
+function splitRuns(runs, off) {
+  const a = [], b = []; let pos = 0;
+  for (const r of runs) {
+    const end = pos + r.t.length;
+    if (end <= off) a.push(r);
+    else if (pos >= off) b.push(r);
+    else { a.push({ ...r, t: r.t.slice(0, off - pos) }); b.push({ ...r, t: r.t.slice(off - pos) }); }
+    pos = end;
+  }
+  while (a.length && /\s$/.test(a[a.length - 1].t)) { a[a.length - 1] = { ...a[a.length - 1], t: a[a.length - 1].t.replace(/\s+$/, '') }; if (!a[a.length - 1].t) a.pop(); else break; }
+  while (b.length && /^\s/.test(b[0].t)) { b[0] = { ...b[0], t: b[0].t.replace(/^\s+/, '') }; if (!b[0].t) b.shift(); else break; }
+  return [a, b];
+}
+
+/* 원고 블록 정리: 빈 문단 제거, 엔티티 복원, 런 병합 */
+function unx(s) {
+  return String(s).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#x([0-9a-f]+);/gi, (m, h) => String.fromCodePoint(parseInt(h, 16))).replace(/&#(\d+);/g, (m, d) => String.fromCodePoint(+d)).replace(/&amp;/g, '&');
+}
+function clean(blocks) {
+  const out = [];
+  for (const b of blocks || []) {
+    const k = ['part', 'chap', 'sub', 'p', 'q'].includes(b.k) ? b.k : 'p';
+    let runs = Array.isArray(b.r) && b.r.length ? b.r.map(r => ({ t: unx(r.t || '').replace(/[\t ]/g, ' ').replace(/ {2,}/g, ' '), b: !!r.b })) : [{ t: unx(b.t || '').replace(/[\t ]/g, ' ').replace(/ {2,}/g, ' '), b: false }];
+    const merged = [];
+    for (const r of runs) { if (!r.t) continue; const l = merged[merged.length - 1]; if (l && l.b === r.b) l.t += r.t; else merged.push({ ...r }); }
+    if (!merged.length) continue;
+    merged[0].t = merged[0].t.replace(/^\s+/, ''); const L = merged[merged.length - 1]; L.t = L.t.replace(/\s+$/, '');
+    const t = runsText(merged); if (!t.trim()) continue;
+    out.push({ k, r: merged.filter(r => r.t), t });
+  }
+  return out;
+}
+
+/* 장 구조 만들기: 부 > 꼭지 > 문단. 부 없이 꼭지만 있어도 된다 */
+function structure(blocks) {
+  const parts = []; let part = null, chap = null, partNo = 0, chapNo = 0;
+  const pre = [];
+  for (const b of blocks) {
+    if (b.k === 'part') { partNo++; part = { no: partNo, title: b.t, chaps: [] }; parts.push(part); chap = null; continue; }
+    if (b.k === 'chap') {
+      const front = !parts.length && FRONT_RE.test(b.t), back = BACK_RE.test(b.t);
+      chap = { title: b.t, front, back, no: front || back ? 0 : ++chapNo, body: [] };
+      if (front) pre.push(chap); else if (back) { (parts.length ? parts[parts.length - 1].after = parts[parts.length - 1].after || [] : pre).push(chap); chap.outside = true; }
+      else if (part) part.chaps.push(chap); else pre.push(chap);
+      continue;
+    }
+    if (!chap) { chap = { title: '', front: false, back: false, no: 0, body: [], untitled: true }; if (part) part.chaps.push(chap); else pre.push(chap); }
+    chap.body.push(b);
+  }
+  return { pre, parts };
+}
+
+function makeTypesetter(D) {
+  const sz = D.size, sp = SPEC[sz.id] || SPEC.sin, print = D.mode === 'print';
+  const bleed = print ? BLEED : 0;
+  const [mT, mB, mIn, mOut] = sp.m;
+  const font = sp.font * PT;                                     // px
+  const areaH = (sz.h - mT - mB) * MM, areaW = (sz.w - mIn - mOut) * MM;
+  const lines = Math.max(12, Math.round(areaH / (sp.font * 2.2 * PT)));
+  const lead = areaH / lines;                                    // px — 판면 높이를 행수로 나눈 값(격자)
+  const accent = D.color === 'bw' ? '#000000' : (/^#[0-9a-f]{6}$/i.test(D.accent || '') ? D.accent : '#1f3a5f');
+  const gray = D.color === 'bw' ? '#7f7f7f' : '#808080';
+  const book = document.getElementById('book');
+  const pages = [];
+  const marks = [];                                              // {kind, page, ...}
+
+  function newPage(kind, opt = {}) {
+    const idx = pages.length + 1, even = idx % 2 === 0;
+    const el = document.createElement('div'); el.className = 'pg'; el.dataset.n = idx; el.dataset.kind = kind;
+    el.style.width = (sz.w + bleed * 2) + 'mm'; el.style.height = (sz.h + bleed * 2) + 'mm';
+    const tb = document.createElement('div'); tb.className = 'tb';
+    const left = even ? mOut : mIn;                              // 짝수쪽(왼쪽 면)은 바깥 여백이 왼쪽, 홀수쪽은 안쪽 여백이 왼쪽
+    tb.style.left = (bleed + left) + 'mm'; tb.style.top = (bleed + mT) + 'mm';
+    tb.style.width = areaW + 'px'; tb.style.height = areaH + 'px'; tb.style.fontSize = font + 'px'; tb.style.lineHeight = lead + 'px';
+    el.appendChild(tb); book.appendChild(el);
+    const p = { idx, even, el, tb, kind, folio: !!opt.folio, part: opt.part || null, chap: opt.chap || null, lead };
+    pages.push(p); return p;
+  }
+  function setLead(p, l) { p.lead = l; p.tb.style.lineHeight = l + 'px'; }
+  const used = p => p.tb.scrollHeight;
+  const fits = p => p.tb.scrollHeight <= areaH + 0.5;
+  const linesLeft = p => Math.floor((areaH - used(p) + 0.5) / p.lead);
+
+  /* 문단 하나의 행 시작 오프셋 목록 (Range로 글자 위치를 읽는다) */
+  function textMap(el) {
+    const nodes = []; let pos = 0;
+    const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    while (w.nextNode()) { const n = w.currentNode; nodes.push({ n, s: pos, e: pos + n.data.length }); pos += n.data.length; }
+    return { nodes, len: pos };
+  }
+  const rg = document.createRange();
+  function charTop(map, off) {
+    for (const x of map.nodes) if (off >= x.s && off < x.e) {
+      rg.setStart(x.n, off - x.s); rg.setEnd(x.n, off - x.s + 1);
+      const rs = rg.getClientRects(); return rs.length ? rs[rs.length - 1].top : null;
+    }
+    return null;
+  }
+  function lineIndex(el, map, off, l) {                         // 이 글자가 문단의 몇 번째 행인가
+    const top0 = el.getBoundingClientRect().top;
+    let o = off, t = null;
+    while (o < map.len && (t = charTop(map, o)) === null) o++;
+    if (t === null) return Infinity;
+    return Math.floor((t - top0 + l * 0.3) / l);
+  }
+  function offsetOfLine(el, k, l) {                              // k번째 행(0부터)의 첫 글자 오프셋
+    const map = textMap(el); let lo = 0, hi = map.len;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (lineIndex(el, map, mid, l) >= k) hi = mid; else lo = mid + 1; }
+    return lo;
+  }
+  const nLines = (el, l) => Math.round(el.getBoundingClientRect().height / l);
+
+  function pEl(b, cls) {
+    const el = document.createElement('p'); if (cls) el.className = cls;
+    if (b.k === 'q') el.classList.add('q');
+    el.innerHTML = runsHTML(b.r); return el;
+  }
+
+  /* 어간 점검: 어절 단위 줄바꿈(keep-all)에서 공백이 6pt를 넘게 벌어진 행이 있으면, 그 문단만 음절 단위 줄바꿈을 허용한다 */
+  const MAXSP = 6 * PT;
+  function wideSpace(el) {
+    const map = textMap(el);
+    for (const x of map.nodes) { const d = x.n.data; for (let i = d.indexOf(' '); i >= 0; i = d.indexOf(' ', i + 1)) {
+      rg.setStart(x.n, i); rg.setEnd(x.n, i + 1); const r = rg.getClientRects(); if (r.length === 1 && r[0].width > MAXSP) return true; } }
+    return false;
+  }
+  function fixSpacing(el) { if (wideSpace(el)) { el.style.wordBreak = 'normal'; stats.wordBreak++; } }
+
+  /* 고아 음절: 마지막 행이 2~3자면 들여쓰기 제거 → 자간 98.5% → 97% 순으로 한 행 줄인다 */
+  function fixOrphanSyllable(el, l) {
+    const n = nLines(el, l); if (n < 2) return;
+    const lastOff = offsetOfLine(el, n - 1, l), text = el.textContent;
+    if (text.slice(lastOff).replace(/\s/g, '').length > 3) return;
+    const tries = [() => { el.style.textIndent = '0'; }, () => { el.style.textIndent = ''; el.style.letterSpacing = '-0.015em'; }, () => { el.style.letterSpacing = '-0.03em'; }];
+    for (const t of tries) { t(); if (nLines(el, l) < n) { stats.orphanFix++; return; } }
+    el.style.textIndent = ''; el.style.letterSpacing = '';
+  }
+
+  const stats = { orphanFix: 0, widowTight: 0, splits: 0, wordBreak: 0 };
+  let cur = null, curCtx = {};
+
+  function ensurePage() { if (!cur) cur = newPage('body', { folio: true, ...curCtx }); return cur; }
+  function nextPage() { cur = newPage('body', { folio: true, ...curCtx }); return cur; }
+
+  function placePara(b, cls) {
+    let rest = b.r, first = true;
+    for (let guard = 0; guard < 400; guard++) {
+      const p = ensurePage();
+      const el = pEl({ ...b, r: rest }, first ? cls : 'cont');
+      p.tb.appendChild(el); fixSpacing(el); fixOrphanSyllable(el, p.lead);
+      if (fits(p)) return;
+      const top = el.offsetTop, total = nLines(el, p.lead);
+      const room = Math.floor((areaH - top + 0.5) / p.lead);
+      if (room <= 0) { el.remove(); nextPage(); continue; }
+      if (total - room === 1 && p.lead === lead) {
+        /* 문단 끝 한 줄만 넘어가면, 그 면의 행간을 조율해 앞 쪽에서 끝낸다 */
+        const L = areaH / (Math.round(areaH / lead) + 1); setLead(p, L);
+        if (fits(p)) { stats.widowTight++; return; }
+        setLead(p, lead);
+      }
+      const k = Math.max(1, Math.floor((areaH - el.offsetTop + 0.5) / p.lead));
+      const off = offsetOfLine(el, k, p.lead);
+      const [a, r2] = splitRuns(rest, off);
+      if (!a.length || !r2.length) { el.remove(); nextPage(); continue; }
+      el.innerHTML = runsHTML(a); el.classList.add('splitA'); stats.splits++;
+      if (!fits(p)) { el.remove(); nextPage(); continue; }
+      rest = r2; first = false; nextPage();
+    }
+  }
+
+  function placeSub(b) {
+    const p = ensurePage();
+    const gap = document.createElement('div'); gap.className = 'gap'; gap.style.height = p.lead + 'px';
+    const el = document.createElement('div'); el.className = 'sub'; el.style.fontSize = (sp.font * 1.04 * PT) + 'px'; el.textContent = b.t;
+    const atTop = p.tb.children.length === 0;
+    if (!atTop) p.tb.appendChild(gap); p.tb.appendChild(el);
+    /* 소제목은 뒤따르는 본문 최소 2행과 함께 둔다 */
+    if (!fits(p) || linesLeft(p) < 2) { gap.remove(); el.remove(); const q = nextPage(); q.tb.appendChild(el); }
+  }
+
+  function chapterHead(ch) {
+    const p = cur && cur.tb.children.length === 0 && cur.kind === 'body' ? cur : nextPage();
+    p.kind = 'chap'; p.el.dataset.kind = 'chap'; p.chapStart = ch;
+    const h = document.createElement('div'); h.className = 'chead';
+    h.style.height = (p.lead * 7) + 'px';
+    h.innerHTML = '<div style="height:' + (p.lead * 2) + 'px"></div>' +
+      (ch.no ? '<div class="no" style="font-size:' + (8.5 * PT) + 'px;line-height:' + p.lead + 'px;color:' + accent + '">' + String(ch.no).padStart(2, '0') + '</div>' : '<div style="height:' + p.lead + 'px"></div>') +
+      '<div class="ti" style="font-size:' + (sp.font * 1.6 * PT) + 'px">' + esc(ch.title) + '</div>';
+    p.tb.appendChild(h);
+    ch.page = p.idx; return p;
+  }
+
+  function partOpener(pt) {
+    if (pages.length % 2 === 1) newPage('blank');                 // 부 도비라는 홀수쪽: 앞이 홀수면 빈 면(정합면)을 남긴다
+    const p = newPage('part'); pt.page = p.idx;
+    const o = document.createElement('div'); o.className = 'popen'; o.style.top = (bleed + sz.h * 0.34) + 'mm';
+    o.style.left = (bleed + mIn) + 'mm'; o.style.right = (bleed + mOut) + 'mm';
+    o.innerHTML = '<div class="pl" style="font-size:' + (9 * PT) + 'px;color:' + accent + '">' + pt.no + '부</div>' +
+      '<div class="rule" style="width:12mm;border-top:.6pt solid ' + accent + ';margin:5mm auto"></div>' +
+      '<div class="pt" style="font-size:' + (sp.font * 1.9 * PT) + 'px">' + esc(pt.title) + '</div>';
+    p.el.appendChild(o);
+    newPage('blank');                                              // 도비라 뒷면
+    cur = null;
+  }
+
+  function runChapters(list, ctx) {
+    for (const ch of list) {
+      curCtx = { ...ctx, chap: ch };
+      if (ch.untitled) { cur = cur && cur.tb.children.length === 0 ? cur : nextPage(); ch.page = cur.idx; }
+      else chapterHead(ch);
+      if (ch.front) cur.front = true;
+      for (const b of ch.body) {
+        if (b.k === 'sub') placeSub(b); else placePara(b);
+        if (ch.front) cur.front = true;
+      }
+      cur = null;
+    }
+  }
+
+  /* 앞붙임: 표제지 → 판권 → 차례 */
+  function frontMatter(S, tocPages) {
+    const t = newPage('title');
+    t.el.insertAdjacentHTML('beforeend', '<div class="popen" style="top:' + (bleed + sz.h * 0.3) + 'mm;left:' + (bleed + mIn) + 'mm;right:' + (bleed + mOut) + 'mm">' +
+      '<div class="pt" style="font-size:' + (sp.font * 2.1 * PT) + 'px">' + esc(D.title) + '</div>' +
+      (D.sub ? '<div style="font-family:STB Serif,serif;font-size:' + (sp.font * PT) + 'px;margin-top:4mm;color:#333">' + esc(D.sub) + '</div>' : '') +
+      '<div style="font-family:STB Sans,sans-serif;font-size:' + (9 * PT) + 'px;margin-top:14mm">' + esc(D.author) + ' 지음</div></div>' +
+      '<div class="popen" style="bottom:' + (bleed + 24) + 'mm;left:0;right:0;font-family:STB Sans,sans-serif;font-weight:700;font-size:' + (8 * PT) + 'px;letter-spacing:.3em">OHK</div>');
+    const c = newPage('copyright'); const y = (D.date || '').slice(0, 4) || String(new Date().getFullYear());
+    const cs = 7.2 * PT;
+    c.tb.insertAdjacentHTML('beforeend', '<div style="position:absolute;left:0;right:0;bottom:0;font-family:STB Sans,sans-serif;font-size:' + cs + 'px;line-height:1.75;color:#222">' +
+      '<div style="font-family:STB Serif,serif;font-weight:700;font-size:' + (cs * 1.25) + 'px;margin-bottom:2.5mm">' + esc(D.title) + (D.sub ? ' <span style="font-weight:400">' + esc(D.sub) + '</span>' : '') + '</div>' +
+      '<div>초판 1쇄 발행 ' + esc(D.pubDate || '출간일 확정 후 기재') + '</div><div>지은이 ' + esc(D.author) + '</div><div>펴낸곳 OHK(오에이치케이)</div><div>홈페이지 sellthebook.net</div>' +
+      '<div>ISBN ' + esc(D.isbn || '발급 후 기재') + '</div>' +
+      '<div style="margin-top:2.5mm">© ' + esc(D.author) + ', ' + y + '</div><div>이 책은 저작권법에 따라 보호받는 저작물이므로 무단 전재와 복제를 금지합니다.</div></div>');
+    const toc = []; for (let i = 0; i < tocPages; i++) toc.push(newPage('toc'));
+    return toc;
+  }
+
+  function tocEntries(S) {
+    const E = [];
+    for (const ch of S.pre) if (!ch.untitled) E.push({ k: 'chap', ch });
+    for (const pt of S.parts) {
+      E.push({ k: 'part', pt });
+      for (const ch of pt.chaps) if (!ch.untitled) E.push({ k: 'chap', ch, pt });
+      for (const ch of pt.after || []) E.push({ k: 'chap', ch });
+    }
+    return E;
+  }
+  /* 차례: 부 → 꼭지 [번호 · 제목 · 점선 리더 · 쪽수]. 부가 면을 넘으면 다음 면 위에 「N부 · 제목」 라벨.
+     tocPs가 없으면 임시 면에 흘려 필요한 면수만 센다 */
+  function fillToc(tocPs, E) {
+    const dry = !tocPs; let made = [];
+    const take = i => { if (!dry) return tocPs[i] || null; const q = newPage('scratch'); made.push(q); return q; };
+    let pi = 0, p = take(0), lastPart = null;
+    if (!dry) tocPs.forEach(q => { q.tb.innerHTML = ''; });
+    p.tb.insertAdjacentHTML('beforeend', '<div style="height:' + (lead * 3) + 'px;font-family:STB Serif,serif;font-weight:700;font-size:' + (sp.font * 1.6 * PT) + 'px;line-height:' + (lead * 2) + 'px">차례</div>');
+    let overflow = false;
+    for (const e of E) {
+      const row = document.createElement('div');
+      if (e.k === 'part') { row.className = 'toc part'; row.style.marginTop = lead + 'px'; row.style.color = accent; row.style.fontSize = (sp.font * 0.95 * PT) + 'px'; row.textContent = e.pt.no + '부 · ' + e.pt.title; lastPart = e.pt; }
+      else {
+        row.className = 'toc'; const c = e.ch;
+        row.innerHTML = '<div class="row">' + (c.no ? '<span class="n" style="color:' + accent + ';font-size:' + (sp.font * .82 * PT) + 'px">' + String(c.no).padStart(2, '0') + '</span>' : '') + '<span class="t">' + esc(c.title) + '</span><span class="d"></span><span class="p" style="font-size:' + (sp.font * .85 * PT) + 'px">' + (dry ? '000' : c.page || 0) + '</span></div>';
+      }
+      p.tb.appendChild(row);
+      if (!fits(p)) {
+        row.remove(); pi++; const q = take(pi);
+        if (!q) { overflow = true; break; }
+        p = q;
+        if (lastPart && e.k !== 'part') p.tb.insertAdjacentHTML('beforeend', '<div class="toc part" style="color:' + accent + ';font-size:' + (sp.font * .8 * PT) + 'px;margin-bottom:' + lead + 'px">' + lastPart.no + '부 · ' + esc(lastPart.title) + '</div>');
+        if (e.k === 'part') row.style.marginTop = '0';
+        p.tb.appendChild(row);
+      }
+    }
+    if (dry) { for (const q of made) { q.el.remove(); pages.splice(pages.indexOf(q), 1); } return { used: made.length }; }
+    return { used: pi + 1, overflow };
+  }
+
+  function folios() {
+    for (const p of pages) {
+      if (!['body', 'chap'].includes(p.kind) || p.front || !p.tb.children.length) continue;
+      const f = document.createElement('div'); f.className = 'folio';
+      const bt = 6.5 * PT, pn = 7.5 * PT, sep = '<span class="bt" style="color:' + gray + ';font-size:' + bt + 'px"> · </span>';
+      const num = '<span class="pn" style="color:' + accent + ';font-size:' + pn + 'px">' + p.idx + '</span>';
+      if (p.even) f.innerHTML = num + sep + '<span class="bt" style="color:' + gray + ';font-size:' + bt + 'px">' + esc(D.title) + '</span>';
+      else {
+        const pt = p.part, ch = p.chap;
+        const label = pt ? '<span class="pt" style="color:' + accent + ';font-size:' + bt + 'px">' + pt.no + '부</span>' + sep + '<span class="bt" style="color:' + gray + ';font-size:' + bt + 'px">' + esc(pt.title) + '</span>' : '<span class="bt" style="color:' + gray + ';font-size:' + bt + 'px">' + esc(ch && ch.title ? ch.title : D.title) + '</span>';
+        f.innerHTML = label + sep + num;
+      }
+      /* 짝수쪽은 판면 좌끝(바깥), 홀수쪽은 판면 우끝(바깥)에 맞춘다 */
+      const left = (p.even ? mOut : mIn);
+      f.style.bottom = (bleed + FOLIO_Y) + 'mm';
+      if (p.even) f.style.left = (bleed + left) + 'mm'; else f.style.right = (bleed + mOut) + 'mm';
+      p.el.appendChild(f); p.folioEl = f;
+    }
+  }
+
+  function pad() {
+    /* 총 면수는 짝수, 16쪽 배수(남는 면이 4면을 넘으면 8쪽, 그래도 넘으면 4쪽 배수) */
+    const n = pages.length; let target = n;
+    for (const u of [16, 8, 4]) { const t = Math.ceil(n / u) * u; if (t - n <= 4) { target = t; break; } target = Math.ceil(n / 4) * 4; }
+    while (pages.length < target) newPage('blank');
+  }
+
+  function build(S, tocPages) {
+    book.innerHTML = ''; pages.length = 0; cur = null; curCtx = {};
+    Object.assign(stats, { orphanFix: 0, widowTight: 0, splits: 0, wordBreak: 0 });
+    const tocPs = frontMatter(S, tocPages);
+    if (pages.length % 2 === 1) newPage('blank');                  // 본문은 홀수쪽에서 시작
+    runChapters(S.pre, {});
+    for (const pt of S.parts) {
+      partOpener(pt);
+      runChapters(pt.chaps, { part: pt });
+      if (pt.after) runChapters(pt.after, {});
+    }
+    return tocPs;
+  }
+
+  return { build, fillToc, tocEntries, folios, pad, pages, stats, params: { font: sp.font, lines, leadPt: lead / PT, margins: sp.m, areaWmm: areaW / MM, areaHmm: areaH / MM, accent, bleed }, areaH, areaW, lead };
+}
+
+/* 글꼴을 먼저 모두 불러온다: 구글 글꼴은 글자 묶음별로 나뉘어 있어, 쓰이는 글자를 한 번 그려야 받아 온다 */
+async function warmFonts(text) {
+  const w = document.getElementById('fontwarm');
+  const fams = [['STB Serif', 400], ['STB Serif', 700], ['STB Sans', 400], ['STB Sans', 700]];
+  w.innerHTML = fams.map(([f, wt]) => '<div style="font-family:\'' + f + '\';font-weight:' + wt + '">' + esc(text) + '</div>').join('');
+  void w.offsetHeight; await document.fonts.ready;
+  for (let i = 0; i < 3; i++) { await new Promise(r => setTimeout(r, 120)); await document.fonts.ready; }
+  /* 글자마다, 그 글자를 담은 글꼴 조각이 실제로 받아져(loaded) 있는지 확인한다 */
+  const loaded = {};
+  document.fonts.forEach(ff => { if (ff.status !== 'loaded') return; const k = ff.family.replace(/["']/g, '') + ' ' + ff.weight;
+    (loaded[k] = loaded[k] || []).push(...ff.unicodeRange.split(',').map(r => { const m = r.trim().replace(/^U\+/i, '').split('-'); const a = parseInt(m[0].replace(/\?/g, '0'), 16), b = m[1] ? parseInt(m[1], 16) : parseInt(m[0].replace(/\?/g, 'F'), 16); return [a, b]; })); });
+  const bad = [];
+  for (const [f, wt] of fams) { const R = loaded[f + ' ' + wt] || []; for (const ch of text) { const c = ch.codePointAt(0); if (c <= 32) continue; if (!R.some(([a, b]) => c >= a && c <= b)) bad.push(f + ' ' + wt + ' ' + ch + ' U+' + c.toString(16)); } }
+  w.innerHTML = ''; return { ok: !bad.length, bad };
+}
+
+/* 검증(가드): 하나라도 실패하면 report.ok=false → 서버는 저장하지 않는다 */
+function verify(T, S, blocks, D) {
+  const checks = [], warn = [];
+  const add = (id, ok, msg, detail) => checks.push({ id, ok: !!ok, msg, detail: detail || null });
+  const P = T.pages;
+  // 1. 원고 대조: 원고 전 문단이 조판본에 순서대로 들어 있는가
+  const src = norm(blocks.map(b => b.t).join(''));
+  const outParts = [];
+  for (const p of P) {
+    if (p.kind === 'part') outParts.push(p.el.querySelector('.popen .pt').textContent);
+    else if (['body', 'chap'].includes(p.kind)) p.tb.querySelectorAll('p,.sub,.chead .ti').forEach(e => outParts.push(e.textContent));
+  }
+  const out = norm(outParts.join(''));
+  let miss = null; if (src !== out) { let i = 0; while (i < src.length && src[i] === out[i]) i++; miss = src.slice(Math.max(0, i - 20), i + 30); }
+  add('text', src === out, '원고 대조: 원고 ' + src.length + '자 / 조판 ' + out.length + '자', miss ? '처음 달라지는 곳: …' + miss + '…' : null);
+  // 2. 판면 미러링: 본문 판면 좌끝 x가 짝수쪽·홀수쪽 각각 한 값
+  const lx = { even: new Set(), odd: new Set() };
+  for (const p of P) if (['body', 'chap'].includes(p.kind)) lx[p.even ? 'even' : 'odd'].add(Math.round((p.tb.getBoundingClientRect().left - p.el.getBoundingClientRect().left) * 10) / 10);
+  add('mirror', lx.even.size === 1 && lx.odd.size === 1 && [...lx.even][0] !== [...lx.odd][0], '판면 미러링: 짝수쪽 ' + [...lx.even].join(',') + 'px / 홀수쪽 ' + [...lx.odd].join(',') + 'px');
+  // 3. 넘침: 모든 면의 판면 안에 글이 들어가는가
+  const over = P.filter(p => p.tb.scrollHeight > T.areaH + 0.5).map(p => p.idx);
+  add('overflow', !over.length, '판면 넘침 ' + over.length + '면', over.length ? over.join(', ') : null);
+  // 4. 총 면수
+  add('pages', P.length % 4 === 0, '총 ' + P.length + '면 (4의 배수' + (P.length % 16 === 0 ? ', 16쪽 대수' : '') + ')');
+  // 5. 부 도비라 홀수쪽
+  const badPart = S.parts.filter(pt => pt.page % 2 === 0).map(pt => pt.page);
+  add('partOdd', !badPart.length, '부 도비라 ' + S.parts.length + '개 모두 홀수쪽', badPart.length ? badPart.join(', ') : null);
+  // 6. 차례 쪽수 대조
+  const rows = []; P.filter(p => p.kind === 'toc').forEach(p => p.tb.querySelectorAll('.row').forEach(r => rows.push(r)));
+  const E = T.tocEntries(S).filter(e => e.k === 'chap');
+  const tocBad = []; E.forEach((e, i) => { const r = rows[i]; const n = r ? +r.querySelector('.p').textContent : -1; if (n !== e.ch.page) tocBad.push(e.ch.title + ' (차례 ' + n + ' / 실제 ' + e.ch.page + ')'); });
+  add('toc', rows.length === E.length && !tocBad.length, '차례 ' + E.length + '항목 쪽수 대조', tocBad.length ? tocBad.slice(0, 5).join('; ') : null);
+  // 7. 엔티티 미복원 0건
+  const allText = P.map(p => p.el.textContent).join('\n');
+  const ent = allText.match(/&[#a-zA-Z0-9]{2,8};/g) || [];
+  add('entity', !ent.length, 'XML 엔티티 미복원 ' + ent.length + '건', ent.length ? [...new Set(ent)].join(' ') : null);
+  // 8. 폴리오와 판면 간격 3mm 이상
+  let clr = Infinity;
+  for (const p of P) if (p.folioEl) { const fb = p.folioEl.getBoundingClientRect(), tb = p.tb.getBoundingClientRect(); clr = Math.min(clr, (fb.top - tb.bottom) / MM); }
+  add('folio', clr === Infinity || clr >= 3, '폴리오-판면 최소 간격 ' + (clr === Infinity ? '-' : clr.toFixed(1) + 'mm'));
+  // 9. 폴리오 위치: 짝수 좌끝·홀수 우끝이 판면 끝선과 일치
+  const fmis = [];
+  for (const p of P) if (p.folioEl) { const fb = p.folioEl.getBoundingClientRect(), tb = p.tb.getBoundingClientRect(); const d = p.even ? Math.abs(fb.left - tb.left) : Math.abs(fb.right - tb.right); if (d > 1) fmis.push(p.idx); }
+  add('folioAlign', !fmis.length, '폴리오 바깥 정렬 어긋남 ' + fmis.length + '면', fmis.length ? fmis.slice(0, 10).join(', ') : null);
+  // 10. 이빨 빠짐: 문단의 마지막 행이 아닌데 판면 우끝보다 0.8pt 넘게 짧게 끝난 행
+  const teeth = [];
+  for (const p of P) {
+    if (!['body', 'chap'].includes(p.kind)) continue;
+    const right = p.tb.getBoundingClientRect().right;
+    p.tb.querySelectorAll('p').forEach(el => {
+      const rects = [...el.getClientRects()]; const lr = []; const r = document.createRange(); r.selectNodeContents(el);
+      const rs = [...r.getClientRects()];
+      const byLine = new Map(); for (const x of rs) { if (x.width < 0.5) continue; const k = Math.round(x.top); byLine.set(k, Math.max(byLine.get(k) || 0, x.right)); }
+      const keys = [...byLine.keys()].sort((a, b) => a - b);
+      const lastIsFull = el.classList.contains('splitA');
+      keys.forEach((k, i) => { const isLast = i === keys.length - 1; if (isLast && !lastIsFull) return; if (right - byLine.get(k) > 0.8 * PT) teeth.push(p.idx); });
+    });
+  }
+  const tset = [...new Set(teeth)];
+  if (tset.length) warn.push('행 끝 정렬 점검 대상 ' + teeth.length + '행 (' + tset.slice(0, 12).join(', ') + '쪽) — 긴 영문·숫자 어절 때문일 수 있습니다');
+  // 10-2. 어간 6pt 초과
+  const wide = []; const rr = document.createRange();
+  for (const p of P) { if (!['body', 'chap'].includes(p.kind)) continue;
+    p.tb.querySelectorAll('p').forEach(el => { const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let hit = false;
+      while (!hit && w.nextNode()) { const d = w.currentNode.data; for (let i = d.indexOf(' '); i >= 0 && !hit; i = d.indexOf(' ', i + 1)) { rr.setStart(w.currentNode, i); rr.setEnd(w.currentNode, i + 1); const r = rr.getClientRects(); if (r.length === 1 && r[0].width > 6 * PT) hit = true; } }
+      if (hit) wide.push(p.idx); }); }
+  if (wide.length) warn.push('어간이 6pt를 넘는 문단 ' + wide.length + '곳 (' + [...new Set(wide)].slice(0, 12).join(', ') + '쪽)');
+  // 11. 원고 확인 목록(고치지 않고 보고): 따옴표·괄호 짝
+  const pairs = [['“', '”'], ['‘', '’'], ['(', ')'], ['「', '」'], ['『', '』'], ['《', '》'], ['〈', '〉']];
+  const src2 = blocks.map(b => b.t).join('\n');
+  for (const [a, b] of pairs) { const na = src2.split(a).length - 1, nb = src2.split(b).length - 1; if (na !== nb) warn.push('원고의 ' + a + b + ' 짝이 맞지 않습니다 (' + a + ' ' + na + '개 / ' + b + ' ' + nb + '개)'); }
+  const sp2 = (src2.match(/[“‘「『]\s/g) || []).length; if (sp2) warn.push('여는 따옴표 바로 뒤 공백 ' + sp2 + '곳');
+  return { checks, warn };
+}
+
+window.typeset = async function (D) {
+  const t0 = performance.now();
+  const blocks = clean(D.blocks);
+  if (!blocks.length) return { ok: false, error: '원고에서 본문을 찾지 못했습니다.' };
+  const S = structure(blocks);
+  const allText = [D.title, D.sub, D.author, '차례 부 지음 초판 1쇄 발행 지은이 펴낸곳 OHK 오에이치케이 홈페이지 sellthebook.net ISBN 발급 후 기재 출간일 확정 후 이 책은 저작권법에 따라 보호받는 저작물이므로 무단 전재와 복제를 금지합니다 셀더북 미리보기 0123456789 · ©', ...blocks.map(b => b.t)].join(' ');
+  const fontsRes = await warmFonts([...new Set(allText)].join('')), fontsOk = fontsRes.ok;
+  const T = makeTypesetter(D);
+  const E = T.tocEntries(S);
+  let tocPages = E.length ? T.fillToc(null, E).used : 0, tocRes;
+  for (let pass = 0; pass < 5; pass++) {
+    const tocPs = T.build(S, tocPages);
+    if (!tocPages) break;
+    tocRes = T.fillToc(tocPs, E);
+    if (tocRes.overflow) { tocPages++; continue; }
+    if (tocRes.used < tocPages) { tocPages = tocRes.used; continue; }
+    break;
+  }
+  T.folios(); T.pad();
+  if (D.mode !== 'print') for (const p of T.pages) {
+    const w = document.createElement('div'); w.className = 'wm'; w.innerHTML = Array(40).fill('<span>셀더북 미리보기</span>').join(''); p.el.appendChild(w);
+  }
+  const v = verify(T, S, blocks, D);
+  v.checks.push({ id: 'fonts', ok: fontsOk, msg: '글꼴 로딩: 쓰인 글자 전부 ' + (fontsOk ? '확인' : '일부 누락'), detail: fontsOk ? null : fontsRes.bad.slice(0, 12).join(', ') });
+  const P = T.pages;
+  /* 미리보기로 보여 줄 주요 면: 표제지, 차례 첫 면, 첫 부 도비라(없으면 첫 꼭지), 첫 꼭지 첫 쪽, 그다음 쪽, 책 중간 본문 */
+  const firstChap = P.find(p => p.kind === 'chap'), firstPart = P.find(p => p.kind === 'part');
+  const bodyPs = P.filter(p => p.kind === 'body' && p.tb.children.length);
+  const mid = bodyPs[Math.floor(bodyPs.length / 2)];
+  const key = [1, P.find(p => p.kind === 'toc')?.idx, firstPart?.idx, firstChap?.idx, firstChap ? firstChap.idx + 1 : null, mid?.idx].filter(Boolean);
+  const keyPages = [...new Set(key)].filter(n => n <= P.length).slice(0, 6).sort((a, b) => a - b);
+  const report = {
+    ok: v.checks.every(c => c.ok), pages: P.length, params: T.params, stats: T.stats,
+    structure: { parts: S.parts.length, chaps: E.filter(e => e.k === 'chap').length, paras: blocks.filter(b => b.k === 'p' || b.k === 'q').length, chars: blocks.reduce((a, b) => a + b.t.length, 0) },
+    toc: E.map(e => e.k === 'part' ? { part: e.pt.no, title: e.pt.title, page: e.pt.page } : { no: e.ch.no, title: e.ch.title, page: e.ch.page }),
+    checks: v.checks, warnings: v.warn, keyPages, ms: Math.round(performance.now() - t0), pageW: D.size.w + T.params.bleed * 2, pageH: D.size.h + T.params.bleed * 2,
+  };
+  if (D.mode === 'print') {
+    const st = document.createElement('style'); st.textContent = '@page{size:' + report.pageW + 'mm ' + report.pageH + 'mm;margin:0}@media print{html,body{background:#fff}#book{padding:0;gap:0;display:block}.pg{page-break-after:always;break-after:page}#book .pg:last-child{page-break-after:auto;break-after:auto}#fontwarm{display:none}}';
+    document.head.appendChild(st);
+  }
+  window.__report = report; return report;
+};
+</script>
+</body>
+</html>

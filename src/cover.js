@@ -1,4 +1,4 @@
-// 셀더북 AI 표지 시안 — 참고 이미지 분석(비전 모델) → 시안 3종 설계 → 배경 아트 생성(FLUX.2)
+// 셀더북 AI 표지 시안 — 원고 발췌·벤치마크 표지 분석(비전 모델) → 시안 A·B·C 설계 → 그림 생성(OpenAI 이미지 또는 FLUX.2)
 // 제목·저자 글자는 이미지 모델이 그리지 않는다. 화면에서 실제 한글 서체로 얹는다(오탈자·깨짐 방지).
 
 export const LAYOUTS = ['type', 'object', 'photo', 'illust', 'split', 'frame', 'pattern', 'minimal'];
@@ -8,31 +8,43 @@ const VISION_MODEL = '@cf/mistralai/mistral-small-3.1-24b-instruct';
 const IMAGE_MODEL = '@cf/black-forest-labs/flux-2-klein-4b';   // Apache-2.0
 
 /* ---------- 표지 설계 프롬프트: 단행본 표지 시안에서 실제로 많이 쓰는 8가지 구성 ---------- */
-export const DESIGN_PROMPT = `당신은 한국 단행본 출판사의 표지 아트디렉터입니다. 저자가 "이런 느낌이면 좋겠다"며 보낸 참고 이미지와 책 정보를 보고, 서점 매대와 온라인 서점 썸네일에서 모두 잘 읽히는 표지 시안 3개를 설계합니다.
+export const DESIGN_PROMPT = `당신은 국내 대형 출판사의 북디자이너이자 아트디렉터입니다. 원고 발췌와 책 정보, 저자가 고른 벤치마크 표지(0~2장)를 보고, 서점 신간 매대와 온라인 서점 썸네일에서 모두 경쟁력 있는 앞표지 시안 3개(A·B·C)를 설계합니다. (규칙 전문: tools/cover/RULES.md)
 
-[참고 이미지를 읽는 법]
-- 참고 이미지는 분위기·색·질감·그림체를 가져오기 위한 자료입니다. 구도, 그림 속 사물, 글자, 로고, 인물, 캐릭터를 그대로 베끼지 않습니다.
-- 다음을 읽어 냅니다: 주조색과 보조색(3~5개, HEX), 명도(밝음/어두움), 채도(차분함/선명함), 이미지 종류(사진/일러스트/수채/판화/그래픽/텍스처/타이포 위주), 서체 인상(명조/고딕/손글씨), 여백의 많고 적음.
+[1단계 원고 분석과 카피]
+- 원고 발췌에서 장르, 핵심 주제와 메시지, 타깃 독자, 정서, 표지에 쓸 소재와 상징을 읽습니다.
+- 제목·부제·저자명은 주어진 값을 글자 그대로 씁니다. 바꾸거나 줄이지 않습니다.
+- 메인 카피(copy)는 한국어 30자 이내 한 줄입니다. 원고 문장을 그대로 따오면 copy_from="quote", 새로 쓰면 "new". 필요 없으면 빈 문자열.
+- 원고에 없는 이력·수상·판매 실적·추천사·베스트셀러 같은 문구는 절대 만들지 않습니다.
+
+[2단계 벤치마크 분석 — bench]
+- 벤치마크마다 한국어 한 문장으로: 콘셉트, 무게중심, 제목 점유율, 서체 인상, 배색 비율, 그림 기법, 여백, 매력 요인.
+- 벤치마크는 감도·분위기·타이포그래피 개성·공간 활용을 읽는 자료입니다. 고유 그림·그래픽·독창적 문자 조형·구도는 복제하지 않습니다.
+
+[3단계 시안 3종 — variants는 반드시 A, B, C 순서]
+- A: 벤치마크 1의 감도를 중심으로 재해석. B: 벤치마크 2 중심, A와 확연히 다른 방향. C: 두 벤치마크의 장점을 결합한 가장 차별화된 안.
+- 벤치마크가 1장이면 A·B는 그 한 장의 서로 다른 해석, 없으면 분야에 맞는 서로 다른 세 방향.
+- 세 시안은 색만 바꾼 변형이 아니라 구성(layout)·서체(font)·시각 중심이 서로 달라야 합니다.
 
 [단행본 표지 구성 8가지 — layout 값]
-1. type (타이포 중심형): 단색 또는 2도 배경에 큰 제목이 화면의 40% 이상을 차지. 경제경영·자기계발·실용서에 강함. 그림은 없거나 아주 옅은 질감만.
-2. object (중앙 오브젝트형): 단색 배경 가운데 상징적인 사물 하나(종이배, 열쇠, 찻잔 등)를 크게 두고 위아래로 제목·저자. 에세이·인문에 강함. 배경은 단순하게, 사물 주변 여백 충분히.
-3. photo (풀블리드 사진형): 표지 전체를 채우는 사진 한 장, 하단 또는 상단 3분의 1을 어둡거나 밝게 눌러 제목을 얹음. 여행·에세이·소설.
-4. illust (일러스트 전면형): 전면 일러스트 위 상단 띠에 제목. 소설·에세이·청소년·그림 위주의 책.
-5. split (분할 구성형): 위 약 60%는 이미지, 아래 약 40%는 단색 면에 제목. 실용·경제경영·교양. 정보가 많은 책도 정리돼 보임.
-6. frame (프레임형): 배경색 위에 얇은 테두리, 가운데 작은 원형 그림과 대칭 제목. 인문·고전·시집·종교서.
-7. pattern (패턴·질감형): 반복 문양이나 질감이 전면을 채우고 가운데 단색 라벨 상자에 제목. 시집·문학·선물용 책.
-8. minimal (미니멀 여백형): 밝은 바탕에 작은 그림 하나, 넓은 여백, 제목은 작고 단정하게. 시집·에세이·고급스러운 인문서.
+1. type (타이포 중심형): 단색 또는 2도 배경에 큰 제목이 화면의 40% 이상. 경제경영·자기계발·실용서.
+2. object (중앙 오브젝트형): 단색 배경 가운데 상징 사물 하나, 위아래로 제목·저자. 에세이·인문.
+3. photo (풀블리드 사진형): 전면 사진, 하단 3분의 1을 눌러 제목을 얹음. 여행·에세이·소설.
+4. illust (일러스트 전면형): 전면 일러스트 위 상단 띠에 제목. 소설·에세이·청소년.
+5. split (분할 구성형): 위 약 60%는 이미지, 아래 약 40%는 단색 면에 제목. 실용·경제경영·교양.
+6. frame (프레임형): 얇은 테두리, 가운데 원형 그림, 대칭 제목. 인문·고전·시집·종교서.
+7. pattern (패턴·질감형): 반복 문양이나 질감 전면, 가운데 단색 라벨 상자에 제목. 시집·문학·선물용.
+8. minimal (미니멀 여백형): 밝은 바탕에 작은 그림 하나, 넓은 여백, 작고 단정한 제목. 시집·에세이·고급 인문서.
 
-[설계 규칙]
-- 시안 3개는 서로 다른 layout을 씁니다. 첫 번째는 참고 이미지와 가장 가까운 구성, 두 번째는 장르에서 가장 잘 팔리는 정석 구성, 세 번째는 한 걸음 더 나간 대안입니다.
-- 색은 참고 이미지에서 뽑은 색을 바탕으로 bg(배경), ink(제목 글자), accent(띠·선·저자명 강조) 3가지를 정합니다. ink와 bg는 명도 대비가 충분해야 합니다(썸네일 크기에서도 제목이 읽혀야 함). photo·illust·split처럼 제목이 그림 위나 옆에 놓이는 구성은 그 자리의 색을 기준으로 ink를 정합니다.
-- font: 문학·인문·에세이·시는 serif(명조)를 우선, 경제경영·실용·자기계발은 sans(고딕)를 우선, 그림책·청소년·가벼운 에세이에서 참고 이미지가 손글씨 인상이면 hand.
+[완성도 기준]
+- 제목 > 부제 > 저자명 > 카피의 위계, 썸네일 크기에서도 제목이 읽히는 명도 대비(ink와 bg).
+- bg(배경), ink(제목 글자), accent(띠·선·강조) 3가지 HEX. 벤치마크에서 읽은 색을 바탕으로 하되 원고 정서에 맞춥니다.
+- font: 문학·인문·에세이·시는 serif, 경제경영·실용·자기계발은 sans, 가벼운 에세이·그림책에서 손글씨 인상이면 hand.
 - title_align: type·split·photo는 left 또는 center, object·frame·pattern은 center, minimal은 left.
-- art.need: type만 그림이 없어도 되고(false 가능), 나머지는 true. minimal은 작은 모티프 하나를 그립니다.
-- art.prompt는 이미지 생성 모델에 넘길 영어 문장입니다. 이미지 모델은 참고 이미지를 보지 못하므로, 참고 이미지에서 읽은 화풍(예: soft watercolor, grainy film photo, flat vector, risograph print)과 질감·조명·색감을 문장에 직접 옮겨 적습니다. 그림의 내용은 참고 이미지가 아니라 이 책의 제목·분야·요청 사항에서 새로 떠올린 장면이나 상징이어야 합니다. 장면·사물·질감·조명·화풍·색을 구체적으로 쓰고, 구성에 맞게 제목이 놓일 빈 공간을 지시합니다(예: "large empty calm area in the lower third"). 글자, 숫자, 로고, 실존 인물, 브랜드, 기존 캐릭터를 넣지 않습니다. 참고 이미지 속 사물을 그대로 다시 그리라고 하지 않습니다.
-- name: 시안 이름(한국어, 8자 안팎, 예: "새벽 바다 사진형"). reason: 이 시안이 이 책에 맞는 이유를 한국어 한 문장으로.
-- mood: 참고 이미지의 인상을 한국어 한 문장으로.
+- art_need: type만 그림 없이 가능(false), 나머지는 true.
+- art_prompt: 이미지 생성 모델에 넘길 영어 문장. 모델은 벤치마크를 보지 못하므로 읽어 낸 화풍·질감·조명·색감을 문장으로 옮기되, 그림의 내용은 이 원고에서 새로 떠올린 장면이나 상징이어야 합니다. 제목이 놓일 빈 공간을 지시하고, 글자·숫자·로고·실존 인물·브랜드·기존 캐릭터를 넣지 않습니다.
+- 금지: AI 티 나는 상투적 그림(빛나는 구체, 은하, 추상 연기), 템플릿 같은 구성, 과한 그라데이션·입체·그림자·발광, 무의미한 장식, 원고와 무관한 추상 이미지.
+- name: 시안 이름(한국어 8자 안팎). reason: 기획 의도를 한국어 한 문장으로.
+- pick: 가장 추천하는 시안 번호(0=A, 1=B, 2=C), pick_reason: 이유 한 문장. mood: 벤치마크와 원고의 인상을 한국어 한 문장으로.
 
 반드시 지정된 JSON 형식으로만 답합니다.`;
 
@@ -51,13 +63,16 @@ const SCHEMA = {
           bg: { type: 'string' }, ink: { type: 'string' }, accent: { type: 'string' },
           font: { type: 'string', enum: FONTS },
           title_align: { type: 'string', enum: ['left', 'center'] },
-          art_need: { type: 'boolean' }, art_prompt: { type: 'string' }
+          art_need: { type: 'boolean' }, art_prompt: { type: 'string' },
+          copy: { type: 'string' }, copy_from: { type: 'string', enum: ['quote', 'new', ''] }
         },
-        required: ['layout', 'name', 'reason', 'bg', 'ink', 'accent', 'font', 'title_align', 'art_need', 'art_prompt']
+        required: ['layout', 'name', 'reason', 'bg', 'ink', 'accent', 'font', 'title_align', 'art_need', 'art_prompt', 'copy', 'copy_from']
       }
-    }
+    },
+    bench: { type: 'array', items: { type: 'string' } },
+    pick: { type: 'integer' }, pick_reason: { type: 'string' }
   },
-  required: ['mood', 'palette', 'variants']
+  required: ['mood', 'palette', 'variants', 'bench', 'pick', 'pick_reason']
 };
 
 // 구성별로 이미지 모델에 덧붙이는 자리 지시
@@ -88,7 +103,9 @@ function cleanVariant(v, i, palette) {
     font: FONTS.includes(v.font) ? v.font : 'serif',
     align: v.title_align === 'left' ? 'left' : 'center',
     artNeed: layout !== 'type' || v.art_need === true,
-    artPrompt: String(v.art_prompt || '').replace(/[^\x20-\x7E]/g, ' ').slice(0, 600)
+    artPrompt: String(v.art_prompt || '').replace(/[^\x20-\x7E]/g, ' ').slice(0, 600),
+    copy: String(v.copy || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 40),
+    copyFrom: v.copy_from === 'quote' ? 'quote' : v.copy ? 'new' : ''
   };
 }
 
@@ -98,7 +115,7 @@ function fallbackSpec(palette, meta) {
   const dark = p.find(c => lum(c) < .2) || '#1d2a36', light = p.find(c => lum(c) > .6) || '#f3efe7', mid = p.find(c => lum(c) >= .2 && lum(c) <= .6) || '#017cb7';
   const subj = meta.genre ? `evocative imagery for a ${meta.genre} book` : 'evocative calm imagery for a book';
   return {
-    mood: '참고 이미지의 색을 바탕으로 정석 구성 세 가지를 잡았습니다.', palette: p,
+    mood: '분야에 맞는 정석 구성 세 가지를 잡았습니다.', palette: p,
     variants: [
       { layout: 'split', name: '이미지·색면 분할형', reason: '이미지와 제목 면을 나눠 정보가 또렷합니다.', bg: dark, ink: '#ffffff', accent: mid, font: 'sans', title_align: 'left', art_need: true, art_prompt: subj + ', soft natural light, painterly' },
       { layout: 'type', name: '큰 제목 타이포형', reason: '썸네일에서도 제목이 가장 먼저 읽힙니다.', bg: light, ink: '#151515', accent: mid, font: 'serif', title_align: 'left', art_need: false, art_prompt: '' },
@@ -107,42 +124,61 @@ function fallbackSpec(palette, meta) {
   };
 }
 
-export async function designSpec(env, refDataUrl, meta, palette) {
-  const fb = () => { const f = fallbackSpec(palette, meta); return { ...f, variants: f.variants.map((v, i) => cleanVariant(v, i, palette)), ai: false }; };
+export async function designSpec(env, refs, meta, palette, excerpt) {
+  const fb = () => { const f = fallbackSpec(palette, meta); return { ...f, bench: [], pick: 0, pickReason: '', variants: f.variants.map((v, i) => ({ ...cleanVariant(v, i, palette), name: 'ABC'[i] + ' · ' + v.name })), ai: false }; };
   if (!env.AI) return fb();
   const info = `책 정보
 - 제목: ${meta.title}
 - 부제: ${meta.sub || '(없음)'}
 - 저자: ${meta.author}
 - 분야: ${meta.genre || '(미정)'}
-- 판형: ${meta.size}
+- 판형: ${meta.size} (앞표지 단면)
 - 저자 요청: ${meta.memo || '(없음)'}
-- 화면에서 뽑은 참고 이미지 대표색: ${palette.join(', ') || '(없음)'}`;
+- 벤치마크 표지: ${refs.length}장${refs.length ? ' (첨부 순서대로 벤치마크 1, 2)' : ''}
+- 화면에서 뽑은 벤치마크 대표색: ${palette.join(', ') || '(없음)'}
+
+원고 발췌(차례와 앞부분)
+${excerpt || '(원고 없음 — 책 정보로만 판단)'}`;
+  const ask = async imgs => {
+    const content = [{ type: 'text', text: info + '\n\n위 책의 앞표지 시안 A·B·C를 설계해 주세요.' }, ...imgs.map(u => ({ type: 'image_url', image_url: { url: u } }))];
+    const out = await env.AI.run(VISION_MODEL, { messages: [{ role: 'system', content: DESIGN_PROMPT }, { role: 'user', content }], guided_json: SCHEMA, max_tokens: 2400, temperature: 0.6 });
+    return typeof out.response === 'string' ? JSON.parse(out.response) : out.response;
+  };
   try {
-    const out = await env.AI.run(VISION_MODEL, {
-      messages: [
-        { role: 'system', content: DESIGN_PROMPT },
-        { role: 'user', content: [{ type: 'text', text: info + '\n\n위 책의 표지 시안 3개를 설계해 주세요.' }, { type: 'image_url', image_url: { url: refDataUrl } }] }
-      ],
-      guided_json: SCHEMA, max_tokens: 1800, temperature: 0.6
-    });
-    const raw = typeof out.response === 'string' ? JSON.parse(out.response) : out.response;
+    let raw;
+    try { raw = await ask(refs); } catch (e) { if (refs.length > 1) raw = await ask(refs.slice(0, 1)); else throw e; }
     const pal = (raw.palette || []).map(c => hx(c, null)).filter(Boolean).slice(0, 5);
     let vs = (raw.variants || []).slice(0, 3).map((v, i) => cleanVariant(v, i, pal.length ? pal : palette));
-    // 같은 구성이 겹치면 다른 구성으로 바꾼다
     const used = new Set();
     vs = vs.map(v => { if (used.has(v.layout)) v.layout = LAYOUTS.find(l => !used.has(l) && l !== 'type'); used.add(v.layout); return v; });
     if (vs.length < 3) throw new Error('variants < 3');
-    return { mood: String(raw.mood || '').slice(0, 200), palette: pal, variants: vs, ai: true };
+    vs = vs.map((v, i) => ({ ...v, name: 'ABC'[i] + ' · ' + v.name.replace(/^[ABC]\s*[·.:-]\s*/, '') }));
+    const pick = Number.isInteger(raw.pick) && raw.pick >= 0 && raw.pick < 3 ? raw.pick : 0;
+    return { mood: String(raw.mood || '').slice(0, 200), palette: pal, variants: vs, bench: (raw.bench || []).slice(0, 2).map(x => String(x).slice(0, 300)), pick, pickReason: String(raw.pick_reason || '').slice(0, 200), ai: true };
   } catch (e) {
     console.error('cover designSpec failed', e);
     return fb();
   }
 }
 
+/* 그림 생성: OPENAI_API_KEY(Cloudflare Secret)가 있으면 OpenAI 이미지 모델, 없거나 실패하면 Workers AI FLUX.
+   어느 쪽이든 글자 없는 그림만 받고, 제목·저자·카피는 화면에서 실제 서체로 얹는다 */
 export async function genArt(env, v, refBytes, w, h) {
-  if (!env.AI || !v.artNeed) return null;
-  const prompt = `${v.artPrompt || 'evocative artwork for a book cover'}. Composition: ${ART_HINT[v.layout]}. Color palette built around ${v.bg} and ${v.accent}. Original book cover artwork, fresh composition, high quality, print ready. Absolutely no text, no letters, no numbers, no typography, no logo, no watermark, no border, no frame, no book mockup.`;
+  if (!v.artNeed) return null;
+  const prompt = `${v.artPrompt || 'evocative artwork for a book cover'}. Composition: ${ART_HINT[v.layout]}. Color palette built around ${v.bg} and ${v.accent}. Original front cover artwork for a Korean trade book, flat front view, fresh composition, refined and restrained, high quality, print ready. Absolutely no text, no letters, no numbers, no typography, no logo, no watermark, no border, no frame, no book mockup, no 3D book, no shadow of a book.`;
+  if (env.OPENAI_API_KEY) {
+    try {
+      const r = await fetch('https://api.openai.com/v1/images/generations', {
+        method: 'POST', headers: { Authorization: 'Bearer ' + env.OPENAI_API_KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model: env.OPENAI_IMAGE_MODEL || 'gpt-image-2', prompt, size: '1024x1536', quality: env.OPENAI_IMAGE_QUALITY || 'medium', output_format: 'jpeg', n: 1 })
+      });
+      const j = await r.json().catch(() => ({}));
+      const b64 = j && j.data && j.data[0] && j.data[0].b64_json;
+      if (r.ok && b64) return { src: 'data:image/jpeg;base64,' + b64, engine: 'openai' };
+      console.error('openai image failed', r.status, j && j.error && j.error.message);
+    } catch (e) { console.error('openai image error', e); }
+  }
+  if (!env.AI) return null;
   const form = new FormData();
   form.append('prompt', prompt);
   form.append('width', String(w));
@@ -154,6 +190,6 @@ export async function genArt(env, v, refBytes, w, h) {
     const out = await env.AI.run(IMAGE_MODEL, { multipart: { body: fr.body, contentType: fr.headers.get('content-type') } });
     if (!out || !out.image) return null;
     const mime = out.image.startsWith('/9j/') ? 'image/jpeg' : out.image.startsWith('iVBOR') ? 'image/png' : 'image/webp';
-    return `data:${mime};base64,${out.image}`;
+    return { src: `data:${mime};base64,${out.image}`, engine: 'flux' };
   } catch (e) { console.error('cover genArt failed', e); return null; }
 }

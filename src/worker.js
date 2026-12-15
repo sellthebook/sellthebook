@@ -1,4 +1,5 @@
 import { designSpec, genArt } from './cover.js';
+import puppeteer from './vendor/puppeteer.js';
 import { KB } from './kb.js';
 // 셀더북 서버 — 회원·게시판·문의 API (Cloudflare Workers + D1)
 // /api/* 요청은 이 코드가 처리하고, 나머지는 public/ 정적 파일을 그대로 보낸다.
@@ -30,6 +31,8 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS books(id INTEGER PRIMARY KEY AUTOINCREMENT, pay_order_id TEXT UNIQUE NOT NULL, member_id INTEGER NOT NULL, title TEXT NOT NULL, author TEXT NOT NULL, price INTEGER NOT NULL, pages INTEGER NOT NULL, size TEXT NOT NULL, color TEXT NOT NULL, tpl INTEGER NOT NULL DEFAULT 0, own INTEGER NOT NULL DEFAULT 1, status TEXT NOT NULL DEFAULT 'MAKING', created_at TEXT NOT NULL, status_at TEXT)`,
   `CREATE INDEX IF NOT EXISTS books_member ON books(member_id)`,
   `CREATE TABLE IF NOT EXISTS drafts(member_id INTEGER NOT NULL, draft_id TEXT NOT NULL, title TEXT NOT NULL DEFAULT '', step INTEGER NOT NULL DEFAULT 1, data TEXT NOT NULL, updated_at INTEGER NOT NULL, PRIMARY KEY(member_id, draft_id))`,
+  `CREATE TABLE IF NOT EXISTS proposals(id TEXT PRIMARY KEY, member_id INTEGER NOT NULL, title TEXT NOT NULL DEFAULT '', spec TEXT NOT NULL DEFAULT '{}', report TEXT, previews TEXT, cover TEXT, pages INTEGER, status TEXT NOT NULL DEFAULT 'DRAFT', order_id TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS proposal_src(id TEXT NOT NULL, part INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY(id, part))`,
   `CREATE TABLE IF NOT EXISTS stores(member_id INTEGER PRIMARY KEY, slug TEXT UNIQUE NOT NULL, name TEXT NOT NULL, intro TEXT NOT NULL DEFAULT '', color INTEGER NOT NULL DEFAULT 0, shelf TEXT NOT NULL DEFAULT '[]', updated_at TEXT NOT NULL)`,
 ];
 let ready = false;
@@ -284,6 +287,7 @@ async function chat(req, env) {
 /* ---------- 비밀번호 재설정 ---------- */
 const RESET_MIN = 30;
 const MAIL_FROM = 'noreply@sellthebook.net';
+const SITE = 'https://sellthebook.net';
 function resetMail(name, link) {
   const text = `${name}님, 셀더북 비밀번호 재설정 안내입니다.\n\n아래 링크를 눌러 새 비밀번호를 정해 주세요. 링크는 ${RESET_MIN}분 동안 한 번만 쓸 수 있습니다.\n${link}\n\n비밀번호 재설정을 요청하지 않으셨다면 이 메일은 무시하셔도 됩니다. 기존 비밀번호는 그대로 유지됩니다.\n\n셀더북 | 대표전화 1800-9386 | soaprecord@gmail.com\n이 주소로 보내는 답장은 확인되지 않습니다.`;
   const e = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -466,22 +470,162 @@ async function coverDesign(req, env, me) {
     if (n.n >= COVER_DAILY) throw new HttpError(429, `AI 표지 시안은 하루 ${COVER_DAILY}번까지 만들 수 있습니다. 내일 다시 이용해 주세요.`);
   }
   const b = await readBody(req);
-  const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(String(b.ref || ''));
-  if (!m) throw new HttpError(400, '참고 이미지(JPG)를 올려 주세요.');
-  if (m[1].length > 500000) throw new HttpError(400, '참고 이미지 용량이 너무 큽니다.');
+  /* 벤치마크 표지 0~2장(JPG). 없으면 원고·분야만으로 설계한다 */
+  const list = (Array.isArray(b.refs) ? b.refs : b.ref ? [b.ref] : []).slice(0, 2);
+  const refs = list.map(x => {
+    const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(String(x || ''));
+    if (!m) throw new HttpError(400, '벤치마크 표지는 JPG·PNG 이미지로 올려 주세요.');
+    if (m[1].length > 500000) throw new HttpError(400, '벤치마크 이미지 용량이 너무 큽니다.');
+    return m[1];
+  });
   const meta = { title: clean(b.title, 80), sub: clean(b.sub, 80), author: clean(b.author, 40), genre: clean(b.genre, 20), memo: clean(b.memo, 300), size: '' };
   if (!meta.title || !meta.author) throw new HttpError(400, '책 정보 단계에서 제목과 저자를 먼저 입력해 주세요.');
   const [sw, sh] = SIZES[b.size] || SIZES.a5;
   meta.size = `${sw}×${sh}mm`;
   const palette = (Array.isArray(b.palette) ? b.palette : []).map(c => String(c)).filter(c => /^#[0-9a-fA-F]{6}$/.test(c)).slice(0, 6);
   const W = 768, H = Math.min(1920, Math.round(W * sh / sw / 16) * 16);
-  const spec = await designSpec(env, `data:image/jpeg;base64,${m[1]}`, meta, palette);
-  const arts = await Promise.all(spec.variants.map(v => genArt(env, v, b64d(m[1]), W, H)));
+  const spec = await designSpec(env, refs.map(r => `data:image/jpeg;base64,${r}`), meta, palette, clean(b.excerpt, 6000));
+  const arts = await Promise.all(spec.variants.map(v => genArt(env, v, null, W, H)));
   await env.DB.prepare("INSERT INTO ai_usage(member_id, kind, created_at) VALUES (?, 'cover', ?)").bind(me.id, Date.now()).run();
   const used = (await env.DB.prepare("SELECT COUNT(*) AS n FROM ai_usage WHERE member_id = ? AND kind = 'cover' AND created_at > ?").bind(me.id, Date.now() - 864e5).first()).n;
   const left = admin ? null : Math.max(0, COVER_DAILY - used);
-  return json({ mood: spec.mood, palette: spec.palette, ai: spec.ai, w: W, h: H, left,
-    variants: spec.variants.map((v, i) => ({ layout: v.layout, name: v.name, reason: v.reason, bg: v.bg, ink: v.ink, accent: v.accent, font: v.font, align: v.align, art: arts[i] })) });
+  return json({ mood: spec.mood, palette: spec.palette, ai: spec.ai, bench: spec.bench, pick: spec.pick, pickReason: spec.pickReason, w: W, h: H, left, engine: (arts.find(a => a) || {}).engine || null,
+    variants: spec.variants.map((v, i) => ({ layout: v.layout, name: v.name, reason: v.reason, bg: v.bg, ink: v.ink, accent: v.accent, font: v.font, align: v.align, copy: v.copy, copyFrom: v.copyFrom, art: arts[i] ? arts[i].src : null })) });
+}
+
+/* ---------- 파일 준비: 내지 자동 조판안(브라우저 렌더링) + 표지 시안 묶음(proposals) ----------
+   규칙: tools/typeset/RULES.md. 조판은 public/typeset/render.html이 하고, 서버는 그 페이지를 헤드리스 브라우저로 열어
+   보고서·주요 면 미리보기(워터마크)만 받는다. 전체 PDF는 의뢰자에게 보내지 않고, 편집팀이 관리자 주소로 받는다. */
+const TYPESET_DAILY = 8;
+const PROP_ID = /^P[a-f0-9]{20}$/;
+function tsBlocks(arr) {
+  if (!Array.isArray(arr) || !arr.length) throw new HttpError(400, '원고에서 본문을 읽지 못했습니다. 워드(.docx)나 한글(.hwpx) 파일을 다시 올려 주세요.');
+  if (arr.length > 30000) throw new HttpError(400, '원고 문단 수가 너무 많습니다.');
+  let total = 0;
+  const out = arr.map(b => {
+    const k = ['part', 'chap', 'sub', 'p', 'q'].includes(b && b.k) ? b.k : 'p';
+    const r = Array.isArray(b.r) ? b.r.slice(0, 200).map(x => ({ t: String(x && x.t || '').slice(0, 20000), b: !!(x && x.b) })).filter(x => x.t) : null;
+    const t = String(b.t || (r ? r.map(x => x.t).join('') : '')).slice(0, 20000);
+    total += t.length; return r && r.length ? { k, t, r } : { k, t };
+  });
+  if (total > 800000) throw new HttpError(400, '원고가 너무 깁니다(80만 자 이하). 편집팀에 내지 디자인을 맡겨 주세요.');
+  return out;
+}
+function tsSpec(b) {
+  const size = SIZES[b.size] ? b.size : 'sin', [w, h] = SIZES[size];
+  return { title: clean(b.title, 80), sub: clean(b.sub, 80), author: clean(b.author, 40), size: { id: size, w, h }, color: b.color === 'color' ? 'color' : 'bw', accent: /^#[0-9a-fA-F]{6}$/.test(b.accent || '') ? b.accent : '' };
+}
+async function withBrowser(env, fn) {
+  if (!env.BROWSER) throw new HttpError(503, '조판 엔진이 아직 연결되지 않았습니다. 잠시 뒤 다시 시도해 주세요.');
+  let browser;
+  try { browser = await puppeteer.launch(env.BROWSER); }
+  catch (e) {
+    console.error('browser launch', e);
+    throw new HttpError(503, /429|limit/i.test(String(e && e.message)) ? '지금 조판 요청이 몰려 있습니다. 1~2분 뒤 다시 눌러 주세요.' : '조판 엔진을 시작하지 못했습니다. 잠시 뒤 다시 시도해 주세요.');
+  }
+  try { return await fn(browser); } finally { try { await browser.close(); } catch (e) { } }
+}
+async function runTypeset(env, origin, data, mode, shots) {
+  return withBrowser(env, async browser => {
+    const page = await browser.newPage();
+    await page.setViewport({ width: 1400, height: 1000, deviceScaleFactor: mode === 'print' ? 1 : 1.25 });
+    await page.goto(origin + '/typeset/render.html', { waitUntil: 'load', timeout: 30000 });
+    const report = await page.evaluate(d => window.typeset(d), { ...data, mode });
+    const out = { report };
+    if (report && report.ok && shots) {
+      out.previews = [];
+      for (const n of report.keyPages || []) {
+        const el = await page.$('.pg[data-n="' + n + '"]');
+        if (!el) continue;
+        const buf = await el.screenshot({ type: 'jpeg', quality: 60 });
+        out.previews.push({ n, src: 'data:image/jpeg;base64,' + b64e(new Uint8Array(buf)) });
+      }
+    }
+    if (report && report.ok && mode === 'print') out.pdf = await page.pdf({ preferCSSPageSize: true, printBackground: true });
+    return out;
+  });
+}
+async function saveSrc(env, id, blocks) {
+  const str = JSON.stringify(blocks), parts = [];
+  for (let i = 0; i < str.length; i += 300000) parts.push(str.slice(i, i + 300000));
+  await env.DB.prepare('DELETE FROM proposal_src WHERE id = ?').bind(id).run();
+  await env.DB.batch(parts.map((d, i) => env.DB.prepare('INSERT INTO proposal_src(id, part, data) VALUES (?, ?, ?)').bind(id, i, d)));
+}
+async function loadSrc(env, id) {
+  const r = await env.DB.prepare('SELECT data FROM proposal_src WHERE id = ? ORDER BY part').bind(id).all();
+  const rows = r.results || []; return rows.length ? JSON.parse(rows.map(x => x.data).join('')) : null;
+}
+async function ownProposal(env, me, id, create) {
+  if (id && PROP_ID.test(id)) {
+    const p = await env.DB.prepare('SELECT * FROM proposals WHERE id = ? AND member_id = ?').bind(id, me.id).first();
+    if (p) { if (p.status === 'ORDERED') throw new HttpError(409, '이미 검토 요청한 조판안은 바꿀 수 없습니다. 새로 신청해 주세요.'); return p; }
+  }
+  if (!create) throw new HttpError(404, '조판안을 찾을 수 없습니다.');
+  const nid = 'P' + hex(crypto.getRandomValues(new Uint8Array(10))), now = Date.now();
+  await env.DB.prepare('INSERT INTO proposals(id, member_id, created_at, updated_at) VALUES (?, ?, ?, ?)').bind(nid, me.id, now, now).run();
+  return { id: nid, member_id: me.id, spec: '{}' };
+}
+async function typesetMake(req, env, me) {
+  if (!me) throw new HttpError(401, '로그인한 회원만 조판안을 만들 수 있습니다.');
+  const admin = isAdmin(env, me.email);
+  if (!admin) {
+    const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM ai_usage WHERE member_id = ? AND kind = 'typeset' AND created_at > ?").bind(me.id, Date.now() - 864e5).first();
+    if (n.n >= TYPESET_DAILY) throw new HttpError(429, `조판안은 하루 ${TYPESET_DAILY}번까지 만들 수 있습니다. 내일 다시 이용해 주세요.`);
+  }
+  const b = await readBody(req), spec = tsSpec(b), blocks = tsBlocks(b.blocks);
+  if (!spec.title || !spec.author) throw new HttpError(400, '책 정보 단계에서 제목과 저자를 먼저 입력해 주세요.');
+  const origin = new URL(req.url).origin;
+  await env.DB.prepare("INSERT INTO ai_usage(member_id, kind, created_at) VALUES (?, 'typeset', ?)").bind(me.id, Date.now()).run();
+  const { report, previews } = await runTypeset(env, origin, { ...spec, blocks, date: new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10) }, 'preview', true);
+  if (!report || report.error) throw new HttpError(400, (report && report.error) || '조판하지 못했습니다.');
+  if (!report.ok) {
+    const bad = report.checks.filter(c => !c.ok).map(c => c.msg + (c.detail ? ' — ' + c.detail : ''));
+    console.error('typeset guard failed', me.id, bad);
+    throw new HttpError(422, '자동 조판 검증을 통과하지 못해 조판안을 저장하지 않았습니다. ' + bad.join(' / ') + ' · 원고를 확인하신 뒤 다시 시도하시거나, 내지 디자인을 편집팀에 맡겨 주세요.');
+  }
+  if (report.pages > 800) throw new HttpError(400, `조판 결과가 ${report.pages}쪽으로 800쪽을 넘습니다. 판형을 키우거나 원고를 나눠 주세요.`);
+  const p = await ownProposal(env, me, b.id, true);
+  await saveSrc(env, p.id, blocks);
+  const summary = { pages: report.pages, params: report.params, stats: report.stats, structure: report.structure, toc: report.toc, checks: report.checks, warnings: report.warnings, ms: report.ms };
+  await env.DB.prepare("UPDATE proposals SET title = ?, spec = ?, report = ?, previews = ?, pages = ?, status = 'READY', updated_at = ? WHERE id = ?")
+    .bind(spec.title, JSON.stringify(spec), JSON.stringify(summary), JSON.stringify(previews), report.pages, Date.now(), p.id).run();
+  return json({ id: p.id, ...summary, previews });
+}
+async function typesetGet(env, me, id) {
+  if (!me) throw new HttpError(401, '로그인이 필요합니다.');
+  const p = PROP_ID.test(id) ? await env.DB.prepare('SELECT * FROM proposals WHERE id = ? AND member_id = ?').bind(id, me.id).first() : null;
+  if (!p || !p.report) throw new HttpError(404, '조판안을 찾을 수 없습니다. 파일 준비 단계에서 다시 만들어 주세요.');
+  return json({ id: p.id, status: p.status, ...JSON.parse(p.report), previews: JSON.parse(p.previews || '[]') });
+}
+async function proposalCover(req, env, me) {
+  if (!me) throw new HttpError(401, '로그인이 필요합니다.');
+  const b = await readBody(req), v = b.variant || {};
+  const art = v.art == null ? null : String(v.art);
+  if (art && (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(art) || art.length > 2500000)) throw new HttpError(400, '표지 그림 형식이 올바르지 않습니다.');
+  const keep = { layout: clean(v.layout, 20), name: clean(v.name, 40), reason: clean(v.reason, 300), bg: clean(v.bg, 7), ink: clean(v.ink, 7), accent: clean(v.accent, 7), font: clean(v.font, 10), align: clean(v.align, 10), copy: clean(v.copy, 120), tpl: Number.isFinite(+v.tpl) ? +v.tpl : null, art };
+  const p = await ownProposal(env, me, b.id, true);
+  await env.DB.prepare('UPDATE proposals SET cover = ?, updated_at = ? WHERE id = ?').bind(JSON.stringify(keep), Date.now(), p.id).run();
+  return json({ id: p.id });
+}
+async function adminProposal(env, me, id) {
+  if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 볼 수 있습니다.');
+  if (!PROP_ID.test(id)) throw new HttpError(404, '조판안을 찾을 수 없습니다.');
+  const p = await env.DB.prepare('SELECT p.*, m.name AS m_name, m.email AS m_email FROM proposals p JOIN members m ON m.id = p.member_id WHERE p.id = ?').bind(id).first();
+  if (!p) throw new HttpError(404, '조판안을 찾을 수 없습니다.');
+  const J = s => { try { return JSON.parse(s); } catch (e) { return null; } };
+  return json({ id: p.id, title: p.title, member: p.m_name + ' <' + p.m_email + '>', status: p.status, orderId: p.order_id, pages: p.pages, spec: J(p.spec), report: J(p.report), cover: J(p.cover), previews: J(p.previews) });
+}
+async function adminProposalPdf(req, env, me, id) {
+  if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 받을 수 있습니다.');
+  if (!PROP_ID.test(id)) throw new HttpError(404, '조판안을 찾을 수 없습니다.');
+  const p = await env.DB.prepare('SELECT * FROM proposals WHERE id = ?').bind(id).first();
+  if (!p || !p.report) throw new HttpError(404, '조판안을 찾을 수 없습니다.');
+  const blocks = await loadSrc(env, id), spec = JSON.parse(p.spec);
+  const { report, pdf } = await runTypeset(env, new URL(req.url).origin, { ...spec, blocks, date: new Date(p.created_at + 9 * 3600e3).toISOString().slice(0, 10) }, 'print', false);
+  if (!report || !report.ok || !pdf) throw new HttpError(500, '인쇄용 조판본 검증을 통과하지 못했습니다: ' + ((report && report.checks || []).filter(c => !c.ok).map(c => c.msg).join(' / ') || '알 수 없음'));
+  if (report.pages !== p.pages) console.error('typeset page drift', id, p.pages, report.pages);
+  const name = encodeURIComponent((p.title || 'book').replace(/[\\/:*?"<>|]/g, '') + '_내지_조판본_RGB.pdf');
+  return new Response(pdf, { headers: { 'content-type': 'application/pdf', 'content-disposition': "attachment; filename*=UTF-8''" + name, 'cache-control': 'no-store' } });
 }
 
 /* ---------- 문의 ---------- */
@@ -597,6 +741,15 @@ async function payOrder(req, env, me) {
   const b = await readBody(req), s = b.spec || {};
   if (s.kind === 'store') return storeOrder(env, me, s);
   const service = s.kind === 'service';
+  let prop = null;
+  if (!service && (s.msMode === 'auto' || s.cvMode === 'free')) {
+    /* 파일 준비에서 만든 조판안·표지 시안이 있어야 한다. 자동 조판이면 면수는 조판 결과로 정한다 */
+    prop = PROP_ID.test(s.proposalId || '') ? await env.DB.prepare('SELECT id, pages, report, cover, status FROM proposals WHERE id = ? AND member_id = ?').bind(s.proposalId, me.id).first() : null;
+    if (!prop) throw new HttpError(400, '파일 준비 단계에서 표지·내지 조판안을 먼저 만들어 주세요.');
+    if (prop.status === 'ORDERED') throw new HttpError(409, '이미 검토 요청한 조판안입니다. 내 출판 현황을 확인해 주세요.');
+    if (s.msMode === 'auto') { if (!prop.report || !prop.pages) throw new HttpError(400, '내지 조판안을 먼저 만들어 주세요.'); s.pages = prop.pages; }
+    if (s.cvMode === 'free' && !prop.cover) throw new HttpError(400, '표지 시안을 하나 골라 주세요.');
+  }
   const q = service ? serviceQuote(s) : quoteOf(s);
   const title = clean(s.title, 80), author = clean(s.author, 40);
   if (!title || (!service && !author)) throw new HttpError(400, service ? '도서 제목을 입력해 주세요.' : '도서 제목과 저자명을 확인해 주세요.');
@@ -606,6 +759,7 @@ async function payOrder(req, env, me) {
   const spec = JSON.stringify(service ? { kind: 'service', svc: s.svc, title, pages: s.svc === 'cover' ? 0 : Math.round(+s.pages), due: clean(s.due, 20), msg: clean(s.msg, 2000) } : { ...s, title, author }).slice(0, 20000);
   await env.DB.prepare('INSERT INTO pay_orders(order_id, member_id, kind, order_name, supply, vat, amount, spec, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
     .bind(orderId, me.id, service ? 'service' : 'publish', orderName, q.supply, q.vat, q.amount, spec, 'READY', nowIso()).run();
+  if (prop) await env.DB.prepare('UPDATE proposals SET order_id = ?, updated_at = ? WHERE id = ?').bind(orderId, Date.now(), prop.id).run();
   const customerKey = 'stb_' + (await sha256('customer:' + me.id)).slice(0, 40);
   return json({ orderId, orderName, amount: q.amount, supply: q.supply, vat: q.vat, rows: q.rows, clientKey: tossClientKey(env), customerKey, customerName: me.name, customerEmail: me.email });
 }
@@ -625,10 +779,13 @@ async function notifyPaid(env, orderId) {
       ? ['도서: ' + s.title + ' / 저자 ' + s.author, '수량: ' + s.qty + '권 (1권 ' + Number(s.price).toLocaleString('ko-KR') + '원)', '서점: sellthebook.net/@' + s.slug, '받는 분: ' + s.ship.name, '연락처: ' + s.ship.tel, '주소: ' + s.ship.addr, s.ship.memo ? '요청 사항: ' + s.ship.memo : '']
       : o.kind === 'service'
       ? ['작업: ' + (SVC[s.svc] || s.svc), '도서: ' + s.title, s.pages ? '원고 면수: ' + s.pages + '쪽' : '', s.due ? '희망 완료일: ' + s.due : '', s.msg ? '요청 사항: ' + s.msg : '']
-      : ['도서: ' + s.title + ' / 저자 ' + s.author, '사양: ' + (s.color === 'color' ? '4도 컬러' : '1도 흑백') + ' · ' + s.pages + '쪽 · ' + s.qty + '권', '휴먼터치: ' + (s.touch === 'edit' ? '편집기획(유료)' : '기본 검토'), '표지: ' + (s.cvMode === 'design' ? '디자인 맡김' : s.cvMode === 'up' ? '직접 제작' : '무료 템플릿·AI 시안'), '본문: ' + (s.msMode === 'layout' ? '내지 디자인 맡김' : s.msMode === 'auto' ? 'AI 자동 조판' : '본문 PDF')];
+      : ['도서: ' + s.title + ' / 저자 ' + s.author, '사양: ' + (s.color === 'color' ? '4도 컬러' : '1도 흑백') + ' · ' + s.pages + '쪽 · ' + s.qty + '권', '휴먼터치: ' + (s.touch === 'edit' ? '편집기획(유료)' : '기본 검토'), '표지: ' + (s.cvMode === 'design' ? '디자인 맡김' : s.cvMode === 'up' ? '직접 제작' : '무료 템플릿·AI 시안'), '본문: ' + (s.msMode === 'layout' ? '내지 디자인 맡김' : s.msMode === 'auto' ? 'AI 자동 조판' : '본문 PDF'),
+          s.proposalId ? '조판안·표지 시안: ' + SITE + '/api/admin/proposal/' + s.proposalId + ' (편집팀 계정으로 로그인한 브라우저에서 열기)' : '',
+          s.proposalId && s.msMode === 'auto' ? '내지 조판본 PDF(RGB, 입고 전 CMYK·K100 변환): ' + SITE + '/api/admin/proposal/' + s.proposalId + '/pdf' : ''];
     const head = o.kind === 'store' ? (o.status === 'DONE' ? '내 서점에 독자 주문이 들어왔습니다. 결제가 완료되었습니다.' : '내 서점 독자 주문의 가상계좌가 발급되었습니다. 입금되면 결제가 완료됩니다.') : o.status === 'DONE' ? '결제가 완료되었습니다.' : '가상계좌가 발급되었습니다. 입금되면 결제가 완료됩니다.';
     const text = [head, '', '주문번호: ' + o.order_id, '주문명: ' + o.order_name, '금액: ' + o.amount.toLocaleString('ko-KR') + '원' + (o.vat ? ' (부가세 포함)' : ''), '결제 수단: ' + (o.method || ''), '회원: ' + o.m_name + ' <' + o.m_email + '>', '', ...lines.filter(Boolean)].join('\n');
     const html = '<pre style="font-family:Apple SD Gothic Neo,Malgun Gothic,sans-serif;font-size:14px;line-height:1.7;white-space:pre-wrap">' + text.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])) + '</pre>';
+    if (s.proposalId && PROP_ID.test(s.proposalId)) await env.DB.prepare("UPDATE proposals SET status = 'ORDERED', order_id = ?, updated_at = ? WHERE id = ?").bind(o.order_id, Date.now(), s.proposalId).run();
     for (const to of adminSet(env)) await env.EMAIL.send({ to, from: MAIL_FROM, subject: '[셀더북 결제] ' + o.order_name + ' · ' + o.amount.toLocaleString('ko-KR') + '원', text, html });
   } catch (e) { console.error('notifyPaid', e); }
 }
@@ -768,8 +925,8 @@ async function myStoreOrders(env, me) {
 async function adminBooks(env, me) {
   if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 볼 수 있습니다.');
   await syncBooks(env);
-  const r = await env.DB.prepare('SELECT b.*, m.name AS m_name, m.email AS m_email FROM books b JOIN members m ON m.id = b.member_id ORDER BY b.id DESC LIMIT 300').all();
-  return json({ books: (r.results || []).map(b => ({ ...bookOut(b), member: b.m_name + ' <' + b.m_email + '>', orderId: b.pay_order_id, createdAt: b.created_at })) });
+  const r = await env.DB.prepare('SELECT b.*, m.name AS m_name, m.email AS m_email, (SELECT pr.id FROM proposals pr WHERE pr.order_id = b.pay_order_id LIMIT 1) AS prop_id FROM books b JOIN members m ON m.id = b.member_id ORDER BY b.id DESC LIMIT 300').all();
+  return json({ books: (r.results || []).map(b => ({ ...bookOut(b), member: b.m_name + ' <' + b.m_email + '>', orderId: b.pay_order_id, createdAt: b.created_at, proposalId: b.prop_id || null })) });
 }
 async function adminBookStatus(req, env, me) {
   if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 바꿀 수 있습니다.');
@@ -851,6 +1008,10 @@ async function handleApi(req, env, url) {
   if (p === '/api/pay/webhook' && method === 'POST') return payWebhook(req, env);
   if (p === '/api/pay/orders' && method === 'GET') return payList(env, me, url);
   if (p === '/api/cover/design' && method === 'POST') return coverDesign(req, env, me);
+  if (p === '/api/typeset' && method === 'POST') return typesetMake(req, env, me);
+  if (p === '/api/typeset/cover' && method === 'POST') return proposalCover(req, env, me);
+  { const m = p.match(/^\/api\/typeset\/(P[a-f0-9]{20})$/); if (m && method === 'GET') return typesetGet(env, me, m[1]); }
+  { const m = p.match(/^\/api\/admin\/proposal\/(P[a-f0-9]{20})(\/pdf)?$/); if (m && method === 'GET') return m[2] ? adminProposalPdf(req, env, me, m[1]) : adminProposal(env, me, m[1]); }
   if (p === '/api/inquiries') {
     if (method === 'GET') return listInquiries(env, me);
     if (method === 'POST') return createInquiry(req, env, me);
