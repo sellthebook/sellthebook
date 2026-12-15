@@ -1119,7 +1119,7 @@ document.addEventListener('click',async e=>{const pk=e.target.closest('[data-aip
   const refs=AIREF.filter(Boolean);AIBUSY=true;btn.disabled=true;wzRender();
   $('#aiOut').innerHTML='<div class="aiload">'+(refs.length?'벤치마크 표지 '+refs.length+'장과 ':'')+'원고를 분석해 앞표지 시안 A·B·C를 그리고 있습니다. 1분쯤 걸립니다.</div>';
   const pCover=api('/cover/design',{refs:refs.map(r=>r.url),palette:refs.flatMap(r=>r.pal).slice(0,6),title:W.title,sub:W.sub,author:W.author,genre:W.cat,size:W.size,memo:$('#aiMemo').value.trim(),excerpt:bl?docExcerpt(bl):''})
-    .then(async j=>{for(const v of j.variants)if(v.art){try{v.art=(await toJpeg(v.art,720,.86)).url}catch(x){}}AIRES=j;W.aiv=null;W.tplOk=false});
+    .then(async j=>{for(const v of j.variants)if(v.art&&!/^data:image\/svg/.test(v.art)){try{v.art=(await toJpeg(v.art,720,.86)).url}catch(x){}}AIRES=j;W.aiv=null;W.tplOk=false});
   const pTs=withTs&&tsStale()?tsRun():Promise.resolve();
   const [rc,rt]=await Promise.allSettled([pCover,pTs]);AIBUSY=false;btn.disabled=false;
   if(rc.status==='rejected')er.textContent=rc.reason.message;
@@ -1395,7 +1395,7 @@ function renderBooks(){const el=$('#bookList');if(!API||!getMember())return;cons
 document.addEventListener('click',e=>{const b=e.target.closest('[data-prop]');if(!b)return;const id=b.dataset.prop;b.disabled=true;
   api('/admin/proposal/'+id).then(p=>{b.disabled=false;const sp=p.spec||{},sz=sp.size||sizeOf('sin'),cv=p.cover,rp=p.report;
     modal('<h2 id="mdT">'+esc(p.title||'조판안')+'</h2><p class="note" style="margin-top:0">'+esc(p.member)+' · 주문 '+esc(p.orderId||'-')+' · '+esc(sz.w+'×'+sz.h)+'mm'+(p.pages?' · '+p.pages+'쪽':'')+'</p>'+
-      (cv?'<div style="max-width:240px">'+coverSVG(cv,{title:sp.title||p.title,sub:sp.sub,author:sp.author},sz.h/sz.w)+'</div><p class="note">표지: '+esc(cv.name||('템플릿 '+'ABCDEF'[cv.tpl||0]))+' · 배경 '+esc(cv.bg)+' · 글자 '+esc(cv.ink)+' · 강조 '+esc(cv.accent)+' · '+esc(cv.font)+(cv.copy?' · 카피 「'+esc(cv.copy)+'」':'')+'</p>':'<p class="note">표지 시안 없음</p>')+
+      (cv?'<div style="max-width:240px">'+coverSVG(cv,{title:sp.title||p.title,sub:sp.sub,author:sp.author},sz.h/sz.w)+'</div><p class="note">표지: '+esc(cv.name||('템플릿 '+'ABCDEF'[cv.tpl||0]))+' · 배경 '+esc(cv.bg)+' · 글자 '+esc(cv.ink)+' · 강조 '+esc(cv.accent)+' · '+esc(cv.font)+(cv.copy?' · 카피 「'+esc(cv.copy)+'」':'')+(cv.fonts?' · 인디자인 재현용 추천 서체: '+esc(cv.fonts):'')+(cv.art&&/^data:image\/svg/.test(cv.art)?' · <a download="cover-art.svg" href="'+cv.art+'">그림 SVG 받기</a>':'')+'</p>':'<p class="note">표지 시안 없음</p>')+
       (rp?'<div class="tspv">'+(p.previews||[]).map(x=>'<img src="'+x.src+'" alt="'+x.n+'쪽">').join('')+'</div><ul class="note">'+rp.checks.map(c=>'<li>'+(c.ok?'통과':'실패')+' · '+esc(c.msg)+'</li>').join('')+(rp.warnings||[]).map(w=>'<li>원고 확인 · '+esc(w)+'</li>').join('')+'</ul><a class="btn p" href="/api/admin/proposal/'+esc(id)+'/pdf">내지 조판본 PDF 받기</a><p class="note">RGB 조판본입니다. 인쇄 입고 전 CMYK·K100 변환과 최종 검수 프로토콜을 거쳐 주세요. 만드는 데 20~40초 걸립니다.</p>':''))})
   .catch(x=>{b.disabled=false;const er=$('#bkErr');if(er)er.textContent=x.message})});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-bst]');if(!b)return;b.disabled=true;

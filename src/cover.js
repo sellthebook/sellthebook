@@ -161,23 +161,10 @@ ${excerpt || '(원고 없음 — 책 정보로만 판단)'}`;
   }
 }
 
-/* 그림 생성: OPENAI_API_KEY(Cloudflare Secret)가 있으면 OpenAI 이미지 모델, 없거나 실패하면 Workers AI FLUX.
-   어느 쪽이든 글자 없는 그림만 받고, 제목·저자·카피는 화면에서 실제 서체로 얹는다 */
+/* 그림 생성(무료 대체 경로): Workers AI FLUX. 글자 없는 그림만 받고, 제목·저자·카피는 화면에서 실제 서체로 얹는다 */
 export async function genArt(env, v, refBytes, w, h) {
   if (!v.artNeed) return null;
   const prompt = `${v.artPrompt || 'evocative artwork for a book cover'}. Composition: ${ART_HINT[v.layout]}. Color palette built around ${v.bg} and ${v.accent}. Original front cover artwork for a Korean trade book, flat front view, fresh composition, refined and restrained, high quality, print ready. Absolutely no text, no letters, no numbers, no typography, no logo, no watermark, no border, no frame, no book mockup, no 3D book, no shadow of a book.`;
-  if (env.OPENAI_API_KEY) {
-    try {
-      const r = await fetch('https://api.openai.com/v1/images/generations', {
-        method: 'POST', headers: { Authorization: 'Bearer ' + env.OPENAI_API_KEY, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: env.OPENAI_IMAGE_MODEL || 'gpt-image-2', prompt, size: '1024x1536', quality: env.OPENAI_IMAGE_QUALITY || 'medium', output_format: 'jpeg', n: 1 })
-      });
-      const j = await r.json().catch(() => ({}));
-      const b64 = j && j.data && j.data[0] && j.data[0].b64_json;
-      if (r.ok && b64) return { src: 'data:image/jpeg;base64,' + b64, engine: 'openai' };
-      console.error('openai image failed', r.status, j && j.error && j.error.message);
-    } catch (e) { console.error('openai image error', e); }
-  }
   if (!env.AI) return null;
   const form = new FormData();
   form.append('prompt', prompt);
@@ -192,4 +179,81 @@ export async function genArt(env, v, refBytes, w, h) {
     const mime = out.image.startsWith('/9j/') ? 'image/jpeg' : out.image.startsWith('iVBOR') ? 'image/png' : 'image/webp';
     return { src: `data:${mime};base64,${out.image}`, engine: 'flux' };
   } catch (e) { console.error('cover genArt failed', e); return null; }
+}
+
+/* ---------- Claude 아트디렉터 경로 (ANTHROPIC_API_KEY가 Cloudflare Secret으로 있을 때) ----------
+   tools/cover/RULES.md의 지시문을 Claude가 그대로 적용한다: 원고·벤치마크 분석 → 카피 → A·B·C 설계,
+   그림은 Claude가 직접 그린 벡터(SVG)로 만든다. 제목·저자·카피는 화면에서 실제 서체로 얹으므로 그림에는 글자가 없다 */
+const CLAUDE_ART = `
+
+[그림 — 벡터 일러스트(SVG)를 직접 그립니다]
+- 각 시안의 art_svg는 당신이 직접 그린 완결된 SVG 한 장입니다. <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 W H">로 시작하고, W·H는 아래 '그림 자리' 표의 값을 씁니다.
+- 글자·숫자·로고·서명(<text>, <tspan>, 글자 모양 경로)을 절대 넣지 않습니다. 제목·저자·카피는 따로 얹습니다.
+- 쓰지 않는 것: <script>, <foreignObject>, <image>, 외부 링크(href·url(http…)), 이벤트 속성, CSS @import.
+- 쓸 수 있는 것: path, rect, circle, ellipse, line, polyline, polygon, g, defs, linearGradient, radialGradient, pattern, clipPath, mask, filter(feTurbulence·feGaussianBlur 등 질감용).
+- 단행본 표지 수준의 완성도: 판화·종이 질감·실크스크린·수채 번짐 같은 질감, 정교한 형태, 절제된 색. 클립아트·아이콘 같은 그림, 상투적인 빛나는 구체·은하·연기는 쓰지 않습니다.
+- 크기: 시안 하나당 SVG 18,000자 이내.
+- photo 구성은 쓰지 않습니다(사진을 그릴 수 없음). 필요하면 illust나 split을 씁니다.
+- type 구성이면 art_svg는 아주 옅은 바탕 질감 한 장이거나 빈 문자열입니다.
+
+[그림 자리 — 구성별 W×H]
+`;
+function artBox(layout, H) {
+  return { type: [600, H], object: [460, Math.round(H * .55)], photo: [600, H], illust: [600, H], split: [600, Math.round(H * .6)], frame: [300, 300], pattern: [600, H], minimal: [240, Math.round(H * .36)] }[layout] || [600, H];
+}
+function safeSvg(svg, w, h) {
+  let s = String(svg || '').trim();
+  const i = s.indexOf('<svg'), j = s.lastIndexOf('</svg>');
+  if (i < 0 || j < 0) return null;
+  s = s.slice(i, j + 6);
+  if (s.length > 40000) return null;
+  s = s.replace(/<(script|foreignObject|image|text|tspan|textPath|style|a|iframe|audio|video)\b[\s\S]*?(<\/\1>|\/>)/gi, '')
+       .replace(/\son\w+\s*=\s*("[^"]*"|'[^']*')/gi, '')
+       .replace(/(?:xlink:)?href\s*=\s*("(?!#)[^"]*"|'(?!#)[^']*')/gi, '')
+       .replace(/url\(\s*['"]?(?!#)[^)]*\)/gi, 'none');
+  if (!/viewBox=/.test(s)) s = s.replace('<svg', `<svg viewBox="0 0 ${w} ${h}"`);
+  if (!/xmlns=/.test(s)) s = s.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"');
+  s = s.replace(/<svg\b([^>]*)>/, (m, at) => '<svg' + at.replace(/\s(width|height)\s*=\s*("[^"]*"|'[^']*')/g, '') + ` width="${w}" height="${h}" preserveAspectRatio="xMidYMid slice">`);
+  return 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(s)));
+}
+export async function designWithClaude(env, refs, meta, palette, excerpt, H) {
+  const sizes = LAYOUTS.map(l => { const [w, h] = artBox(l, H); return `- ${l}: ${w}×${h}`; }).join('\n');
+  const system = DESIGN_PROMPT.replace('반드시 지정된 JSON 형식으로만 답합니다.', '') + CLAUDE_ART + sizes + `
+
+[출력]
+설명 없이 JSON 하나만 답합니다. 형식:
+{"mood":"…","palette":["#hex",…],"bench":["벤치마크 1 분석","벤치마크 2 분석"],"pick":0,"pick_reason":"…",
+ "variants":[{"layout":"…","name":"…","reason":"…","bg":"#hex","ink":"#hex","accent":"#hex","font":"serif|sans|hand","title_align":"left|center","copy":"…","copy_from":"quote|new|","fonts":"추천 상용 서체명과 굵기","art_svg":"<svg …>…</svg>"}, …3개 A·B·C 순서]}`;
+  const info = `책 정보
+- 제목: ${meta.title}
+- 부제: ${meta.sub || '(없음)'}
+- 저자: ${meta.author}
+- 분야: ${meta.genre || '(미정)'}
+- 판형: ${meta.size} (앞표지 단면, 그림 전체 비율 600×${H})
+- 저자 요청: ${meta.memo || '(없음)'}
+- 벤치마크 표지: ${refs.length}장${refs.length ? ' (첨부 순서대로 벤치마크 1, 2)' : ''}
+- 화면에서 뽑은 벤치마크 대표색: ${palette.join(', ') || '(없음)'}
+
+원고 발췌(차례와 앞부분)
+${excerpt || '(원고 없음 — 책 정보로만 판단)'}
+
+위 책의 앞표지 시안 A·B·C를 설계하고, 각 시안의 그림을 SVG로 직접 그려 주세요.`;
+  const content = [...refs.map(u => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: u.replace(/^data:image\/jpeg;base64,/, '') } })), { type: 'text', text: info }];
+  const r = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+    body: JSON.stringify({ model: env.ANTHROPIC_MODEL || 'claude-opus-5-5', max_tokens: 32000, system, messages: [{ role: 'user', content }] })
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error('claude ' + r.status + ' ' + (j.error && j.error.message || ''));
+  const text = (j.content || []).filter(c => c.type === 'text').map(c => c.text).join('');
+  const raw = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
+  const pal = (raw.palette || []).map(c => hx(c, null)).filter(Boolean).slice(0, 5);
+  let vs = (raw.variants || []).slice(0, 3).map((v, i) => ({ ...cleanVariant({ ...v, layout: v.layout === 'photo' ? 'illust' : v.layout }, i, pal.length ? pal : palette), fonts: String(v.fonts || '').slice(0, 80), svg: v.art_svg }));
+  if (vs.length < 3) throw new Error('variants < 3');
+  const used = new Set();
+  vs = vs.map(v => { if (used.has(v.layout)) v.layout = LAYOUTS.find(l => !used.has(l) && l !== 'type' && l !== 'photo'); used.add(v.layout); return v; });
+  vs = vs.map((v, i) => { const [w, h] = artBox(v.layout, H); return { ...v, name: 'ABC'[i] + ' · ' + v.name.replace(/^[ABC]\s*[·.:-]\s*/, ''), art: safeSvg(v.svg, w, h) }; });
+  const pick = Number.isInteger(raw.pick) && raw.pick >= 0 && raw.pick < 3 ? raw.pick : 0;
+  return { mood: String(raw.mood || '').slice(0, 200), palette: pal, variants: vs, bench: (raw.bench || []).slice(0, 2).map(x => String(x).slice(0, 300)), pick, pickReason: String(raw.pick_reason || '').slice(0, 200), ai: true, engine: 'claude' };
 }

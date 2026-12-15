@@ -1,4 +1,4 @@
-import { designSpec, genArt } from './cover.js';
+import { designSpec, genArt, designWithClaude } from './cover.js';
 import puppeteer from './vendor/puppeteer.js';
 import { KB } from './kb.js';
 // 셀더북 서버 — 회원·게시판·문의 API (Cloudflare Workers + D1)
@@ -484,13 +484,19 @@ async function coverDesign(req, env, me) {
   meta.size = `${sw}×${sh}mm`;
   const palette = (Array.isArray(b.palette) ? b.palette : []).map(c => String(c)).filter(c => /^#[0-9a-fA-F]{6}$/.test(c)).slice(0, 6);
   const W = 768, H = Math.min(1920, Math.round(W * sh / sw / 16) * 16);
-  const spec = await designSpec(env, refs.map(r => `data:image/jpeg;base64,${r}`), meta, palette, clean(b.excerpt, 6000));
-  const arts = await Promise.all(spec.variants.map(v => genArt(env, v, null, W, H)));
+  const refUrls = refs.map(r => `data:image/jpeg;base64,${r}`), excerpt = clean(b.excerpt, 6000);
+  /* Claude가 지시문(tools/cover/RULES.md)을 적용해 설계하고 그림까지 벡터로 그린다. 키가 없거나 실패하면 무료 경로(Workers AI) */
+  let spec = null, arts;
+  if (env.ANTHROPIC_API_KEY) {
+    try { spec = await designWithClaude(env, refUrls, meta, palette, excerpt, Math.round(600 * sh / sw)); arts = spec.variants.map(v => v.art ? { src: v.art, engine: 'claude' } : null); }
+    catch (e) { console.error('claude cover failed', e); spec = null; }
+  }
+  if (!spec) { spec = await designSpec(env, refUrls, meta, palette, excerpt); arts = await Promise.all(spec.variants.map(v => genArt(env, v, null, W, H))); }
   await env.DB.prepare("INSERT INTO ai_usage(member_id, kind, created_at) VALUES (?, 'cover', ?)").bind(me.id, Date.now()).run();
   const used = (await env.DB.prepare("SELECT COUNT(*) AS n FROM ai_usage WHERE member_id = ? AND kind = 'cover' AND created_at > ?").bind(me.id, Date.now() - 864e5).first()).n;
   const left = admin ? null : Math.max(0, COVER_DAILY - used);
   return json({ mood: spec.mood, palette: spec.palette, ai: spec.ai, bench: spec.bench, pick: spec.pick, pickReason: spec.pickReason, w: W, h: H, left, engine: (arts.find(a => a) || {}).engine || null,
-    variants: spec.variants.map((v, i) => ({ layout: v.layout, name: v.name, reason: v.reason, bg: v.bg, ink: v.ink, accent: v.accent, font: v.font, align: v.align, copy: v.copy, copyFrom: v.copyFrom, art: arts[i] ? arts[i].src : null })) });
+    variants: spec.variants.map((v, i) => ({ layout: v.layout, name: v.name, reason: v.reason, bg: v.bg, ink: v.ink, accent: v.accent, font: v.font, align: v.align, copy: v.copy, copyFrom: v.copyFrom, fonts: v.fonts || '', art: arts[i] ? arts[i].src : null })) });
 }
 
 /* ---------- 파일 준비: 내지 자동 조판안(브라우저 렌더링) + 표지 시안 묶음(proposals) ----------
@@ -601,8 +607,8 @@ async function proposalCover(req, env, me) {
   if (!me) throw new HttpError(401, '로그인이 필요합니다.');
   const b = await readBody(req), v = b.variant || {};
   const art = v.art == null ? null : String(v.art);
-  if (art && (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(art) || art.length > 2500000)) throw new HttpError(400, '표지 그림 형식이 올바르지 않습니다.');
-  const keep = { layout: clean(v.layout, 20), name: clean(v.name, 40), reason: clean(v.reason, 300), bg: clean(v.bg, 7), ink: clean(v.ink, 7), accent: clean(v.accent, 7), font: clean(v.font, 10), align: clean(v.align, 10), copy: clean(v.copy, 120), tpl: Number.isFinite(+v.tpl) ? +v.tpl : null, art };
+  if (art && (!/^data:image\/(jpeg|png|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(art) || art.length > 2500000)) throw new HttpError(400, '표지 그림 형식이 올바르지 않습니다.');
+  const keep = { layout: clean(v.layout, 20), name: clean(v.name, 40), reason: clean(v.reason, 300), bg: clean(v.bg, 7), ink: clean(v.ink, 7), accent: clean(v.accent, 7), font: clean(v.font, 10), align: clean(v.align, 10), copy: clean(v.copy, 120), fonts: clean(v.fonts, 80), tpl: Number.isFinite(+v.tpl) ? +v.tpl : null, art };
   const p = await ownProposal(env, me, b.id, true);
   await env.DB.prepare('UPDATE proposals SET cover = ?, updated_at = ? WHERE id = ?').bind(JSON.stringify(keep), Date.now(), p.id).run();
   return json({ id: p.id });
