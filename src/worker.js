@@ -597,6 +597,21 @@ async function typesetMake(req, env, me) {
     .bind(spec.title, JSON.stringify(spec), JSON.stringify(summary), JSON.stringify(previews), report.pages, Date.now(), p.id).run();
   return json({ id: p.id, ...summary, previews });
 }
+/* 엔진 연결 점검: 키 값은 내보내지 않고, 연결 여부와 Claude 키 유효성(모델 목록 조회, 과금 없음)만 알려 준다 */
+let ENG_CACHE = null;
+async function enginesHealth(env) {
+  if (ENG_CACHE && Date.now() - ENG_CACHE.at < 60000) return json(ENG_CACHE.out);
+  const out = { browser: !!env.BROWSER, claudeKey: !!env.ANTHROPIC_API_KEY, claudeOk: null, model: env.ANTHROPIC_MODEL || 'claude-opus-5-5' };
+  if (env.ANTHROPIC_API_KEY) {
+    try {
+      const r = await fetch('https://api.anthropic.com/v1/models/' + encodeURIComponent(out.model), { headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' } });
+      out.claudeOk = r.ok; out.claudeStatus = r.status;
+      if (!r.ok) { const j = await r.json().catch(() => ({})); out.claudeError = (j.error && j.error.type) || ''; }
+    } catch (e) { out.claudeOk = false; out.claudeError = 'network'; }
+  }
+  ENG_CACHE = { at: Date.now(), out };
+  return json(out);
+}
 async function typesetGet(env, me, id) {
   if (!me) throw new HttpError(401, '로그인이 필요합니다.');
   const p = PROP_ID.test(id) ? await env.DB.prepare('SELECT * FROM proposals WHERE id = ? AND member_id = ?').bind(id, me.id).first() : null;
@@ -1014,6 +1029,7 @@ async function handleApi(req, env, url) {
   if (p === '/api/pay/webhook' && method === 'POST') return payWebhook(req, env);
   if (p === '/api/pay/orders' && method === 'GET') return payList(env, me, url);
   if (p === '/api/cover/design' && method === 'POST') return coverDesign(req, env, me);
+  if (p === '/api/health/engines' && method === 'GET') return enginesHealth(env);
   if (p === '/api/typeset' && method === 'POST') return typesetMake(req, env, me);
   if (p === '/api/typeset/cover' && method === 'POST') return proposalCover(req, env, me);
   { const m = p.match(/^\/api\/typeset\/(P[a-f0-9]{20})$/); if (m && method === 'GET') return typesetGet(env, me, m[1]); }
