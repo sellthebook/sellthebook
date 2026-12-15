@@ -343,7 +343,7 @@ mark.ck{background:var(--hl);color:inherit;border-radius:3px;padding:0 2px}
         <li><b>책 정보</b><span>제목, 저자, 판형을 정합니다.</span></li>
         <li><b>인쇄 사양</b><span>흑백·컬러와 표지 사양을 고릅니다.</span></li>
         <li><b>파일 준비</b><span>원고와 표지를 올리거나 디자인을 맡깁니다.</span></li>
-        <li><b>원고 점검</b><span>AI 문체 점검과 에디터 기본 검토를 받습니다.</span></li>
+        <li><b>휴먼터치</b><span>에디터 기본 검토(무료)와 편집기획(유료) 중에서 고릅니다. AI 문체 점검은 신청 후 원고 전체에 자동으로 진행됩니다.</span></li>
         <li><b>판매 설정</b><span>정가와 판매처를 정합니다.</span></li>
         <li><b>검토·신청</b><span>최종 확인 후 출판을 신청합니다.</span></li>
       </ol>
@@ -443,12 +443,9 @@ body:not(.is-member) .side .m-only,body.is-member .side .g-only{display:none}
             </div>
           </div>
           <div class="st" data-s="4" hidden>
-            <div class="q">AI 문체 점검</div>
-            <p class="muted" style="margin-top:0">신청하면 올린 원고 전체를 자동 점검합니다. 지금은 올린 원고(.docx·.hwpx)를 몇 문단씩 불러와 미리 확인할 수 있습니다. 다른 형식이거나 원고를 올리지 않았다면 한두 문단을 붙여 넣어 주세요.</p>
-            <div class="docpull" id="docPull" hidden><span id="docPullT"></span><button class="btn" type="button" id="docNext">다음 부분 불러오기</button></div>
-            <div data-checker id="wzChecker"><textarea rows="8" class="ck-in" aria-label="점검할 문단" placeholder="내 원고에서 점검받고 싶은 한두 문단을 붙여 넣으세요."></textarea><div style="display:flex;gap:8px;margin:10px 0;flex-wrap:wrap"><button class="btn p ck-go" type="button">점검하기</button></div><div class="card ck-out" aria-live="polite"><p class="muted" style="margin:0">점검 결과가 여기에 나옵니다.</p></div></div>
-            <div class="q" style="margin-top:28px">휴먼터치</div><div class="opt" id="oTouch"></div>
+            <div class="q">휴먼터치</div><div class="opt" id="oTouch"></div>
             <p class="note">기본 검토는 모든 원고에 포함됩니다. 편집기획은 전면 윤문과 구성 재편까지 하는 유료 옵션입니다.</p>
+            <p class="msnote"><b>AI 문체 점검은 따로 하지 않으셔도 됩니다.</b> 신청하면 올린 원고 전체를 자동으로 점검합니다. 미리 몇 문단을 확인해 보고 싶다면 <a href="#humantouch">휴먼터치</a> 페이지에서 해 볼 수 있습니다.</p>
           </div>
           <div class="st" data-s="5" hidden>
             <div class="q">정가</div>
@@ -1026,7 +1023,7 @@ function syncPrep(){if(!W.prep)W.prep=W.msMode==='ready'?'pdf':W.cvMode==='up'?'
   else if(W.prep==='cover'){W.msMode='auto';W.cvMode='up'}
   else{W.msMode='ready';W.cvMode=W.cvPro?'design':'up'}}
 document.addEventListener('click',e=>{const a=e.target.closest('[data-preset]');if(a&&a.dataset.preset==='all'){W.prep='pdf';W.cvPro=false;syncPrep();if(W.step<3&&W.title&&W.author)W.step=3}});
-const STEPS=['책 정보','인쇄 사양','파일 준비','원고 점검','판매 설정','검토·신청'];
+const STEPS=['책 정보','인쇄 사양','파일 준비','휴먼터치','판매 설정','검토·신청'];
 const blank=()=>({id:null,step:1,title:'',sub:'',author:'',cat:'',age:'전체 이용가',size:'a5',color:'bw',pages:250,qty:10,cover:'matte',wing:false,prep:'ms',dsg:'ai',cvPro:false,doc:'',msMode:'auto',ms:'',cvMode:'free',tpl:0,aiv:null,cvFile:'',touch:'basic',price:0,isbn:true,own:true,ext:true,ebook:true});
 /* ===== AI 표지 시안: 참고 이미지 → 서버(비전 모델이 8가지 단행본 구성 중 3개 설계 + FLUX.2 배경 아트) → 실제 서체로 제목 합성 ===== */
 let AIREF=null,AIRES=null;
@@ -1138,7 +1135,7 @@ function docPullDraw(load){const box=$('#docPull');if(!box)return;const ta=$('#w
 document.addEventListener('click',e=>{if(!e.target.closest('#docNext'))return;DOC.i=(DOC.i+1)%DOC.chunks.length;docPullDraw(true);$('#wzChecker .ck-out').innerHTML='<p class="muted" style="margin:0">점검 결과가 여기에 나옵니다.</p>'});
 let W=blank();
 const radio=(name,items,cur)=>items.map(i=>'<label><input type="radio" name="'+name+'" value="'+i.v+'"'+(i.v===cur?' checked':'')+(i.dis?' disabled':'')+'><b>'+i.b+'</b><small>'+i.s+'</small></label>').join('');
-function wzRender(){if(W.step===4)setTimeout(docPullDraw,0);
+function wzRender(){
   $('#wzTabs').innerHTML=STEPS.map((s,i)=>'<li><button type="button" data-go="'+(i+1)+'" class="'+(W.step===i+1?'on':W.step>i+1?'done':'')+'">'+(i+1)+'. '+s+'</button></li>').join('');
   $$('#wzForm .st').forEach(s=>s.hidden=+s.dataset.s!==W.step);
   const noWing=W.size==='a4'||W.cvMode==='free';if(noWing)W.wing=false;
@@ -1189,7 +1186,7 @@ $('#wzForm').addEventListener('change',e=>{const t=e.target,n=t.name;
   else if(t.id==='fCv'){const f=t.files[0];W.cvFile=f?f.name:''}
   else if(t.id==='cCvPro')W.cvPro=t.checked;
   else if(t.id==='fDoc'){const f=t.files[0];if(f&&!/\.(docx?|hwpx?)$/i.test(f.name)){W.doc='';t.value='';wzRender();$('#wzErr').textContent='워드(.docx·.doc)나 한글(.hwp·.hwpx) 파일만 올릴 수 있습니다.';return}W.doc=f?f.name+' ('+(f.size/1048576).toFixed(1)+'MB)':'';DOC={name:'',chunks:[],i:0};{const ta0=$('#wzChecker .ck-in');if(ta0)ta0.value=''}
-    if(f)readDoc(f).then(ps=>{if(ps===null)return;DOC={name:f.name,chunks:chunkParas(ps),i:0};const ta=$('#wzChecker .ck-in');if(ta)ta.value='';$('#docInfo').textContent='선택한 파일: '+W.doc+(DOC.chunks.length?' · 본문 '+ps.length+'개 문단을 읽었습니다. 원고 점검 단계에서 앞부분을 불러옵니다.':' · 본문을 읽지 못했습니다. 원고 점검 단계에서 직접 붙여 넣어 주세요.')}).catch(()=>{$('#docInfo').textContent='선택한 파일: '+W.doc+' · 본문을 읽지 못했습니다. 원고 점검 단계에서 직접 붙여 넣어 주세요.'})}
+    if(f)readDoc(f).then(ps=>{if(ps===null)return;DOC={name:f.name,chunks:chunkParas(ps),i:0};const ta=$('#wzChecker .ck-in');if(ta)ta.value='';$('#docInfo').textContent='선택한 파일: '+W.doc+(DOC.chunks.length?' · 본문 '+ps.length+'개 문단을 읽었습니다.':'')}).catch(()=>{$('#docInfo').textContent='선택한 파일: '+W.doc+''})}
   else if(t.id==='iPrice'){const p=+t.value||0,m=calc({...W,price:0}).min,fix=Math.max(up100(p),m);W.price=fix;wzRender();if(fix!==p)$('#wzErr').textContent='정가를 '+won(fix)+'으로 맞췄습니다. 최저 정가 이상, 100원 단위로 정합니다.';return}
   else if(t.id==='iPages'){let v=Math.round(+t.value||0);v=Math.min(800,Math.max(24,v));if(v%2)v++;W.pages=v;t.value=v}
   else if(t.id==='iQty'){const v=Math.round(+t.value||0);W.qty=Math.max(C.minQty,v);wzRender();if(v<C.minQty)$('#wzErr').textContent='인쇄는 10권부터라 10권으로 맞췄습니다.';return}
