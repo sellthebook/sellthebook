@@ -4,7 +4,9 @@ import { KB } from './kb.js';
 // 셀더북 서버 — 회원·게시판·문의 API (Cloudflare Workers + D1)
 // /api/* 요청은 이 코드가 처리하고, 나머지는 public/ 정적 파일을 그대로 보낸다.
 
-const SESSION_DAYS = 30;
+/* 로그인 유지: 2시간 동안 사용하지 않으면 자동 로그아웃, 계속 사용해도 로그인 후 24시간이 지나면 다시 로그인 */
+const SESSION_IDLE_MS = 2 * 3600e3;
+const SESSION_MAX_MS = 24 * 3600e3;
 // pubinfo: 문의하기 Q&A (비밀글 가능) / column: 출판 노하우 칼럼 (편집팀만 작성, 답변 없음)
 // 저자 라운지 'lounge'는 2026-12-08 폐지
 const BOARDS = ['pubinfo', 'column'];
@@ -44,6 +46,8 @@ async function ensureSchema(db) {
   // 2026-12-09: 구글 로그인 — 구글 계정 고유번호(sub)
   try { await db.prepare('ALTER TABLE members ADD COLUMN google_sub TEXT').run(); } catch (e) { /* duplicate column */ }
   try { await db.prepare('CREATE UNIQUE INDEX IF NOT EXISTS members_gsub ON members(google_sub)').run(); } catch (e) { /* ignore */ }
+  // 2026-12-17: 자동 로그아웃 — 마지막 사용 시각
+  try { await db.prepare('ALTER TABLE sessions ADD COLUMN last_seen INTEGER').run(); } catch (e) { /* duplicate column */ }
   ready = true;
 }
 
@@ -75,15 +79,24 @@ const memberOut = (env, m) => m ? { name: m.name, email: m.email, admin: isAdmin
 
 async function currentMember(req, env) {
   const token = cookieOf(req, 'sid'); if (!token || !/^[a-f0-9]{64}$/.test(token)) return null;
-  const row = await env.DB.prepare('SELECT m.id, m.name, m.email FROM sessions s JOIN members m ON m.id = s.member_id WHERE s.token_hash = ? AND s.expires_at > ?')
-    .bind(await sha256(token), Date.now()).first();
-  return row || null;
+  const th = await sha256(token), now = Date.now();
+  const row = await env.DB.prepare('SELECT m.id, m.name, m.email, s.last_seen FROM sessions s JOIN members m ON m.id = s.member_id WHERE s.token_hash = ? AND s.expires_at > ?')
+    .bind(th, now).first();
+  if (!row) return null;
+  /* 마지막 사용 후 2시간이 지났거나, 자동 로그아웃 도입 전에 만든 세션(last_seen 없음)이면 끝낸다 */
+  if (!row.last_seen || now - row.last_seen > SESSION_IDLE_MS) {
+    await env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(th).run();
+    return null;
+  }
+  if (now - row.last_seen > 60e3) await env.DB.prepare('UPDATE sessions SET last_seen = ? WHERE token_hash = ?').bind(now, th).run();
+  return { id: row.id, name: row.name, email: row.email };
 }
 async function startSession(env, memberId) {
   const token = hex(crypto.getRandomValues(new Uint8Array(32)));
-  await env.DB.prepare('INSERT INTO sessions(token_hash, member_id, expires_at) VALUES (?, ?, ?)')
-    .bind(await sha256(token), memberId, Date.now() + SESSION_DAYS * 864e5).run();
-  return sessionCookie(token, SESSION_DAYS * 86400);
+  const now = Date.now();
+  await env.DB.prepare('INSERT INTO sessions(token_hash, member_id, expires_at, last_seen) VALUES (?, ?, ?, ?)')
+    .bind(await sha256(token), memberId, now + SESSION_MAX_MS, now).run();
+  return sessionCookie(token, SESSION_MAX_MS / 1000);
 }
 async function readBody(req) {
   try { return await req.json(); } catch (e) { throw new HttpError(400, '요청 형식이 올바르지 않습니다.'); }
