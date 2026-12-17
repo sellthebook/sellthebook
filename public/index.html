@@ -691,15 +691,17 @@ body:not(.is-member) .side .m-only,body.is-member .side .g-only{display:none}
 .pubitem small{display:block;margin-top:4px;color:var(--mute);font-size:13px;word-break:keep-all}
 .pubitem .badge{display:inline-block;margin-top:8px}
 .publb img{display:block;width:100%;max-height:72vh;object-fit:contain;border-radius:8px;background:var(--soft)}
-.stores{display:grid;grid-template-columns:repeat(3,minmax(0,168px));gap:28px;justify-content:center;margin-top:30px}
+.stwrap{max-width:772px;margin:34px auto 0;text-align:left}
+.stlab{display:flex;align-items:center;gap:14px;margin:0 0 18px;font-size:15px;font-weight:700;color:var(--ink)}.stlab::after{content:"";flex:1;border-top:1px solid var(--line)}
+.stores{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:24px 20px;margin:0 0 40px}
 .stores figure{margin:0;text-align:center}
-.stores img{display:block;width:100%;aspect-ratio:1;border-radius:22%;box-shadow:0 1px 2px rgba(0,0,0,.08),0 8px 22px -12px rgba(0,0,0,.3)}
-.stores figcaption{margin-top:12px;font-weight:700;font-size:15px}
-.stlab{margin:44px 0 0;font-size:17px}.stlab+p{margin:6px auto 0}.stores.eb{grid-template-columns:repeat(6,minmax(0,112px));gap:22px 20px}.stores.eb figcaption{font-size:13px;margin-top:9px}.stores.eb img{border:1px solid var(--line)}
+.stores img{display:block;width:100%;aspect-ratio:1;border-radius:22%;border:1px solid var(--line);box-shadow:0 1px 2px rgba(0,0,0,.06),0 8px 20px -14px rgba(0,0,0,.3);background:#fff}
+.stores figcaption{margin-top:10px;font-weight:700;font-size:13px;line-height:1.35;word-break:keep-all}
 @media(max-width:1000px){.pubgrid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:760px){.pubgrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:26px 14px}}
-@media(max-width:760px){.stores.eb{grid-template-columns:repeat(4,minmax(0,1fr))}}
-@media(max-width:520px){.pubgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.stores{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.stores figcaption{font-size:13px}}
+@media(max-width:760px){.stores{grid-template-columns:repeat(4,minmax(0,1fr));gap:20px 14px}}
+@media(max-width:400px){.stores{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:520px){.pubgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 /* 홈 화면 바로가기: 견적 내기 */
 .qfab{position:fixed;left:24px;bottom:24px;z-index:40;display:none;flex-direction:column;align-items:center;gap:7px;width:84px;text-decoration:none;color:var(--ink)}
 body.on-home .qfab{display:flex}
@@ -715,10 +717,10 @@ body.on-home .qfab{display:flex}
   <div class="band svhead"><div class="wrap"><span class="chip">출간도서 안내</span><h2 class="h1" style="margin-top:14px">셀더북을 통해 전국 서점에 출판된 도서</h2><p class="muted" style="max-width:42em">셀더북이 운영하는 OHK출판사가 기획·편집해 전국 서점에 출간한 단행본입니다. 표지를 누르면 크게 볼 수 있습니다.</p></div></div>
   <div class="band"><div class="wrap"><div class="pubgrid" id="pubGrid"></div></div></div>
   <div class="band" style="background:var(--soft)"><div class="wrap" style="text-align:center"><h2 style="margin:0">출간 가능 서점</h2><p class="muted" style="margin:10px auto 0;max-width:36em">셀더북에서 ISBN을 받아 출간한 책은 아래 서점에 유통할 수 있습니다.</p>
-    <h3 class="stlab">종이책</h3>
-    <div class="stores"><figure><img data-pubsrc="store-yes24.png" alt="예스24" width="168" height="168" loading="lazy"><figcaption>예스24</figcaption></figure><figure><img data-pubsrc="store-kyobo.png" alt="교보문고" width="168" height="168" loading="lazy"><figcaption>교보문고</figcaption></figure><figure><img data-pubsrc="store-aladin.png" alt="알라딘" width="168" height="168" loading="lazy"><figcaption>알라딘</figcaption></figure></div>
-    <h3 class="stlab">전자책</h3><p class="muted" style="max-width:36em">전자책은 유페이퍼 유통 제휴 서점을 기준으로 아래 서점에 함께 유통합니다. 서점 사정에 따라 유통처가 바뀔 수 있습니다.</p>
-    <div class="stores eb"><figure><img data-pubsrc="eb-kyobo.jpg" alt="교보문고 eBook" width="112" height="112" loading="lazy"><figcaption>교보문고 eBook</figcaption></figure><figure><img data-pubsrc="eb-yes24.jpg" alt="예스24 eBook" width="112" height="112" loading="lazy"><figcaption>예스24 eBook</figcaption></figure><figure><img data-pubsrc="eb-aladin.jpg" alt="알라딘 eBook" width="112" height="112" loading="lazy"><figcaption>알라딘 eBook</figcaption></figure><figure><img data-pubsrc="eb-ridi.jpg" alt="리디" width="112" height="112" loading="lazy"><figcaption>리디</figcaption></figure><figure><img data-pubsrc="eb-millie.jpg" alt="밀리의서재" width="112" height="112" loading="lazy"><figcaption>밀리의서재</figcaption></figure><figure><img data-pubsrc="eb-series.jpg" alt="네이버 시리즈" width="112" height="112" loading="lazy"><figcaption>네이버 시리즈</figcaption></figure><figure><img data-pubsrc="eb-onestory.jpg" alt="원스토어" width="112" height="112" loading="lazy"><figcaption>원스토어</figcaption></figure><figure><img data-pubsrc="eb-bookcube.jpg" alt="북큐브" width="112" height="112" loading="lazy"><figcaption>북큐브</figcaption></figure><figure><img data-pubsrc="eb-mekia.jpg" alt="웅진메키아" width="112" height="112" loading="lazy"><figcaption>웅진메키아</figcaption></figure><figure><img data-pubsrc="eb-readinglock.jpg" alt="리딩락(와이투북)" width="112" height="112" loading="lazy"><figcaption>리딩락(와이투북)</figcaption></figure><figure><img data-pubsrc="eb-bookers.jpg" alt="부커스" width="112" height="112" loading="lazy"><figcaption>부커스</figcaption></figure><figure><img data-pubsrc="eb-upaper.jpg" alt="유페이퍼" width="112" height="112" loading="lazy"><figcaption>유페이퍼</figcaption></figure></div></div></div>
+    <div class="stwrap"><h3 class="stlab">종이책</h3>
+    <div class="stores"><figure><img data-pubsrc="store-yes24.png" alt="예스24" width="112" height="112" loading="lazy"><figcaption>예스24</figcaption></figure><figure><img data-pubsrc="store-kyobo.png" alt="교보문고" width="112" height="112" loading="lazy"><figcaption>교보문고</figcaption></figure><figure><img data-pubsrc="store-aladin.png" alt="알라딘" width="112" height="112" loading="lazy"><figcaption>알라딘</figcaption></figure></div>
+    <h3 class="stlab">전자책</h3>
+    <div class="stores"><figure><img data-pubsrc="eb-kyobo.jpg" alt="교보문고 eBook" width="112" height="112" loading="lazy"><figcaption>교보문고 eBook</figcaption></figure><figure><img data-pubsrc="eb-yes24.jpg" alt="예스24 eBook" width="112" height="112" loading="lazy"><figcaption>예스24 eBook</figcaption></figure><figure><img data-pubsrc="eb-aladin.jpg" alt="알라딘 eBook" width="112" height="112" loading="lazy"><figcaption>알라딘 eBook</figcaption></figure><figure><img data-pubsrc="eb-ridi.jpg" alt="리디" width="112" height="112" loading="lazy"><figcaption>리디</figcaption></figure><figure><img data-pubsrc="eb-millie.jpg" alt="밀리의서재" width="112" height="112" loading="lazy"><figcaption>밀리의서재</figcaption></figure><figure><img data-pubsrc="eb-series.jpg" alt="네이버 시리즈" width="112" height="112" loading="lazy"><figcaption>네이버 시리즈</figcaption></figure><figure><img data-pubsrc="eb-onestory.jpg" alt="원스토어" width="112" height="112" loading="lazy"><figcaption>원스토어</figcaption></figure><figure><img data-pubsrc="eb-bookcube.jpg" alt="북큐브" width="112" height="112" loading="lazy"><figcaption>북큐브</figcaption></figure><figure><img data-pubsrc="eb-mekia.jpg" alt="웅진메키아" width="112" height="112" loading="lazy"><figcaption>웅진메키아</figcaption></figure><figure><img data-pubsrc="eb-readinglock.jpg" alt="리딩락(와이투북)" width="112" height="112" loading="lazy"><figcaption>리딩락(와이투북)</figcaption></figure><figure><img data-pubsrc="eb-bookers.jpg" alt="부커스" width="112" height="112" loading="lazy"><figcaption>부커스</figcaption></figure><figure><img data-pubsrc="eb-upaper.jpg" alt="유페이퍼" width="112" height="112" loading="lazy"><figcaption>유페이퍼</figcaption></figure></div></div></div></div>
 </section>
 <a class="qfab" href="#pricing" aria-label="견적 내기 바로가기"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="2.5" width="16" height="19" rx="2.5"/><rect x="7" y="5.5" width="10" height="4" rx="1"/><path d="M8 13h.01M12 13h.01M16 13h.01M8 17h.01M12 17h.01M16 17h.01"/></svg></i><span>견적 내기</span></a>
 </main>
@@ -840,7 +842,9 @@ function aiRender(text,d){const S2=v=>esc(String(v||'').trim()),arr=v=>Array.isA
    '<h4 class="ck-h">확인이 필요한 사항</h4>'+(arr(d['확인사항']).length?'<ul class="ck-plain">'+arr(d['확인사항']).map(x=>'<li>'+S2(x)+'</li>').join('')+'</ul>':'<p class="muted" style="margin:0">없음</p>')+
    '<p class="note" style="margin:12px 0 0">진단은 참고용입니다. 에디터 기본 검토에서 원고 전체를 다시 읽습니다.</p>'}
 function parseJson(s){const a=s.indexOf('{'),b=s.lastIndexOf('}');if(a<0||b<a)throw new Error('json');return JSON.parse(s.slice(a,b+1))}
-async function runCheck(box){if(!getMember()){modal(AUTHF.join);return}const ta=box.querySelector('.ck-in'),out=box.querySelector('.ck-out'),btn=box.querySelector('.ck-go'),text=ta.value.trim();
+/* 비회원도 점검할 문단을 쓸 수 있고, 점검 버튼을 누르면 회원가입 창을 띄운다. 가입·로그인하면 쓴 문단을 바로 점검한다 */
+let PENDCK=null;
+async function runCheck(box){if(!getMember()){PENDCK=box;askJoin('AI 문체 점검은 회원 전용입니다. 가입하면 쓰신 문단을 바로 점검합니다.',{type:'check'});return}const ta=box.querySelector('.ck-in'),out=box.querySelector('.ck-out'),btn=box.querySelector('.ck-go'),text=ta.value.trim();
   if(!text){out.innerHTML='<p class="muted" style="margin:0">점검할 문단을 넣어 주세요.</p>';return}
   if(!SMP){out.innerHTML=ruleCheck(text);return}
   btn.disabled=true;out.innerHTML='<p class="muted" style="margin:0">편집 기준으로 원고를 읽고 있습니다…</p>';
@@ -1629,8 +1633,7 @@ function renderAuth(){const m=getMember();document.body.classList.toggle('is-mem
   $('#acct').innerHTML=m?'<span class="who">'+esc(m.name)+'님</span><button class="btn" type="button" data-logout>로그아웃</button>':'<button class="btn" data-open="login">로그인</button><button class="btn p" data-open="join">회원가입</button>';
   $('#guestBar').innerHTML=API?(m?'<span>'+esc(m.name)+'님으로 로그인했습니다. 출판 신청은 쓰는 동안 자동으로 저장되어, 다른 기기에서도 \'작성 중인 책\'에서 이어서 쓸 수 있습니다.</span>':'<span>로그인하면 출판 신청, 편집·디자인 의뢰, 내 서점을 이용할 수 있습니다.</span><button class="btn p" data-open="login">로그인</button>')
     :(m?'<span>'+esc(m.name)+'님으로 로그인했습니다. 회원 기능은 서버 연동 전이라 작성한 내용이 이 브라우저에만 저장됩니다.</span>':'<span>지금은 둘러보기 화면입니다. 작성한 내용은 이 브라우저에만 임시로 저장됩니다.</span><button class="btn p" data-open="login">로그인</button>');
-  $$('[data-checker]').forEach(box=>{if(!box.querySelector('.ck-lock'))box.insertAdjacentHTML('afterbegin','<div class="ck-lock"><b>회원 전용 기능입니다</b><span class="muted">회원가입하면 AI 문체 점검을 무료로 이용할 수 있습니다.</span><div class="qrow"><button class="btn p" type="button" data-open="join">회원가입</button><button class="btn" type="button" data-open="login">로그인</button></div></div>');
-    box.classList.toggle('locked',!m);box.querySelectorAll('.ck-in,.ck-go,.ck-sample').forEach(el=>el.disabled=!m)});
+  $$('[data-checker]').forEach(box=>{box.classList.remove('locked');box.querySelectorAll('.ck-in,.ck-go,.ck-sample').forEach(el=>el.disabled=false)});
   refreshPane()}
 function refreshPane(){const h=(location.hash||'#home').slice(1);if(STUDIO.includes(h)){route();return}if(h==='ask'){renderPinned();renderBoard('pubinfo')}else if(h==='knowhow'){loadKnow().then(()=>{renderKnowList();renderBoard('column')})}else if(h==='help')renderHelp()}
 function signIn(name,email){S.set('member',{name,email});closeM();renderAuth()}
@@ -1640,6 +1643,7 @@ function askJoin(msg,resume){try{sessionStorage.setItem('stb_resume',JSON.string
   modal(AUTHF.join);const n=$('#jS1 .note');if(n){n.innerHTML=esc(msg)+' 이미 회원이시면 <button class="lnk" type="button" data-open="login" style="padding:0">로그인</button>해 주세요.';n.style.lineHeight='1.7'}}
 function resumeAfterAuth(){let r=null;try{r=JSON.parse(sessionStorage.getItem('stb_resume')||'null');sessionStorage.removeItem('stb_resume')}catch(e){}
   if(!r||!getMember())return;
+  if(r.type==='check'){const box=PENDCK;PENDCK=null;if(box&&box.isConnected&&box.querySelector('.ck-in').value.trim())runCheck(box);return}
   if(r.type==='svc'&&r.req){const q=r.req,go=()=>{svcOpen(q.k,q.t);$('#oTitle').value=q.title||'';if($('#oPages'))$('#oPages').value=q.pages||'';$('#oDue').value=q.due||'';$('#oMsg').value=q.msg||'';const pi=$('#oPages');if(pi)pi.dispatchEvent(new Event('input'))};
     if(r.hash&&location.hash!==r.hash){location.hash=r.hash;setTimeout(go,300)}else go();return}
   if(r.type==='buy'){if(r.path&&location.pathname!==r.path)return;let n=0;const tryOpen=()=>{const b=document.querySelector('[data-buy="'+r.id+'"]');if(b){b.click();return}if(++n<20)setTimeout(tryOpen,250)};
