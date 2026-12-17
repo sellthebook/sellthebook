@@ -302,5 +302,69 @@
    "book-page-count-2.jpg": "펼친 책에서 종이가 하늘로 날아오르는 정원 테라스 그림",
    "book-page-count-3.jpg": "끈으로 묶은 종이 묶음 옆에서 종이를 반으로 접는 손 그림"
   }
+ },
+ {
+  "slug": "ebook-making",
+  "md": "tools/knowhow/src/21_전자책.md",
+  "date": "2026-12-17",
+  "desc": "전자책을 PDF와 EPUB 중 무엇으로 만들지, 리플로우형과 고정형의 차이, EPUB 만드는 도구와 순서, 전자책 서점 거래 방법, 전자책 가격과 올리기 전 점검 항목을 정리했습니다.",
+  "thumb": "ebook-making-1.jpg",
+  "imgs": [
+   "ebook-making-2.jpg",
+   "ebook-making-3.jpg"
+  ],
+  "alt": {
+   "ebook-making-1.jpg": "거실에서 두 사람이 태블릿으로 전자책을 읽는 파스텔 그림",
+   "ebook-making-2.jpg": "전자책 단말기를 든 손 옆에 휴대폰과 펼친 종이책이 놓인 그림",
+   "ebook-making-3.jpg": "하늘로 날아오르는 책과 종이를 언덕 위에서 바라보는 사람 그림"
+  }
+ },
+ {
+  "slug": "book-cover-template",
+  "md": "tools/knowhow/src/22_표지양식.md",
+  "date": "2026-12-17",
+  "desc": "책표지 양식의 펼침면 구성, 도련과 안전 영역, 펼친 표지 전체 크기 계산, 날개 폭, 판형별 표지 사이즈, 표지 파일 저장 방식과 보내기 전 점검 다섯 가지를 계산 예와 함께 정리했습니다.",
+  "thumb": "book-cover-template-1.jpg",
+  "imgs": [
+   "book-cover-template-2.jpg",
+   "book-cover-template-3.jpg"
+  ],
+  "alt": {
+   "book-cover-template-1.jpg": "작업실에서 펼친 표지 종이를 들어 살펴보는 사람 그림",
+   "book-cover-template-2.jpg": "날개가 달린 붉은 표지를 책에 감싸는 두 손 그림",
+   "book-cover-template-3.jpg": "밤하늘 아래 궁궐 마당에 펼쳐진 커다란 표지와 걸어가는 사람 그림"
+  }
+ },
+ {
+  "slug": "pod-print-quality",
+  "md": "tools/knowhow/src/23_POD품질.md",
+  "date": "2026-12-17",
+  "desc": "POD 책이 서점 책과 품질이 어디서 같고 어디서 다른지, 글자·사진과 색·종이와 제본별 차이, POD와 오프셋 고르는 기준, 품질을 지키는 파일 준비를 정리했습니다.",
+  "thumb": "pod-print-quality-1.jpg",
+  "imgs": [
+   "pod-print-quality-2.jpg",
+   "pod-print-quality-3.jpg"
+  ],
+  "alt": {
+   "pod-print-quality-1.jpg": "인쇄소에서 두 사람이 책을 펼쳐 비교하는 그림",
+   "pod-print-quality-2.jpg": "돋보기로 책 속 모란 그림을 살펴보는 손 그림",
+   "pod-print-quality-3.jpg": "책을 쌓아 만든 기둥과 돌다리가 있는 산수 풍경 그림"
+  }
+ },
+ {
+  "slug": "a4-manuscript-book",
+  "md": "tools/knowhow/src/24_A4원고.md",
+  "date": "2026-12-17",
+  "desc": "A4로 쓴 원고를 A4 책자로 그대로 낼지 판형을 바꿔 단행본으로 낼지 정하는 기준, 판형을 바꿀 때 달라지는 점, 워드·한글에서 판형 바꾸는 순서와 파일 준비를 정리했습니다.",
+  "thumb": "a4-manuscript-book-1.jpg",
+  "imgs": [
+   "a4-manuscript-book-2.jpg",
+   "a4-manuscript-book-3.jpg"
+  ],
+  "alt": {
+   "a4-manuscript-book-1.jpg": "서가가 있는 작업실에서 책과 종이를 들고 살펴보는 사람 그림",
+   "a4-manuscript-book-2.jpg": "작은 책을 펼쳐 든 두 손 아래에 큰 책이 펼쳐진 그림",
+   "a4-manuscript-book-3.jpg": "바닷가 테라스에 큰 책들이 서 있고 벤치에서 책을 읽는 사람 그림"
+  }
  }
 ]
