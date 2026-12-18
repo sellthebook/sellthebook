@@ -366,5 +366,69 @@
    "a4-manuscript-book-2.jpg": "작은 책을 펼쳐 든 두 손 아래에 큰 책이 펼쳐진 그림",
    "a4-manuscript-book-3.jpg": "바닷가 테라스에 큰 책들이 서 있고 벤치에서 책을 읽는 사람 그림"
   }
+ },
+ {
+  "slug": "autobiography-writing",
+  "md": "tools/knowhow/src/25_자서전쓰기.md",
+  "date": "2026-12-18",
+  "desc": "자서전을 쓰기 전에 생애 연표를 만드는 법, 연표로 시간순·주제순 목차를 짜는 예시, 장면 중심으로 쓰는 법, 사진·자료 모으기와 가족·실명 다룰 때 주의할 점, 자서전 분량을 정리했습니다.",
+  "thumb": "autobiography-writing-1.jpg",
+  "imgs": [
+   "autobiography-writing-2.jpg",
+   "autobiography-writing-3.jpg"
+  ],
+  "alt": {
+   "autobiography-writing-1.jpg": "창가 책상에서 사진 상자를 옆에 두고 생각에 잠긴 사람을 그린 수채화",
+   "autobiography-writing-2.jpg": "펼친 책장을 넘기는 두 손과 만년필, 편지 묶음 수채화",
+   "autobiography-writing-3.jpg": "산 사이 강가 바위 위에 책이 놓여 있고 노인이 서 있는 수채 풍경"
+  }
+ },
+ {
+  "slug": "parents-autobiography",
+  "md": "tools/knowhow/src/26_부모님자서전.md",
+  "date": "2026-12-18",
+  "desc": "부모님 자서전을 만드는 세 가지 방법, 자녀가 인터뷰해 원고를 만드는 법과 녹취 정리, 대필 진행 방식과 맡기기 전 확인할 것, 옛 사진 스캔 해상도와 표지 사진 고르기, 선물용 부수를 정리했습니다.",
+  "thumb": "parents-autobiography-1.jpg",
+  "imgs": [
+   "parents-autobiography-2.jpg",
+   "parents-autobiography-3.jpg"
+  ],
+  "alt": {
+   "parents-autobiography-1.jpg": "소파에서 아버지와 딸이 마주 앉아 이야기하는 유화풍 그림",
+   "parents-autobiography-2.jpg": "액자 사진을 스캐너에 올리는 두 손과 녹음기를 그린 그림",
+   "parents-autobiography-3.jpg": "밤하늘에 책이 떠 있고 한옥 마을 길을 노부부가 걸어가는 그림"
+  }
+ },
+ {
+  "slug": "how-to-write-a-book",
+  "md": "tools/knowhow/src/27_책쓰기.md",
+  "date": "2026-12-18",
+  "desc": "책을 처음 쓸 때 주제와 독자를 한 문장으로 정하는 법, 비슷한 책 찾아보기, 목차 먼저 세우기, 목표 분량을 꼭지와 하루 분량으로 나누는 계산, 매일 쓰는 습관과 초고 다루는 법을 정리했습니다.",
+  "thumb": "how-to-write-a-book-1.jpg",
+  "imgs": [
+   "how-to-write-a-book-2.jpg",
+   "how-to-write-a-book-3.jpg"
+  ],
+  "alt": {
+   "how-to-write-a-book-1.jpg": "포스트잇이 붙은 벽 앞 책상에서 글을 쓰는 사람 그림",
+   "how-to-write-a-book-2.jpg": "색색의 카드를 늘어놓는 두 손과 만년필, 노트 그림",
+   "how-to-write-a-book-3.jpg": "등불을 들고 언덕 위 큰 책을 향해 계단을 오르는 사람 그림"
+  }
+ },
+ {
+  "slug": "book-royalties",
+  "md": "tools/knowhow/src/28_인세.md",
+  "date": "2026-12-18",
+  "desc": "인세의 뜻과 계산식, 책 인세는 보통 몇 퍼센트인지, 기획출판·자비출판·POD 인세 차이, 발행 부수와 판매 부수 기준, 선인세, 정산서에서 확인할 것과 인세 세금을 계산 예와 함께 정리했습니다.",
+  "thumb": "book-royalties-1.jpg",
+  "imgs": [
+   "book-royalties-2.jpg",
+   "book-royalties-3.jpg"
+  ],
+  "alt": {
+   "book-royalties-1.jpg": "종이 공예로 만든 서점에서 두 사람이 책을 들고 이야기하는 그림",
+   "book-royalties-2.jpg": "펼친 책 위에 올린 두 손과 만년필, 동전을 그린 종이 공예 그림",
+   "book-royalties-3.jpg": "한옥과 서고 사이를 금빛 책장이 잇는 종이 공예 풍경"
+  }
  }
 ]
