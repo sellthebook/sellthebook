@@ -33,6 +33,8 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS books(id INTEGER PRIMARY KEY AUTOINCREMENT, pay_order_id TEXT UNIQUE NOT NULL, member_id INTEGER NOT NULL, title TEXT NOT NULL, author TEXT NOT NULL, price INTEGER NOT NULL, pages INTEGER NOT NULL, size TEXT NOT NULL, color TEXT NOT NULL, tpl INTEGER NOT NULL DEFAULT 0, own INTEGER NOT NULL DEFAULT 1, status TEXT NOT NULL DEFAULT 'MAKING', created_at TEXT NOT NULL, status_at TEXT)`,
   `CREATE INDEX IF NOT EXISTS books_member ON books(member_id)`,
   `CREATE TABLE IF NOT EXISTS drafts(member_id INTEGER NOT NULL, draft_id TEXT NOT NULL, title TEXT NOT NULL DEFAULT '', step INTEGER NOT NULL DEFAULT 1, data TEXT NOT NULL, updated_at INTEGER NOT NULL, PRIMARY KEY(member_id, draft_id))`,
+  `CREATE TABLE IF NOT EXISTS confirms(id INTEGER PRIMARY KEY AUTOINCREMENT, book_id INTEGER NOT NULL, member_id INTEGER NOT NULL, kind TEXT NOT NULL, round INTEGER NOT NULL, file_key TEXT NOT NULL, file_name TEXT NOT NULL, size INTEGER NOT NULL, staff_note TEXT, status TEXT NOT NULL DEFAULT 'PENDING', member_note TEXT, attach_key TEXT, attach_name TEXT, fee_order TEXT, decided_at INTEGER, decided_ip TEXT, created_at INTEGER NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS confirms_book ON confirms(book_id, kind, round)`,
   `CREATE TABLE IF NOT EXISTS proposals(id TEXT PRIMARY KEY, member_id INTEGER NOT NULL, title TEXT NOT NULL DEFAULT '', spec TEXT NOT NULL DEFAULT '{}', report TEXT, previews TEXT, cover TEXT, pages INTEGER, status TEXT NOT NULL DEFAULT 'DRAFT', order_id TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS proposal_src(id TEXT NOT NULL, part INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY(id, part))`,
   `CREATE TABLE IF NOT EXISTS stores(member_id INTEGER PRIMARY KEY, slug TEXT UNIQUE NOT NULL, name TEXT NOT NULL, intro TEXT NOT NULL DEFAULT '', color INTEGER NOT NULL DEFAULT 0, shelf TEXT NOT NULL DEFAULT '[]', updated_at TEXT NOT NULL)`,
@@ -48,6 +50,8 @@ async function ensureSchema(db) {
   try { await db.prepare('CREATE UNIQUE INDEX IF NOT EXISTS members_gsub ON members(google_sub)').run(); } catch (e) { /* ignore */ }
   // 2026-12-17: 자동 로그아웃 — 마지막 사용 시각
   try { await db.prepare('ALTER TABLE sessions ADD COLUMN last_seen INTEGER').run(); } catch (e) { /* duplicate column */ }
+  // 2026-12-18: 최종 파일 컨펌 — 저자가 컨펌한 시각(이후 수정·취소 불가)
+  try { await db.prepare('ALTER TABLE books ADD COLUMN locked_at INTEGER').run(); } catch (e) { /* duplicate column */ }
   ready = true;
 }
 
@@ -512,6 +516,163 @@ async function coverDesign(req, env, me) {
     variants: spec.variants.map((v, i) => ({ layout: v.layout, name: v.name, reason: v.reason, bg: v.bg, ink: v.ink, accent: v.accent, font: v.font, align: v.align, copy: v.copy, copyFrom: v.copyFrom, fonts: v.fonts || '', art: arts[i] ? arts[i].src : null })) });
 }
 
+/* ---------- 최종 파일 컨펌 (북토리 방식) ----------
+   결제 뒤 편집팀이 표지·본문 컨펌 파일을 올리면(차수 자동) 저자에게 메일이 가고, 저자는 내 출간 도서에서 파일을 보고
+   '컨펌합니다' 또는 '수정 요청'을 고른다. 표지·본문 중 하나라도 컨펌하면 그 책은 잠겨 파일·사양·배송지 변경과 취소가 막힌다.
+   수정 요청은 1·2차 컨펌 파일까지 무료, 3차 컨펌 파일부터는 요청 1회마다 수정 작업비(부가세 포함)를 결제한 뒤 접수된다.
+   파일은 R2(FILES 바인딩, sellthebook-files)에만 두고, 회원·편집팀 확인을 거쳐 이 Worker로만 내려보낸다 */
+const REVISE_FEE = 20000;          // 부가세 포함
+const REVISE_FREE_ROUNDS = 2;      // 1·2차 파일의 수정 요청은 무료
+const CF_KIND = { cover: '표지', body: '본문' };
+const CF_MAX = 95 * 1024 * 1024;   // Workers 요청 본문 한도(100MB) 안쪽
+const cfOut = c => ({ id: c.id, kind: c.kind, round: c.round, name: c.file_name, size: c.size, staffNote: c.staff_note || '', status: c.status, memberNote: c.member_note || '', attach: c.attach_name || '', fee: !!c.fee_order, decidedAt: c.decided_at, createdAt: c.created_at, hasFile: !!c.file_key });
+function needFiles(env) { if (!env.FILES) throw new HttpError(503, '파일 저장소(R2)가 아직 연결되지 않았습니다.'); }
+async function cfBook(env, me, bookId) {
+  const id = +bookId; if (!Number.isInteger(id) || id <= 0) throw new HttpError(400, '책을 찾을 수 없습니다.');
+  const b = await env.DB.prepare('SELECT * FROM books WHERE id = ?').bind(id).first();
+  if (!b || (b.member_id !== me.id && !isAdmin(env, me.email))) throw new HttpError(404, '책을 찾을 수 없습니다.');
+  return b;
+}
+async function cfRow(env, me, id) {
+  const c = await env.DB.prepare('SELECT c.*, b.title AS b_title, b.locked_at AS b_locked FROM confirms c JOIN books b ON b.id = c.book_id WHERE c.id = ?').bind(+id).first();
+  if (!c || (c.member_id !== me.id && !isAdmin(env, me.email))) throw new HttpError(404, '컨펌 파일을 찾을 수 없습니다.');
+  return c;
+}
+async function mailMember(env, memberId, subject, lines) {
+  try {
+    const m = await env.DB.prepare('SELECT name, email FROM members WHERE id = ?').bind(memberId).first(); if (!m) return;
+    const text = [m.name + '님, 안녕하세요. 셀더북 편집팀입니다.', '', ...lines, '', '확인하기: ' + SITE + '/#books', '', '셀더북 · OHK 편집팀'].join('\n');
+    const html = '<pre style="font-family:Apple SD Gothic Neo,Malgun Gothic,sans-serif;font-size:14px;line-height:1.75;white-space:pre-wrap">' + text.replace(/[&<>]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[ch])) + '</pre>';
+    await env.EMAIL.send({ to: m.email, from: MAIL_FROM, subject, text, html });
+  } catch (e) { console.error('mailMember', e); }
+}
+async function mailAdmins(env, subject, lines) {
+  try { const text = lines.filter(x => x !== null).join('\n'); for (const to of adminSet(env)) await env.EMAIL.send({ to, from: MAIL_FROM, subject, text }); } catch (e) { console.error('mailAdmins', e); }
+}
+function fileType(req, name) {
+  const t = (req.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+  if (t === 'application/pdf' || /\.pdf$/i.test(name)) return 'application/pdf';
+  if (/^image\/(jpeg|png)$/.test(t)) return t;
+  throw new HttpError(400, 'PDF나 JPG·PNG 파일만 올릴 수 있습니다.');
+}
+async function putFile(env, req, key, type) {
+  const len = +(req.headers.get('content-length') || 0);
+  if (!len) throw new HttpError(400, '파일이 비어 있습니다.');
+  if (len > CF_MAX) throw new HttpError(413, '파일이 95MB를 넘습니다. 이미지 해상도를 낮추거나 파일을 나눠 올려 주세요.');
+  const obj = await env.FILES.put(key, req.body, { httpMetadata: { contentType: type } });
+  return obj ? obj.size : len;
+}
+async function cfList(env, me, url) {
+  if (!me) throw new HttpError(401, '로그인이 필요합니다.');
+  const b = await cfBook(env, me, url.searchParams.get('book'));
+  const r = await env.DB.prepare('SELECT * FROM confirms WHERE book_id = ? ORDER BY kind, round DESC').bind(b.id).all();
+  return json({ book: { id: b.id, title: b.title, locked: !!b.locked_at, lockedAt: b.locked_at }, fee: REVISE_FEE, freeRounds: REVISE_FREE_ROUNDS, items: (r.results || []).map(cfOut) });
+}
+async function cfUpload(req, env, me, url) {
+  if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 올릴 수 있습니다.');
+  needFiles(env);
+  const b = await cfBook(env, me, url.searchParams.get('book'));
+  const kind = url.searchParams.get('kind'); if (!CF_KIND[kind]) throw new HttpError(400, '표지인지 본문인지 골라 주세요.');
+  const name = clean(decodeURIComponent(url.searchParams.get('name') || ''), 120) || (kind + '.pdf'), note = clean(decodeURIComponent(url.searchParams.get('note') || ''), 1000);
+  const done = await env.DB.prepare("SELECT id FROM confirms WHERE book_id = ? AND kind = ? AND status = 'CONFIRMED'").bind(b.id, kind).first();
+  if (done) throw new HttpError(409, '이미 저자가 컨펌한 ' + CF_KIND[kind] + '입니다.');
+  const type = fileType(req, name);
+  const last = await env.DB.prepare('SELECT MAX(round) AS r FROM confirms WHERE book_id = ? AND kind = ?').bind(b.id, kind).first();
+  const round = (last && last.r || 0) + 1;
+  const key = 'confirm/' + b.id + '/' + kind + '-' + round + '-' + hex(crypto.getRandomValues(new Uint8Array(6))) + (type === 'application/pdf' ? '.pdf' : type === 'image/png' ? '.png' : '.jpg');
+  const size = await putFile(env, req, key, type);
+  await env.DB.prepare("UPDATE confirms SET status = 'SUPERSEDED' WHERE book_id = ? AND kind = ? AND status = 'PENDING'").bind(b.id, kind).run();
+  const r = await env.DB.prepare('INSERT INTO confirms(book_id, member_id, kind, round, file_key, file_name, size, staff_note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(b.id, b.member_id, kind, round, key, name, size, note || null, Date.now()).run();
+  await mailMember(env, b.member_id, `[셀더북] 『${b.title}』 ${CF_KIND[kind]} ${round}차 컨펌 요청`, [
+    `『${b.title}』의 ${CF_KIND[kind]} ${round}차 컨펌 파일이 올라왔습니다.`, note ? '편집팀 메모: ' + note : '',
+    '셀더북에 로그인한 뒤 출간 도서 화면에서 파일을 확인하시고 [컨펌합니다] 또는 [수정 요청]을 눌러 주세요.',
+    '컨펌하신 뒤에는 파일, 제작 사양, 배송지를 바꿀 수 없고 주문을 취소할 수 없습니다. 표지와 본문 중 하나만 컨펌하셔도 같습니다.',
+    `수정 요청은 ${REVISE_FREE_ROUNDS}차 컨펌 파일까지 무료이며, ${REVISE_FREE_ROUNDS + 1}차 컨펌 파일부터는 요청 1회마다 수정 작업비 ${REVISE_FEE.toLocaleString('ko-KR')}원(부가세 포함)이 듭니다.`].filter(Boolean));
+  return json({ id: r.meta.last_row_id, round });
+}
+async function cfFile(env, me, id, which) {
+  if (!me) throw new HttpError(401, '로그인이 필요합니다.');
+  needFiles(env);
+  const c = await cfRow(env, me, id), key = which === 'attach' ? c.attach_key : c.file_key, name = which === 'attach' ? c.attach_name : c.file_name;
+  if (!key) throw new HttpError(404, '파일이 정리되어 더 이상 볼 수 없습니다.');
+  const obj = await env.FILES.get(key); if (!obj) throw new HttpError(404, '파일을 찾을 수 없습니다.');
+  return new Response(obj.body, { headers: { 'content-type': obj.httpMetadata && obj.httpMetadata.contentType || 'application/octet-stream', 'content-disposition': (which === 'attach' ? 'attachment' : 'inline') + "; filename*=UTF-8''" + encodeURIComponent(name || 'file'), 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' } });
+}
+async function cfAttach(req, env, me, id) {
+  if (!me) throw new HttpError(401, '로그인이 필요합니다.');
+  needFiles(env);
+  const c = await cfRow(env, me, id);
+  if (c.member_id !== me.id || c.status !== 'PENDING') throw new HttpError(409, '지금은 파일을 첨부할 수 없습니다.');
+  const name = clean(decodeURIComponent(new URL(req.url).searchParams.get('name') || ''), 120) || 'revise.pdf';
+  const t = (req.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+  const type = /^(application\/pdf|image\/(jpeg|png)|application\/vnd\.openxmlformats-officedocument\.wordprocessingml\.document|application\/haansofthwpx?|application\/zip)$/.test(t) ? t : 'application/octet-stream';
+  if (!/\.(pdf|jpe?g|png|docx|hwpx?|zip)$/i.test(name)) throw new HttpError(400, 'PDF, 이미지, 워드, 한글, ZIP 파일만 첨부할 수 있습니다.');
+  const key = 'confirm/' + c.book_id + '/attach-' + c.id + '-' + hex(crypto.getRandomValues(new Uint8Array(6)));
+  await putFile(env, req, key, type);
+  if (c.attach_key) try { await env.FILES.delete(c.attach_key); } catch (e) { }
+  await env.DB.prepare('UPDATE confirms SET attach_key = ?, attach_name = ? WHERE id = ?').bind(key, name, c.id).run();
+  return json({ ok: true });
+}
+async function cfDecide(req, env, me, id) {
+  if (!me) throw new HttpError(401, '로그인이 필요합니다.');
+  const c = await cfRow(env, me, id), b = await readBody(req);
+  if (c.member_id !== me.id) throw new HttpError(403, '저자만 컨펌할 수 있습니다.');
+  if (c.status !== 'PENDING') throw new HttpError(409, '이미 처리했거나 새 차수로 바뀐 파일입니다. 화면을 새로 고쳐 주세요.');
+  const now = Date.now(), ip = req.headers.get('cf-connecting-ip') || '';
+  if (b.action === 'confirm') {
+    if (b.agree !== true) throw new HttpError(400, '컨펌 뒤 변경·취소가 제한된다는 안내에 동의해 주세요.');
+    await env.DB.prepare("UPDATE confirms SET status = 'CONFIRMED', decided_at = ?, decided_ip = ? WHERE id = ? AND status = 'PENDING'").bind(now, ip, c.id).run();
+    await env.DB.prepare('UPDATE books SET locked_at = COALESCE(locked_at, ?) WHERE id = ?').bind(now, c.book_id).run();
+    await mailAdmins(env, `[셀더북 컨펌] 『${c.b_title}』 ${CF_KIND[c.kind]} ${c.round}차 컨펌`, [`저자 ${me.name} <${me.email}>님이 『${c.b_title}』 ${CF_KIND[c.kind]} ${c.round}차 파일(${c.file_name})을 컨펌했습니다.`, '컨펌 시각: ' + new Date(now + 9 * 3600e3).toISOString().replace('T', ' ').slice(0, 19) + ' (KST)', '', '이 책은 이제 파일·사양·배송지 변경과 취소가 막혔습니다.', SITE + '/#books']);
+    return json({ ok: true, status: 'CONFIRMED' });
+  }
+  if (b.action !== 'revise') throw new HttpError(400, '처리 방법을 골라 주세요.');
+  if (c.b_locked) throw new HttpError(409, '이 책은 이미 컨펌되어 수정을 요청할 수 없습니다. 표지와 본문 중 하나만 컨펌해도 수정·취소가 막힙니다.');
+  const note = clean(b.note, 3000);
+  if (!note && !c.attach_key) throw new HttpError(400, '수정할 내용을 적거나 고친 파일을 첨부해 주세요.');
+  if (c.round > REVISE_FREE_ROUNDS) return json({ feeRequired: true, fee: REVISE_FEE }, 402);
+  await env.DB.prepare("UPDATE confirms SET status = 'REVISE', member_note = ?, decided_at = ?, decided_ip = ? WHERE id = ? AND status = 'PENDING'").bind(note || null, now, ip, c.id).run();
+  await reviseMail(env, me, c, note, false);
+  return json({ ok: true, status: 'REVISE' });
+}
+async function reviseMail(env, me, c, note, paid) {
+  await mailAdmins(env, `[셀더북 수정 요청] 『${c.b_title}』 ${CF_KIND[c.kind]} ${c.round}차${paid ? ' (수정 작업비 결제)' : ''}`, [`저자 ${me.name} <${me.email}>님이 『${c.b_title}』 ${CF_KIND[c.kind]} ${c.round}차 파일에 수정을 요청했습니다.`, '', note ? '요청 내용:\n' + note : '(요청 내용 없음 — 첨부 파일 확인)', c.attach_key ? '첨부 파일: ' + c.attach_name + ' — 출간 도서 화면의 컨펌 내역에서 받기' : '', '', `수정한 파일을 ${c.round + 1}차 컨펌 파일로 올려 주세요.`, SITE + '/#books']);
+}
+async function reviseOrder(env, me, s) {
+  const c = await cfRow(env, me, s.confirmId);
+  if (c.member_id !== me.id || c.status !== 'PENDING') throw new HttpError(409, '이미 처리했거나 새 차수로 바뀐 파일입니다.');
+  if (c.b_locked) throw new HttpError(409, '이 책은 이미 컨펌되어 수정을 요청할 수 없습니다.');
+  if (c.round <= REVISE_FREE_ROUNDS) throw new HttpError(400, '이 차수의 수정 요청은 무료입니다.');
+  const note = clean(s.note, 3000);
+  if (!note && !c.attach_key) throw new HttpError(400, '수정할 내용을 적거나 고친 파일을 첨부해 주세요.');
+  const d = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10).replace(/-/g, '');
+  const orderId = 'STB' + d + '-' + hex(crypto.getRandomValues(new Uint8Array(6)));
+  const orderName = ('셀더북 수정 작업 · ' + c.b_title + ' ' + CF_KIND[c.kind] + ' ' + c.round + '차').slice(0, 100);
+  const vat = Math.round(REVISE_FEE / 11), supply = REVISE_FEE - vat;
+  await env.DB.prepare('INSERT INTO pay_orders(order_id, member_id, kind, order_name, supply, vat, amount, spec, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(orderId, me.id, 'revise', orderName, supply, vat, REVISE_FEE, JSON.stringify({ kind: 'revise', confirmId: c.id, note, title: c.b_title }), 'READY', nowIso()).run();
+  const customerKey = 'stb_' + (await sha256('customer:' + me.id)).slice(0, 40);
+  return json({ orderId, orderName, amount: REVISE_FEE, supply, vat, rows: [['수정 작업비 (' + CF_KIND[c.kind] + ' ' + c.round + '차 파일)', REVISE_FEE]], clientKey: tossClientKey(env), customerKey, customerName: me.name, customerEmail: me.email });
+}
+async function applyRevise(env, o, s) {
+  const c = await env.DB.prepare('SELECT c.*, b.title AS b_title FROM confirms c JOIN books b ON b.id = c.book_id WHERE c.id = ?').bind(+s.confirmId).first();
+  if (!c || c.status !== 'PENDING') { await mailAdmins(env, '[셀더북 확인 필요] 수정 작업비 결제 건', ['주문번호 ' + o.order_id + ' 수정 작업비가 결제됐지만 해당 컨펌 파일이 이미 처리되었습니다. 환불 여부를 확인해 주세요.']); return; }
+  await env.DB.prepare("UPDATE confirms SET status = 'REVISE', member_note = ?, fee_order = ?, decided_at = ? WHERE id = ? AND status = 'PENDING'").bind(s.note || null, o.order_id, Date.now(), c.id).run();
+  const m = await env.DB.prepare('SELECT name, email FROM members WHERE id = ?').bind(o.member_id).first();
+  await reviseMail(env, m || { name: '', email: '' }, c, s.note, true);
+}
+async function cfPurge(req, env, me) {
+  if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 정리할 수 있습니다.');
+  needFiles(env);
+  const b = await cfBook(env, me, (await readBody(req)).book);
+  const r = await env.DB.prepare("SELECT id, file_key, attach_key FROM confirms WHERE book_id = ?").bind(b.id).all();
+  const keys = (r.results || []).flatMap(x => [x.file_key, x.attach_key]).filter(Boolean);
+  for (let i = 0; i < keys.length; i += 900) await env.FILES.delete(keys.slice(i, i + 900));
+  await env.DB.prepare("UPDATE confirms SET file_key = '', attach_key = NULL WHERE book_id = ?").bind(b.id).run();
+  return json({ ok: true, removed: keys.length });
+}
+
 /* ---------- 파일 준비: 내지 자동 조판안(브라우저 렌더링) + 표지 시안 묶음(proposals) ----------
    규칙: tools/typeset/RULES.md. 조판은 public/typeset/render.html이 하고, 서버는 그 페이지를 헤드리스 브라우저로 열어
    보고서·주요 면 미리보기(워터마크)만 받는다. 전체 PDF는 의뢰자에게 보내지 않고, 편집팀이 관리자 주소로 받는다. */
@@ -774,6 +935,7 @@ async function payOrder(req, env, me) {
   if (!me) throw new HttpError(401, '로그인한 뒤 결제할 수 있습니다.');
   const b = await readBody(req), s = b.spec || {};
   if (s.kind === 'store') return storeOrder(env, me, s);
+  if (s.kind === 'revise') return reviseOrder(env, me, s);
   const service = s.kind === 'service';
   let prop = null;
   if (!service && (s.msMode === 'auto' || s.cvMode === 'free')) {
@@ -809,6 +971,7 @@ async function notifyPaid(env, orderId) {
     const o = await env.DB.prepare('SELECT p.*, m.name AS m_name, m.email AS m_email FROM pay_orders p JOIN members m ON m.id = p.member_id WHERE p.order_id = ?').bind(orderId).first();
     if (!o || (o.status !== 'DONE' && o.status !== 'WAITING_FOR_DEPOSIT')) return;
     let s = {}; try { s = JSON.parse(o.spec); } catch (e) { }
+    if (o.kind === 'revise') { if (o.status === 'DONE') await applyRevise(env, o, s); return; }
     const lines = o.kind === 'store'
       ? ['도서: ' + s.title + ' / 저자 ' + s.author, '수량: ' + s.qty + '권 (1권 ' + Number(s.price).toLocaleString('ko-KR') + '원)', '서점: sellthebook.net/@' + s.slug, '받는 분: ' + s.ship.name, '연락처: ' + s.ship.tel, '주소: ' + s.ship.addr, s.ship.memo ? '요청 사항: ' + s.ship.memo : '']
       : o.kind === 'service'
@@ -889,11 +1052,12 @@ async function syncBooks(env) {
       .bind(o.order_id, o.member_id, clean(s.title, 80) || '제목 없음', clean(s.author, 40) || '', price, pages, SIZE_NAMES[s.size] || 'A5', color, Math.max(0, Math.min(5, +s.tpl || 0)), s.own === false ? 0 : 1, 'MAKING', nowIso()).run();
   }
 }
-const bookOut = b => ({ id: b.id, title: b.title, author: b.author, price: b.price, pages: b.pages, size: b.size, color: b.color, tpl: b.tpl, own: !!b.own, status: b.status });
+const bookOut = b => ({ id: b.id, title: b.title, author: b.author, price: b.price, pages: b.pages, size: b.size, color: b.color, tpl: b.tpl, own: !!b.own, status: b.status, locked: !!b.locked_at, cfPending: b.cf_pending || 0, cfCount: b.cf_count || 0 });
+const CF_COLS = ", (SELECT COUNT(*) FROM confirms c WHERE c.book_id = b.id AND c.status = 'PENDING') AS cf_pending, (SELECT COUNT(*) FROM confirms c WHERE c.book_id = b.id) AS cf_count";
 async function myBooks(env, me) {
   if (!me) throw new HttpError(401, '로그인이 필요합니다.');
   await syncBooks(env);
-  const r = await env.DB.prepare('SELECT * FROM books WHERE member_id = ? ORDER BY id DESC').bind(me.id).all();
+  const r = await env.DB.prepare('SELECT b.*' + CF_COLS + ' FROM books b WHERE b.member_id = ? ORDER BY b.id DESC').bind(me.id).all();
   return json({ books: (r.results || []).map(bookOut) });
 }
 function storeOut(s) { let shelf = []; try { shelf = JSON.parse(s.shelf); } catch (e) { } return { slug: s.slug, name: s.name, intro: s.intro, color: s.color, shelf }; }
@@ -959,7 +1123,7 @@ async function myStoreOrders(env, me) {
 async function adminBooks(env, me) {
   if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 볼 수 있습니다.');
   await syncBooks(env);
-  const r = await env.DB.prepare('SELECT b.*, m.name AS m_name, m.email AS m_email, (SELECT pr.id FROM proposals pr WHERE pr.order_id = b.pay_order_id LIMIT 1) AS prop_id FROM books b JOIN members m ON m.id = b.member_id ORDER BY b.id DESC LIMIT 300').all();
+  const r = await env.DB.prepare('SELECT b.*, m.name AS m_name, m.email AS m_email, (SELECT pr.id FROM proposals pr WHERE pr.order_id = b.pay_order_id LIMIT 1) AS prop_id' + CF_COLS + ' FROM books b JOIN members m ON m.id = b.member_id ORDER BY b.id DESC LIMIT 300').all();
   return json({ books: (r.results || []).map(b => ({ ...bookOut(b), member: b.m_name + ' <' + b.m_email + '>', orderId: b.pay_order_id, createdAt: b.created_at, proposalId: b.prop_id || null })) });
 }
 async function adminBookStatus(req, env, me) {
@@ -1003,7 +1167,9 @@ async function handleApi(req, env, url) {
   if (method === 'POST') {
     const origin = req.headers.get('origin');
     if (origin && new URL(origin).host !== url.host) throw new HttpError(403, '허용되지 않은 요청입니다.');
-    if (!(req.headers.get('content-type') || '').startsWith('application/json')) throw new HttpError(415, '요청 형식이 올바르지 않습니다.');
+    /* 파일 업로드(컨펌 파일·수정 첨부)는 본문이 파일 그 자체라 JSON 대신 사용자 정의 헤더로 같은 사이트 요청임을 확인한다 */
+    const upload = p === '/api/admin/confirms/upload' || /^\/api\/confirms\/\d+\/attach$/.test(p);
+    if (upload ? req.headers.get('x-stb-upload') !== '1' : !(req.headers.get('content-type') || '').startsWith('application/json')) throw new HttpError(415, '요청 형식이 올바르지 않습니다.');
   }
   await ensureSchema(env.DB);
   const me = await currentMember(req, env);
@@ -1043,6 +1209,13 @@ async function handleApi(req, env, url) {
   if (p === '/api/pay/orders' && method === 'GET') return payList(env, me, url);
   if (p === '/api/cover/design' && method === 'POST') return coverDesign(req, env, me);
   if (p === '/api/health/engines' && method === 'GET') return enginesHealth(env);
+  if (p === '/api/confirms' && method === 'GET') return cfList(env, me, url);
+  if (p === '/api/admin/confirms/upload' && method === 'POST') return cfUpload(req, env, me, url);
+  if (p === '/api/admin/confirms/purge' && method === 'POST') return cfPurge(req, env, me);
+  { const m = p.match(/^\/api\/confirms\/(\d+)\/(file|attach|decide)$/);
+    if (m && method === 'GET' && m[2] !== 'decide') return cfFile(env, me, m[1], m[2]);
+    if (m && method === 'POST' && m[2] === 'attach') return cfAttach(req, env, me, m[1]);
+    if (m && method === 'POST' && m[2] === 'decide') return cfDecide(req, env, me, m[1]); }
   if (p === '/api/typeset' && method === 'POST') return typesetMake(req, env, me);
   if (p === '/api/typeset/cover' && method === 'POST') return proposalCover(req, env, me);
   { const m = p.match(/^\/api\/typeset\/(P[a-f0-9]{20})$/); if (m && method === 'GET') return typesetGet(env, me, m[1]); }
