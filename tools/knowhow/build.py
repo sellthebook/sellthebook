@@ -7,11 +7,12 @@ public/knowhow/index.html(목록), public/knowhow/posts.json(메인 화면용 �
 본문 안 '@@IMG:파일명@@' 줄은 그 자리에 이미지를 넣는다(파일은 public/knowhow/<slug>/ 에 둔다).
 
 사용법: python3 tools/knowhow/build.py
+설명문(desc) 규칙(2026-12-19): 공백 포함 80자 이내, 핵심 키워드를 앞에, 이 글에서 무엇을 알 수 있는지 한두 문장 요약. 본문 첫 문단을 잘라 쓰지 않는다.
 posts.json 항목: {"slug","md","date","desc","thumb","imgs":[...], "alt":{파일명: 대체텍스트}}
   md    : 이 저장소 기준 원고 경로(tools/knowhow/src/…)
   thumb : 대표 이미지 파일명(목록·공유 이미지), imgs: 원고 안 @@IMG 순서대로 쓸 파일명
 """
-import json, re, html, os, datetime
+import sys, json, re, html, os, datetime
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 PUB = os.path.join(ROOT, 'public')
@@ -172,6 +173,8 @@ def page(p, title, body, faq, tags, brand, others):
 def main():
     built = []
     for p in posts:
+        if len(p['desc']) > 80:
+            sys.exit(f"설명문 80자 초과: {p['slug']} ({len(p['desc'])}자)")
         md = open(os.path.join(ROOT, p['md']), encoding='utf-8-sig').read()
         title, body, faq, tags, brand = parse(md, p['slug'], p.get('imgs', []), p.get('alt', {}))
         p['t'] = title; p['_parts'] = (body, faq, tags, brand)
