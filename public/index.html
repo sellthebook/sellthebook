@@ -248,7 +248,7 @@ mark.ck{background:var(--hl);color:inherit;border-radius:3px;padding:0 2px}
     </div>
     <form class="card est" id="estForm" onsubmit="return false" aria-live="polite">
       <h3>제작비 계산</h3>
-      <div class="row2"><div><label class="f" for="xPages">면수</label><input type="number" id="xPages" value="250" min="24" max="800" step="2" inputmode="numeric"></div><div><label class="f" for="xQty">인쇄 부수</label><input type="number" id="xQty" value="10" min="10" max="10000" inputmode="numeric"></div></div>
+      <div class="row2"><div><label class="f" for="xPages">면수</label><input type="number" id="xPages" value="250" min="50" max="800" step="2" inputmode="numeric"></div><div><label class="f" for="xQty">인쇄 부수</label><input type="number" id="xQty" value="10" min="10" max="10000" inputmode="numeric"></div></div>
       <label class="f" for="xColor">본문 인쇄</label><select id="xColor"><option value="bw">1도 흑백</option><option value="color">4도 컬러</option></select>
       <label class="f">선택 옵션</label>
       <div style="display:grid;gap:8px"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="xEdit" style="width:20px;min-height:20px"> 휴먼터치 편집기획</label><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="xCover" style="width:20px;min-height:20px"> 표지 디자인</label><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="xLayout" style="width:20px;min-height:20px"> 내지 디자인</label></div>
@@ -404,10 +404,10 @@ body:not(.is-member) .side .m-only,body.is-member .side .g-only{display:none}
             <div class="q">판형</div><div class="opt" id="oSize"></div>
             <div class="q">본문 인쇄</div><div class="opt" id="oColor"></div>
             <div class="q">면수와 첫 인쇄 부수</div>
-            <div style="display:grid;grid-template-columns:repeat(2,minmax(0,160px));gap:12px"><div><label class="f" for="iPages" style="margin-top:0">면수</label><input type="number" id="iPages" min="24" max="800" step="2" inputmode="numeric"></div><div><label class="f" for="iQty" style="margin-top:0">인쇄 부수</label><input type="number" id="iQty" min="10" max="10000" inputmode="numeric"></div></div>
-            <p class="note">면수는 24~800쪽 짝수, 인쇄는 10권부터입니다. AI 자동 조판을 고르면 파일 준비 단계에서 실제 조판 면수로 바뀝니다.</p>
+            <div style="display:grid;grid-template-columns:repeat(2,minmax(0,160px));gap:12px"><div><label class="f" for="iPages" style="margin-top:0">면수</label><input type="number" id="iPages" min="50" max="800" step="2" inputmode="numeric"></div><div><label class="f" for="iQty" style="margin-top:0">인쇄 부수</label><input type="number" id="iQty" min="10" max="10000" inputmode="numeric"></div></div>
+            <p class="note">면수는 50~800쪽 짝수, 인쇄는 10권부터입니다. 50쪽보다 얇으면 책등이 생기지 않아 50쪽부터 받습니다. AI 자동 조판을 고르면 파일 준비 단계에서 실제 조판 면수로 바뀝니다.</p>
             <div class="q">표지 마감</div><div class="opt" id="oCover"></div>
-            <div class="q">책날개</div><div class="opt" id="oWing"></div><p class="note">A4 판형과 AI 표지 시안에는 날개를 붙이지 않습니다.</p>
+            <div class="q">책날개</div><div class="opt" id="oWing"></div><p class="note">A4 판형에는 날개를 붙이지 않습니다. 날개가 있는 책은 파일 준비 단계에서 표지를 직접 올리거나 디자인을 맡겨야 합니다. AI 표지 시안과 기본 템플릿은 날개 없는 표지로 만듭니다.</p>
             <p class="note">제본은 무선입니다.</p>
             <h3 class="wzsec">판매 설정</h3>
             <div class="q">정가</div>
@@ -426,7 +426,7 @@ body:not(.is-member) .side .m-only,body.is-member .side .g-only{display:none}
             <div id="docBox" class="sub"><div class="q">원고 파일</div>
               <div class="drop" style="margin-top:4px"><p style="margin:0 0 10px">완성된 워드·한글 원고 1개 <small class="note">(.docx · .doc · .hwp · .hwpx)</small></p><input type="file" id="fDoc" accept=".docx,.doc,.hwp,.hwpx,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword" style="max-width:360px;margin:0 auto" aria-label="원고 파일"><p class="note" id="docInfo"></p></div>
             </div>
-            <div id="dsgBox" class="sub"><div class="q">디자인은 어떻게 할까요?</div><div class="opt" id="oDsg"></div></div>
+            <div id="dsgBox" class="sub"><div class="q">디자인은 어떻게 할까요?</div><div class="opt" id="oDsg"></div><p class="note" id="wingNote" hidden>인쇄 사양에서 책날개를 골랐습니다. AI 표지 시안과 기본 템플릿은 날개 없는 표지라, 날개를 붙이려면 '표지·내지 디자인 맡기기'를 골라 주세요. 날개 없이 진행하려면 인쇄 사양에서 책날개를 '없음'으로 바꾸면 됩니다.</p></div>
             <div id="msReady" class="sub"><div class="q">본문 파일</div>
               <div class="drop" id="dropMs" style="margin-top:4px"><p style="margin:0 0 10px">인쇄용 PDF 1개 · 문서 크기 <b id="msSize"></b></p><input type="file" id="fMs" accept="application/pdf,.pdf" style="max-width:360px;margin:0 auto" aria-label="본문 PDF"><p class="note" id="msInfo"></p></div>
               <ul class="chk"><li><label><input type="checkbox">문서 크기는 판형보다 사방 3mm 크게(재단 여유) 잡았습니다.</label></li><li><label><input type="checkbox">글꼴을 모두 PDF에 포함했습니다.</label></li><li><label><input type="checkbox">글자와 그림은 재단선에서 10mm 이상 안쪽에 있습니다.</label></li><li><label><input type="checkbox">PDF 쪽수와 입력한 면수가 같습니다.</label></li></ul>
@@ -528,7 +528,7 @@ body:not(.is-member) .side .m-only,body.is-member .side .g-only{display:none}
       <div class="spec">
         <div>
           <label class="f" for="kSize">판형</label><select id="kSize"></select>
-          <label class="f" for="kPages">면수</label><input type="number" id="kPages" value="250" min="24" max="800" step="2">
+          <label class="f" for="kPages">면수</label><input type="number" id="kPages" value="250" min="50" max="800" step="2">
           <label class="f" for="kWing">날개</label><select id="kWing"><option value="0">없음</option><option value="1">있음 (각 80mm)</option></select>
         </div>
         <div><div class="specout"><div class="card"><span>본문 문서 크기</span><b id="kDoc"></b></div><div class="card"><span>책등 폭</span><b id="kSp"></b></div><div class="card"><span>표지 펼침 전체</span><b id="kAll"></b></div></div>
@@ -712,6 +712,9 @@ body.on-home .qfab{display:flex}
 .qfab:hover i{filter:brightness(1.08)}
 @keyframes qfloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
 @media(prefers-reduced-motion:reduce){.qfab i{animation:none}}
+@media(min-width:641px) and (max-width:1500px){.qfab{left:10px;width:56px}.qfab i{width:52px;height:52px;border-radius:15px}.qfab i svg{width:26px;height:26px}.qfab span{display:none}}
+body:has(#ov:not([hidden])) .qfab,body:has(#ov:not([hidden])) .cb-fab{display:none!important}
+@media(min-width:641px) and (max-width:1600px){body:not(.on-home) .cb-fab{width:52px;padding:0;justify-content:center}body:not(.on-home) .cb-fab span{display:none}}
 @media(max-width:640px){.qfab{left:14px;bottom:14px;width:72px}.qfab i{width:54px;height:54px;border-radius:15px}.qfab i svg{width:27px;height:27px}.qfab span{font-size:12px}}
 </style>
 <section class="view" id="v-published" hidden>
@@ -736,7 +739,7 @@ footer{background:var(--soft);border-top:1px solid var(--line);font-size:14px;co
 </div><div class="wrap"><p style="margin:24px 0 0">© 셀더북. All rights reserved.</p></div></footer>
 
 <style>
-.ov{position:fixed;inset:0;background:rgba(10,10,10,.55);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}.md{background:var(--bg);border-radius:16px;max-width:520px;width:100%;max-height:90vh;overflow:auto;padding:24px;position:relative}.paysum{display:grid;grid-template-columns:1fr auto;gap:6px 0;margin:14px 0 18px;padding:14px 16px;background:var(--soft);border-radius:12px;font-size:14px}.paysum dt{color:var(--mute)}.paysum dd{margin:0;padding-left:12px;text-align:right;font-variant-numeric:tabular-nums}.paysum .tot{font-weight:800;color:var(--ink);font-size:16px;padding-top:8px;border-top:1px solid var(--line)}#payMethods,#payAgree{margin:0 -8px}.md .x{position:absolute;top:10px;right:10px;width:44px;height:44px;border:0;background:none;font-size:22px;cursor:pointer;color:var(--ink)}
+.ov{position:fixed;inset:0;background:rgba(10,10,10,.55);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}.md{background:var(--bg);border-radius:16px;max-width:520px;width:100%;max-height:90vh;overflow:auto;padding:24px;position:relative}.paysum{display:grid;grid-template-columns:1fr auto;gap:6px 0;margin:14px 0 18px;padding:14px 16px;background:var(--soft);border-radius:12px;font-size:14px}.paysum dt{color:var(--mute)}.paysum dd{margin:0;padding-left:12px;text-align:right;font-variant-numeric:tabular-nums}.paysum .tot{font-weight:800;color:var(--ink);font-size:16px;padding-top:8px;border-top:1px solid var(--line)}#payMethods,#payAgree{margin:0 -8px}.welc{margin:14px 0 0;padding-left:20px;display:grid;gap:10px}.welc b{display:block}.welc span{color:var(--mute);font-size:14px}.md .paygo{position:sticky;bottom:-24px;z-index:2;background:var(--bg);margin:0 -24px -24px;padding:4px 24px 16px;border-top:1px solid var(--line);box-shadow:0 -10px 18px -14px rgba(0,0,0,.35)}.md .paygo .err{margin:4px 0 8px}.md .paygo .err:empty{min-height:0;margin:0}.md .paygo{padding-top:14px}.md .x{position:absolute;top:10px;right:10px;width:44px;height:44px;border:0;background:none;font-size:22px;cursor:pointer;color:var(--ink)}
 </style>
 <div class="ov" id="ov" hidden><div class="md" role="dialog" aria-modal="true" aria-labelledby="mdT"><button class="x" id="mdX" aria-label="닫기">×</button><div id="mdB"></div></div></div>
 
@@ -748,7 +751,7 @@ footer{background:var(--soft);border-top:1px solid var(--line);font-size:14px;co
 const C={
   sizes:[{id:'46',name:'46판',w:127,h:188,use:'시·에세이'},{id:'a5',name:'A5',w:148,h:210,use:'소설·에세이'},{id:'sin',name:'신국판',w:152,h:225,use:'인문·경제경영'},{id:'b5',name:'B5',w:182,h:257,use:'교재·실용서'},{id:'a4',name:'A4',w:210,h:297,use:'문제집·작품집'}],
   covers:[{id:'matte',name:'무광 코팅',d:'차분하고 부드러운 인상'},{id:'gloss',name:'유광 코팅',d:'색이 선명하고 또렷함'}],
-  basePages:250,print:{bw:7000,color:9000},minQty:10,opt:{edit:480000,cover:100000,layout:250000},
+  basePages:250,minPages:50,print:{bw:7000,color:9000},minQty:10,opt:{edit:480000,cover:100000,layout:250000},
   markup:2.4,roy:{own:.50,ext:.10},sheet:0.06,coverMm:0.5,wingW:80,bleed:3
 };
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
@@ -776,6 +779,7 @@ function idleOut(){if(!ME)return;const was=ME;ME=null;if(API)fetch('/api/auth/lo
 ['pointerdown','keydown','scroll','touchstart'].forEach(ev=>addEventListener(ev,touchAct,{passive:true}));
 setInterval(()=>{if(ME&&Date.now()-actAt()>IDLE_MS)idleOut()},60e3);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&ME&&Date.now()-actAt()>IDLE_MS)idleOut()});
+const fsz=b=>b<1048576?Math.max(1,Math.round(b/1024))+'KB':(b/1048576).toFixed(1)+'MB';
 const today=()=>{const d=new Date();return d.getFullYear()+'.'+String(d.getMonth()+1).padStart(2,'0')+'.'+String(d.getDate()).padStart(2,'0')};
 const sizeOf=id=>C.sizes.find(s=>s.id===id)||C.sizes[1];
 const spineOf=p=>Math.round((p*C.sheet+C.coverMm)*10)/10;
@@ -923,12 +927,12 @@ let faqC='전체';
 function route(){
   const h=location.hash?location.hash.slice(1):(PUBSLUG?'store':'home');let view='v-home',g='',pane=null;if(h==='pubinfo'||h==='lounge'){location.replace('#ask');return}if(h==='notice'){location.replace('#knowhow');return}
   if(STUDIO.includes(h)){view='v-studio';g='studio';pane=h;if(!getMember()&&h!=='calc')pane='guest'}else if(HELP.includes(h)){view='v-help';g='help';pane=h}else if(SIMPLE[h]){view=SIMPLE[h];g=h==='quote'?'org':h}
-  $$('.view').forEach(v=>v.hidden=v.id!==view);
+  $$('.view').forEach(v=>v.hidden=v.id!==view);$('#guestBar').hidden=!getMember()||pane!=='drafts';
   document.body.classList.toggle('on-home',view==='v-home');
   $$('.gnb a').forEach(a=>a.classList.toggle('on',a.dataset.g===g));
   if(pane){const sec=$('#'+view);sec.querySelectorAll('.pane').forEach(p=>p.hidden=p.id!=='p-'+pane);sec.querySelectorAll('.side a').forEach(a=>a.classList.toggle('on',a.dataset.p===pane))}
   if(h==='quote')$('#quote').scrollIntoView();else window.scrollTo(0,0);
-  const r={store:renderStore,mystore:renderMyStore,drafts:renderTemp,progress:renderRev,requests:renderOrd,books:renderBooks,published:renderPublished,calc:drawSpec,knowhow:()=>loadKnow().then(()=>{renderKnowList();renderBoard('column')}),home:()=>colPreview($('#homeNotice')),help:renderHelp,guide:renderFaq,ask:()=>{renderPinned();renderBoard('pubinfo')},'new-paper':()=>{wzRender();resumeBar()},pricing:est}[pane||h];
+  const r={store:renderStore,mystore:renderMyStore,drafts:renderTemp,progress:renderRev,requests:renderOrd,books:renderBooks,published:renderPublished,calc:drawSpec,knowhow:()=>loadKnow().then(()=>{renderKnowList();renderBoard('column')}),home:()=>colPreview($('#homeNotice')),help:renderHelp,guide:renderFaq,ask:()=>{renderPinned();renderBoard('pubinfo')},'new-paper':()=>{wzRender();resumeBar();docRestore()},pricing:est}[pane||h];
   if(r)r();counts();
 }
 addEventListener('hashchange',route);
@@ -937,7 +941,7 @@ addEventListener('hashchange',route);
 function postList(arr,opt={}){if(!arr.length)return '<div class="empty">'+(opt.empty||'등록된 글이 없습니다.')+'</div>';
   return arr.map(p=>'<div class="post"><button type="button" aria-expanded="'+(p.open?'true':'false')+'"><span>'+(p.badge||'')+esc(p.t)+'</span><span class="meta">'+esc(p.d)+'</span></button><div class="body"'+(p.open?'':' hidden')+'>'+esc(p.b)+'</div></div>').join('')}
 document.addEventListener('click',e=>{const b=e.target.closest('.post>button');if(!b)return;const body=b.nextElementSibling;body.hidden=!body.hidden;b.setAttribute('aria-expanded',String(!body.hidden))});
-function counts(){const t=S.get('drafts',[]).length,r=S.get('reviews',[]).length,o=S.get('orders',[]).length,so=S.get('store_orders',[]).length;
+function counts(){const t=S.get('drafts',[]).length,r=API&&getMember()&&SRV.books?SRV.books.length:S.get('reviews',[]).length,o=S.get('orders',[]).length,so=S.get('store_orders',[]).length;
   [['#cTemp',t],['#cRev',r],['#cOrd',o],['#cStore',so]].forEach(([s,n])=>{const el=$(s);el.hidden=!n;el.textContent=n});$('#kpiWork').textContent=(t+r)+'권'}
 /* 출판 노하우: 정적 칼럼 페이지(/knowhow/글주소/)를 먼저, 게시판 칼럼을 뒤에 */
 let kposts=null;function loadKnow(){return kposts?Promise.resolve(kposts):fetch('/knowhow/posts.json').then(r=>r.ok?r.json():[]).catch(()=>[]).then(l=>(kposts=l))}
@@ -975,7 +979,7 @@ function svcOpen(k,t){const cover=k==='cover';
     payOpen(o,{kind:'service',req})})}
 
 /* ---- 요금 계산 ---- */
-function est(){let p=Math.min(800,Math.max(24,Math.round(+$('#xPages').value||250)));if(p%2)p++;const q=Math.max(C.minQty,Math.round(+$('#xQty').value||C.minQty));
+function est(){let p=Math.min(800,Math.max(C.minPages,Math.round(+$('#xPages').value||250)));if(p%2)p++;const q=Math.max(C.minQty,Math.round(+$('#xQty').value||C.minQty));
   const k=cost({color:$('#xColor').value,pages:p,qty:q,edit:$('#xEdit').checked,cover:$('#xCover').checked,layout:$('#xLayout').checked});
   $('#xRows').innerHTML=k.rows.map(r=>'<div class="sumrow"><span>'+r[0]+'</span><span class="won" style="font-weight:'+(r[2]?500:700)+'">'+won(r[1])+'</span></div>').join('');
   $('#xTot').textContent=won(k.total);
@@ -1023,7 +1027,7 @@ function xlsxOf(rows,cols,merges){/* rows: [[{v,s,f}|string|number|null,...],...
     ['xl/_rels/workbook.xml.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
     ['xl/worksheets/sheet1.xml',sheet],['xl/styles.xml',styles]])}
 $('#xXlsx').addEventListener('click',()=>{est();
-  let p=Math.min(800,Math.max(24,Math.round(+$('#xPages').value||250)));if(p%2)p++;const q=Math.max(C.minQty,Math.round(+$('#xQty').value||C.minQty)),col=$('#xColor').value,cl=col==='color'?'4도 컬러':'1도 흑백';
+  let p=Math.min(800,Math.max(C.minPages,Math.round(+$('#xPages').value||250)));if(p%2)p++;const q=Math.max(C.minQty,Math.round(+$('#xQty').value||C.minQty)),col=$('#xColor').value,cl=col==='color'?'4도 컬러':'1도 흑백';
   const k=cost({color:col,pages:p,qty:q,edit:$('#xEdit').checked,cover:$('#xCover').checked,layout:$('#xLayout').checked});
   const R=[],M=[];const T=(a,b)=>({v:a,s:b});
   R.push([T('셀더북 제작비 견적서',1)]);R[0].h=28;
@@ -1136,7 +1140,7 @@ document.addEventListener('click',async e=>{const pk=e.target.closest('[data-aip
   if(!e.target.closest('#aiGo'))return;const er=$('#aiErr'),btn=$('#aiGo');er.textContent='';
   if(!W.title||!W.author){er.textContent='책 정보 단계에서 제목과 저자를 먼저 입력해 주세요.';return}
   if(!API){er.textContent='AI 표지 시안과 자동 조판은 정식 사이트(sellthebook.net)에서 로그인한 뒤 이용할 수 있습니다.';return}
-  const withTs=W.msMode==='auto',bl=docBlocks();
+  const withTs=false,bl=docBlocks();
   if(withTs&&!bl){er.textContent=W.doc?'조판하려면 원고 파일(.docx·.hwpx)을 다시 선택해 주세요.':'원고 파일을 먼저 올려 주세요.';return}
   const refs=AIREF.filter(Boolean);AIBUSY=true;btn.disabled=true;wzRender();
   $('#aiOut').innerHTML='<div class="aiload">'+(refs.length?'벤치마크 표지 '+refs.length+'장과 ':'')+'원고를 분석해 앞표지 시안 A·B·C를 그리고 있습니다. 1분쯤 걸립니다.</div>';
@@ -1200,7 +1204,13 @@ const radio=(name,items,cur)=>items.map(i=>'<label><input type="radio" name="'+n
 function docNote(){const el=$('#docInfo');if(!el)return;if(!W.doc){el.textContent='';return}
   const bl=DOC.blocks&&DOC.name&&W.doc.startsWith(DOC.name)?DOC.blocks:null;
   if(!bl){el.textContent='선택한 파일: '+W.doc+(W.msMode==='auto'?(/\.(doc|hwp) /i.test(W.doc+' ')?' · AI 자동 조판은 .docx·.hwpx 원고로 할 수 있습니다. 워드는 .docx로, 한글은 [다른 이름으로 저장 → HWPX]로 저장해 다시 올려 주세요.':W.tset?'':' · 조판안을 다시 만들려면 원고 파일을 다시 선택해 주세요.'):'');return}
-  const n=k=>bl.filter(b=>b.k===k).length;el.textContent='선택한 파일: '+W.doc+' · 부 '+n('part')+' · 꼭지 '+n('chap')+' · 문단 '+(n('p')+n('q'))+'개를 읽었습니다'+(bl.inferred?' (제목 스타일이 없어 문장 모양으로 구조를 추정했습니다)':'')+'.'}
+  const n=k=>bl.filter(b=>b.k===k).length;el.textContent='선택한 파일: '+W.doc+' · '+(n('part')?'부 '+n('part')+' · ':'')+'꼭지 '+n('chap')+' · 문단 '+(n('p')+n('q'))+'개를 읽었습니다'+(bl.inferred?' (제목 스타일이 없어 문장 모양으로 구조를 추정했습니다)':'')+'.'}
+/* 원고 보관: 읽은 원고 구조를 서버에 맡겨 두고, 이어서 쓸 때(다른 기기 포함) 다시 불러온다 */
+let DOCREST='';
+function docStore(name,bl){if(!API||!getMember()||!bl||!bl.length)return;if(!W.id)autoSave(true,true);const id=W.id;if(!id)return;DOCREST=id+'|'+W.doc;
+  fetch('/api/my/drafts/doc?id='+encodeURIComponent(id)+'&name='+encodeURIComponent(name),{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({blocks:bl,inferred:!!bl.inferred})}).catch(()=>{})}
+function docRestore(){if(!API||!getMember()||!W.id||!W.doc||docBlocks()||!/\.(docx|hwpx)\b/i.test(W.doc))return;const key=W.id+'|'+W.doc;if(DOCREST===key)return;DOCREST=key;
+  api('/my/drafts/doc?id='+encodeURIComponent(W.id)).then(j=>{if(!j||!Array.isArray(j.blocks)||!W.doc||!W.doc.startsWith(j.name))return;const bl=j.blocks;bl.inferred=!!j.inferred;DOC={name:j.name,chunks:[],i:0,blocks:bl};docNote()}).catch(()=>{})}
 const tsSig=()=>[W.size,W.color,W.title,W.sub,W.author,W.doc].join('|');
 const tsStale=()=>!W.tset||W.tset.sig!==tsSig();
 const docBlocks=()=>DOC.blocks&&DOC.name&&W.doc&&W.doc.startsWith(DOC.name)&&DOC.blocks.length?DOC.blocks:null;
@@ -1211,7 +1221,7 @@ async function tsRun(){const er=$('#tsErr');if(er)er.textContent='';const bl=doc
   TSBUSY=true;tsDraw();
   try{const j=await api('/typeset',{id:W.pid,title:W.title,sub:W.sub,author:W.author,size:W.size,color:W.color,accent:W.aiv&&W.aiv.accent||'',blocks:bl});
     W.pid=j.id;W.tset={id:j.id,sig:tsSig(),pages:j.pages,lines:j.params&&j.params.lines,structure:j.structure,warnings:j.warnings||[],stats:j.stats};TSPV=j.previews||[];
-    const before=W.pages;W.pages=j.pages;const m=calc({...W,price:0}).min;let msg='';if(W.price<m){W.price=m;msg=' 면수가 바뀌어 정가를 최저 정가 '+won(m)+'으로 맞췄습니다.'}
+    const before=W.pages,m0=calc({...W,price:0}).min;W.pages=j.pages;const m=calc({...W,price:0}).min;let msg='';if(W.price<m||(W.price<=m0&&m!==m0)){W.price=m;msg=' 면수가 바뀌어 정가를 최저 정가 '+won(m)+'으로 맞췄습니다.'}
     W.tset.note=(before!==j.pages?'면수를 조판 결과에 맞춰 '+before+'쪽에서 '+j.pages+'쪽으로 바꿨습니다.':'')+msg;autoSave(true)}
   finally{TSBUSY=false;wzRender()}}
 function tsDraw(){const o=$('#tsOut'),go=$('#tsGo');if(!o)return;
@@ -1233,7 +1243,7 @@ document.addEventListener('click',async e=>{if(!e.target.closest('#tsGo'))return
 function wzRender(){if(W.step>STEPS.length)W.step=STEPS.length;
   $('#wzTabs').innerHTML=STEPS.map((s,i)=>'<li><button type="button" data-go="'+(i+1)+'" class="'+(W.step===i+1?'on':W.step>i+1?'done':'')+'">'+(i+1)+'. '+s+'</button></li>').join('');
   $$('#wzForm .st').forEach(s=>s.hidden=+s.dataset.s!==W.step);
-  const noWing=W.size==='a4'||W.cvMode==='free';if(noWing)W.wing=false;
+  if(W.pages<C.minPages)W.pages=C.minPages;const noWing=W.size==='a4';if(noWing)W.wing=false;
   $('#oSize').innerHTML=radio('size',C.sizes.map(s=>({v:s.id,b:s.name,s:s.w+'×'+s.h+'mm · '+s.use})),W.size);
   $('#oColor').innerHTML=radio('color',[{v:'bw',b:'1도 흑백',s:'250쪽 1권 7,000원'},{v:'color',b:'4도 컬러',s:'250쪽 1권 9,000원'}],W.color);
   $('#oCover').innerHTML=radio('cover',C.covers.map(c=>({v:c.id,b:c.name,s:c.d})),W.cover);
@@ -1242,18 +1252,18 @@ function wzRender(){if(W.step>STEPS.length)W.step=STEPS.length;
   $('#oPreset').innerHTML=radio('preset',[{v:'ms',b:'원고만 있음',s:'워드·한글 원고 · 디자인 전'},{v:'cover',b:'표지만 있음',s:'완성 표지 + 워드·한글 원고'},{v:'pdf',b:'완성된 PDF 있음',s:'인쇄용 본문·표지 PDF'}],W.prep);
   $('#oDsg').innerHTML=radio('dsg',[{v:'ai',b:'AI 표지 시안 + AI 자동 조판',s:'무료 · 표지는 시안 중 선택'},{v:'pro',b:'표지·내지 디자인 맡기기',s:won(optOf('cover',W.pages)+optOf('layout',W.pages))+' · OHK 편집팀'}],W.dsg);
   $('#docBox').hidden=W.prep==='pdf';$('#dsgBox').hidden=W.prep!=='ms';$('#cvProBox').hidden=W.prep!=='pdf';$('#cCvPro').checked=!!W.cvPro;docNote();
-  $('#cvQ').textContent=W.prep==='cover'?'완성된 표지 파일':W.prep==='pdf'?'표지 파일':'표지';$('#msAuto').hidden=W.msMode!=='auto';
+  $('#wingNote').hidden=!(W.wing&&W.cvMode==='free');$('#cvQ').textContent=W.prep==='cover'?'완성된 표지 파일':W.prep==='pdf'?'표지 파일':'표지';$('#msAuto').hidden=W.msMode!=='auto';
   $('#oTouch').innerHTML=radio('touch',[{v:'basic',b:'기본 검토',s:'무료 · 모든 원고 포함'},{v:'edit',b:'편집기획',s:won(optOf('edit',W.pages))+' · 전면 윤문·편집기획'}],W.touch);
   $('#msReady').hidden=W.msMode!=='ready';$('#msLayout').hidden=W.msMode!=='layout';$('#layoutP').textContent=won(optOf('layout',W.pages));
   $('#cvFree').hidden=W.cvMode!=='free';$('#cvUp').hidden=W.cvMode!=='up';$('#cvDesign').hidden=W.cvMode!=='design';
   const tt=esc(W.title||'제목'),au=esc(W.author||'저자');
-  $('#tpls').innerHTML=TPL.map((g,i)=>'<label><input type="radio" name="tpl" value="'+i+'"'+(i===W.tpl?' checked':'')+' aria-label="템플릿 '+'ABCDEF'[i]+'"><div class="cv" style="background:linear-gradient(160deg,'+g[0]+','+g[1]+')"><span>'+tt+'</span><small>'+au+'</small></div></label>').join('');aiDraw();
+  $('#tpls').innerHTML=TPL.map((g,i)=>'<label><input type="radio" name="tpl" value="'+i+'"'+(W.tplOk&&!W.aiv&&i===W.tpl?' checked':'')+' aria-label="템플릿 '+'ABCDEF'[i]+'"><div class="cv" style="background:linear-gradient(160deg,'+g[0]+','+g[1]+')"><span>'+tt+'</span><small>'+au+'</small></div></label>').join('');aiDraw();
   const map={iPages:'pages',iQty:'qty',iTitle:'title',iSub:'sub',iAuthor:'author',iCat:'cat',iAge:'age'};
   Object.keys(map).forEach(id=>{const el=$('#'+id);if(document.activeElement!==el)el.value=W[map[id]]});
   $$('input[name=isbn]').forEach(r=>r.checked=(r.value==='1')===W.isbn);
   $('#cOwn').checked=W.own;$('#cEbook').checked=W.ebook;$('#cExt').checked=W.ext&&W.isbn;$('#cExt').disabled=!W.isbn;
   $('#msInfo').textContent=W.ms?'선택한 파일: '+W.ms:'파일은 신청할 때 전송됩니다. 지금은 이름과 크기만 확인합니다.';$('#dropMs').classList.toggle('ok',!!W.ms);
-  $('#aiGo').textContent=AIBUSY?'만드는 중…':(W.msMode==='auto'?(AIRES?'표지·내지 조판안 다시 만들기':'표지·내지 조판안 만들기'):(AIRES?'다시 만들기':'표지 시안 만들기'));tsDraw();rvDraw();
+  $('#aiGo').textContent=AIBUSY?'만드는 중…':(AIRES?'표지 시안 다시 만들기':'표지 시안 만들기');tsDraw();rvDraw();
   $('#bPrev').disabled=W.step===1;$('#bNext').textContent=W.step===STEPS.length?(API?'결제하고 검토 요청':'검토 요청'):'다음';$('#wzErr').textContent='';
   wzSum();
 }
@@ -1278,20 +1288,20 @@ $('#wzForm').addEventListener('change',e=>{const t=e.target,n=t.name;
   if(t.closest('[data-checker]')||t.closest('.chk'))return;
   if(n==='color')W.color=t.value;else if(n==='size')W.size=t.value;else if(n==='cover')W.cover=t.value;else if(n==='wing')W.wing=t.value==='1';else if(n==='dsg')W.dsg=t.value;else if(n==='tpl'){W.tpl=+t.value;W.aiv=null;W.tplOk=true;aiDraw()}else if(n==='isbn')W.isbn=t.value==='1';else if(n==='touch')W.touch=t.value;else if(n==='preset'){W.prep=t.value}
   else if(t.id==='cOwn')W.own=t.checked;else if(t.id==='cEbook')W.ebook=t.checked;else if(t.id==='cExt')W.ext=t.checked;else if(t.id==='iCat')W.cat=t.value;else if(t.id==='iAge')W.age=t.value;
-  else if(t.id==='fMs'){const f=t.files[0];if(f&&!/\.pdf$/i.test(f.name)){W.ms='';t.value='';wzRender();$('#wzErr').textContent='PDF 파일만 올릴 수 있습니다.';return}W.ms=f?f.name+' ('+(f.size/1048576).toFixed(1)+'MB)':''}
+  else if(t.id==='fMs'){const f=t.files[0];if(f&&!/\.pdf$/i.test(f.name)){W.ms='';t.value='';wzRender();$('#wzErr').textContent='PDF 파일만 올릴 수 있습니다.';return}W.ms=f?f.name+' ('+fsz(f.size)+')':''}
   else if(t.id==='fCv'){const f=t.files[0];W.cvFile=f?f.name:''}
   else if(t.id==='cCvPro')W.cvPro=t.checked;
-  else if(t.id==='fDoc'){const f=t.files[0];if(f&&!/\.(docx?|hwpx?)$/i.test(f.name)){W.doc='';t.value='';wzRender();$('#wzErr').textContent='워드(.docx·.doc)나 한글(.hwp·.hwpx) 파일만 올릴 수 있습니다.';return}W.doc=f?f.name+' ('+(f.size/1048576).toFixed(1)+'MB)':'';DOC={name:'',chunks:[],i:0};{const ta0=$('#wzChecker .ck-in');if(ta0)ta0.value=''}
+  else if(t.id==='fDoc'){const f=t.files[0];if(f&&!/\.(docx?|hwpx?)$/i.test(f.name)){W.doc='';t.value='';wzRender();$('#wzErr').textContent='워드(.docx·.doc)나 한글(.hwp·.hwpx) 파일만 올릴 수 있습니다.';return}W.doc=f?f.name+' ('+fsz(f.size)+')':'';DOC={name:'',chunks:[],i:0};{const ta0=$('#wzChecker .ck-in');if(ta0)ta0.value=''}
     W.tset=null;TSPV=null;
-    if(f)readDocBlocks(f).then(bl=>{if(bl===null){DOC={name:f.name,chunks:[],i:0,blocks:null};docNote();return}DOC={name:f.name,chunks:[],i:0,blocks:bl};docNote()}).catch(()=>{DOC={name:f.name,chunks:[],i:0,blocks:[]};docNote()})}
+    if(f)readDocBlocks(f).then(bl=>{if(bl===null){DOC={name:f.name,chunks:[],i:0,blocks:null};docNote();return}DOC={name:f.name,chunks:[],i:0,blocks:bl};docNote();docStore(f.name,bl)}).catch(()=>{DOC={name:f.name,chunks:[],i:0,blocks:[]};docNote()})}
   else if(t.id==='iPrice'){const p=+t.value||0,m=calc({...W,price:0}).min,fix=Math.max(up100(p),m);W.price=fix;wzRender();if(fix!==p)$('#wzErr').textContent='정가를 '+won(fix)+'으로 맞췄습니다. 최저 정가 이상, 100원 단위로 정합니다.';return}
-  else if(t.id==='iPages'){let v=Math.round(+t.value||0);v=Math.min(800,Math.max(24,v));if(v%2)v++;W.pages=v;t.value=v}
+  else if(t.id==='iPages'){const v0=Math.round(+t.value||0);let v=Math.min(800,Math.max(C.minPages,v0));if(v%2)v++;W.pages=v;t.value=v;if(v0<C.minPages){wzRender();$('#wzErr').textContent='책등이 생기려면 50쪽 이상이어야 해서 50쪽으로 맞췄습니다.';return}}
   else if(t.id==='iQty'){const v=Math.round(+t.value||0);W.qty=Math.max(C.minQty,v);wzRender();if(v<C.minQty)$('#wzErr').textContent='인쇄는 10권부터라 10권으로 맞췄습니다.';return}
   else if(['cAgree','cSpread','cRefund','cTouch'].includes(t.id))return;
   wzRender()});
 $('#wzForm').addEventListener('input',e=>{const t=e.target;if(t.closest('[data-checker]'))return;
   if(t.id==='iTitle'){W.title=t.value;wzRender()}else if(t.id==='iSub')W.sub=t.value;else if(t.id==='iAuthor'){W.author=t.value;wzRender()}
-  else if(t.id==='iPages'){const v=+t.value;if(v>=24&&v<=800){W.pages=v%2?v+1:v;wzSum()}}
+  else if(t.id==='iPages'){const v=+t.value;if(v>=C.minPages&&v<=800){W.pages=v%2?v+1:v;wzSum()}}
   else if(t.id==='iQty'){const v=+t.value;if(v>=C.minQty){W.qty=Math.round(v);wzSum()}}});
 function valid(s){const er=$('#wzErr');er.textContent='';
   if(s===1&&(!W.title.trim()||!W.author.trim())){er.textContent='도서 제목과 저자명을 입력해 주세요.';return false}
@@ -1299,6 +1309,7 @@ function valid(s){const er=$('#wzErr');er.textContent='';
     if(W.msMode!=='ready'&&!W.doc){er.textContent='원고 파일을 올려 주세요.';return false}
     if(W.msMode==='auto'&&(!W.tset||TSBUSY)){er.textContent='내지 조판안을 먼저 만들어 주세요. 조판안이 나와야 다음 단계로 넘어갈 수 있습니다.';return false}
     if(W.msMode==='auto'&&tsStale()){er.textContent='판형이나 책 정보, 원고가 바뀌었습니다. 내지를 다시 조판해 주세요.';return false}
+    if(W.wing&&W.cvMode==='free'){er.textContent='책날개가 있는 책은 AI 표지 시안과 기본 템플릿을 쓸 수 없습니다. 표지 디자인을 맡기거나, 인쇄 사양에서 책날개를 없음으로 바꿔 주세요.';return false}
     if(W.cvMode==='free'&&!W.aiv&&!W.tplOk){er.textContent='표지 시안을 하나 고르거나 기본 템플릿을 골라 주세요.';return false}
     if(W.msMode==='ready'&&!W.ms){er.textContent='인쇄용 본문 PDF를 올려 주세요.';return false}
   }
@@ -1331,7 +1342,7 @@ async function payStart(){const b=$('#bNext'),er=$('#wzErr');er.textContent='';b
   catch(x){er.textContent=x.message;b.disabled=false;return}
   b.disabled=false;payOpen(o,{kind:'publish',w:{...W}})}
 async function payOpen(o,pend){S.set('pay_pending',{...pend,orderId:o.orderId,at:Date.now()});
-  modal('<h2 id="mdT">결제</h2><p class="note" style="margin-top:0">'+esc(o.orderName)+'</p><dl class="paysum">'+o.rows.map(r=>'<dt>'+esc(r[0])+'</dt><dd>'+won(r[1])+'</dd>').join('')+(o.vat?'<dt>공급가액</dt><dd>'+won(o.supply)+'</dd><dt>부가세 (10%)</dt><dd>'+won(o.vat)+'</dd>':'')+'<dt class="tot">결제 금액</dt><dd class="tot">'+won(o.amount)+'</dd></dl><div id="payMethods"></div><div id="payAgree"></div><p class="err" id="payErr" role="alert"></p><button class="btn p" type="button" style="width:100%" id="payGo" disabled>'+won(o.amount)+' 결제하기</button><p class="note" style="text-align:center;margin-bottom:0">결제는 토스페이먼츠가 처리하며, 셀더북은 카드 번호를 받지 않습니다.</p>');
+  modal('<h2 id="mdT">결제</h2><p class="note" style="margin-top:0">'+esc(o.orderName)+'</p><dl class="paysum">'+o.rows.map(r=>'<dt>'+esc(r[0])+'</dt><dd>'+won(r[1])+'</dd>').join('')+(o.vat?'<dt>공급가액</dt><dd>'+won(o.supply)+'</dd><dt>부가세 (10%)</dt><dd>'+won(o.vat)+'</dd>':'')+'<dt class="tot">결제 금액</dt><dd class="tot">'+won(o.amount)+'</dd></dl><div id="payMethods"></div><div id="payAgree"></div><div class="paygo"><p class="err" id="payErr" role="alert"></p><button class="btn p" type="button" style="width:100%" id="payGo" disabled>'+won(o.amount)+' 결제하기</button><p class="note" style="text-align:center;margin:8px 0 0">결제는 토스페이먼츠가 처리하며, 셀더북은 카드 번호를 받지 않습니다.</p></div>');
   try{await tossSdk();const wg=TossPayments(o.clientKey).widgets({customerKey:o.customerKey});await wg.setAmount({currency:'KRW',value:o.amount});
     await Promise.all([wg.renderPaymentMethods({selector:'#payMethods',variantKey:'DEFAULT'}),wg.renderAgreement({selector:'#payAgree',variantKey:'AGREEMENT'})]);
     const go=$('#payGo');if(!go)return;go.disabled=false;
@@ -1373,7 +1384,7 @@ function draftsSync(){if(!API||!getMember())return Promise.resolve(draftsLocal()
 function autoSave(now,force){clearTimeout(DRT);const run=()=>{if(!force&&!hasContent(W))return;if(!W.id)W.id=Date.now();const d={...W,saved:today(),ts:Date.now()};draftPutLocal(d);draftPush(d,now);counts();
     const el=$('#wzAuto');if(el){const h=new Date();el.textContent='자동 저장됨 · '+String(h.getHours()).padStart(2,'0')+':'+String(h.getMinutes()).padStart(2,'0')}};
   if(now)run();else DRT=setTimeout(run,800)}
-$('#wzForm').addEventListener('input',e=>{if(!e.target.closest('[data-checker]'))autoSave()});
+$('#wzForm').addEventListener('input',e=>{if(!e.target.closest('[data-checker]')){autoSave();if(hasContent(W))$('#wzResume').hidden=true}});
 $('#wzForm').addEventListener('change',e=>{if(!e.target.closest('[data-checker]'))autoSave()});
 ['#bNext','#bPrev'].forEach(s=>$(s).addEventListener('click',()=>setTimeout(()=>{if(location.hash==='#new-paper')autoSave()},0)));
 $('#wzTabs').addEventListener('click',()=>setTimeout(()=>autoSave(),0));
@@ -1385,7 +1396,7 @@ addEventListener('pagehide',()=>{if(location.hash==='#new-paper'&&hasContent(W))
 function resumeBar(){const el=$('#wzResume');if(!el)return;if(hasContent(W)){el.hidden=true;return}
   draftsSync().then(a=>{if(hasContent(W)||!a.length||location.hash!=='#new-paper'){el.hidden=true;return}const d=a[0];
     el.innerHTML='<span>작성하던 『'+esc(d.title||'제목 없음')+'』이 있습니다. '+esc(d.saved||'')+' 저장 · '+d.step+'단계 '+esc(STEPS[d.step-1]||'')+'</span><div style="display:flex;gap:8px"><button class="btn p" type="button" data-resume="'+d.id+'">이어서 작성</button><button class="btn" type="button" data-fresh>새로 시작</button></div>';el.hidden=false})}
-document.addEventListener('click',e=>{const r=e.target.closest('[data-resume]');if(r){const d=draftsLocal().find(v=>v.id===+r.dataset.resume);if(d){W={...blank(),...d};$('#wzResume').hidden=true;wzRender();window.scrollTo(0,0)}return}
+document.addEventListener('click',e=>{const r=e.target.closest('[data-resume]');if(r){const d=draftsLocal().find(v=>v.id===+r.dataset.resume);if(d){W={...blank(),...d};$('#wzResume').hidden=true;wzRender();docRestore();window.scrollTo(0,0)}return}
   if(e.target.closest('[data-fresh]')){$('#wzResume').hidden=true}});
 
 function renderTemp(synced){if(synced!==true&&API&&getMember())draftsSync().then(()=>{if(location.hash==='#drafts')renderTemp(true)});const d=draftsLocal();
@@ -1393,8 +1404,10 @@ function renderTemp(synced){if(synced!==true&&API&&getMember())draftsSync().then
 $('#tempList').addEventListener('click',e=>{const l=e.target.closest('[data-load]'),x=e.target.closest('[data-del]');
   if(l){const d=S.get('drafts',[]).find(v=>v.id===+l.dataset.load);if(d){W={...blank(),...d};location.hash='new-paper'}}
   if(x){const id=+x.dataset.del;draftDel(id);if(W.id===id)W=blank();renderTemp(true);counts()}});
-function renderRev(){const r=S.get('reviews',[]);
-  $('#revList').innerHTML=r.length?'<table class="stack"><thead><tr><th>신청일</th><th>구분</th><th>제목</th><th>사양</th><th>상태</th></tr></thead><tbody>'+r.map(x=>'<tr><td>'+esc(x.d)+'</td><td>'+esc(x.k)+'</td><td>'+esc(x.t)+'</td><td>'+esc(x.spec)+'</td><td><span class="badge w">'+esc(x.st)+'</span></td></tr>').join('')+'</tbody></table>':'<div class="empty">신청한 책이 없습니다.</div>'}
+const stageOf=b=>b.status==='ON_SALE'?'판매 중':b.status==='STOPPED'?'판매 중지':b.locked?'인쇄 준비':b.cfPending?'파일 컨펌 대기':b.cfCount?'수정 반영 중':'기본 검토 중';
+function renderRev(){const loc=S.get('reviews',[]),draw=r=>{$('#revList').innerHTML=r.length?'<table class="stack"><thead><tr><th>신청일</th><th>구분</th><th>제목</th><th>사양</th><th>상태</th></tr></thead><tbody>'+r.map(x=>'<tr><td>'+esc(x.d)+'</td><td>'+esc(x.k)+'</td><td>'+esc(x.t)+'</td><td>'+esc(x.spec)+'</td><td><span class="badge w">'+esc(x.st)+'</span></td></tr>').join('')+'</tbody></table>':'<div class="empty">신청한 책이 없습니다.</div>'};
+  if(API&&getMember()){$('#revList').innerHTML='<div class="empty">불러오는 중입니다…</div>';loadMine(true).then(()=>{const bs=SRV.books||[],srv=bs.map(b=>({d:String(b.created||'').slice(0,10).replace(/-/g,'.'),k:'종이책',t:b.t,spec:b.size+' · '+b.pages+'쪽',st:stageOf(b)})),wait=loc.filter(x=>x.st==='입금 대기'&&!bs.some(b=>b.t===x.t));draw(wait.concat(srv));counts()}).catch(()=>draw(loc));return}
+  draw(loc)}
 function renderOrd(){const o=S.get('orders',[]);
   $('#ordList').innerHTML=o.length?'<table class="stack"><thead><tr><th>신청일</th><th>작업</th><th>작업자</th><th>상태</th></tr></thead><tbody>'+o.map(x=>'<tr><td>'+esc(x.d)+'</td><td>'+esc(x.t)+'</td><td>'+esc(x.s)+'</td><td><span class="badge w">'+esc(x.st||(x.pay?(x.pay.status==='WAITING_FOR_DEPOSIT'?'입금 대기':'결제 완료'):'접수'))+'</span></td></tr>').join('')+'</tbody></table>':'<div class="empty">맡긴 작업이 없습니다.<br><a class="btn p" href="#design" style="margin-top:14px">편집·디자인 보기</a></div>'}
 
@@ -1483,7 +1496,7 @@ const DEMO={id:'demo',t:'나의 첫 번째 책',a:'저자명',price:16800,pages:
 /* 정식 사이트(API)에서는 책·서점을 서버에서 읽고 쓰고, 미리보기에서는 이 브라우저 저장소를 쓴다 */
 let SRV={books:null,store:null,orders:null},PUB=null;
 const BKST={MAKING:'편집팀 확인 중',ON_SALE:'판매 중',STOPPED:'판매 중지'};
-const srvBook=b=>({id:String(b.id),t:b.title,a:b.author,price:b.price,pages:b.pages,size:b.size,tpl:b.tpl,own:b.own,status:b.status,locked:b.locked,cfPending:b.cfPending,cfCount:b.cfCount});
+const srvBook=b=>({id:String(b.id),created:b.created,t:b.title,a:b.author,price:b.price,pages:b.pages,size:b.size,tpl:b.tpl,own:b.own,status:b.status,locked:b.locked,cfPending:b.cfPending,cfCount:b.cfCount});
 function loadMine(force){if(!API||!getMember())return Promise.resolve();if(SRV.books&&!force)return Promise.resolve();
   return Promise.all([api('/my/books'),api('/my/store'),api('/my/store-orders')]).then(([b,s,o])=>{SRV={books:b.books.map(srvBook),store:s.store?{...s.store,shelf:s.store.shelf.map(String)}:null,orders:o.orders}})}
 const getStore=()=>API?({slug:'',name:'',intro:'',color:0,shelf:[],...(SRV.store||{})}):({slug:'',name:'',intro:'',color:0,shelf:['demo'],...S.get('store',{})});
@@ -1559,7 +1572,7 @@ $('#kSize').innerHTML=C.sizes.map(s=>'<option value="'+s.id+'"'+(s.id==='a5'?' s
 $('#qSize').innerHTML=C.sizes.map(s=>'<option>'+s.name+' ('+s.w+'×'+s.h+'mm)</option>').join('')+'<option>미정·상담</option>';
 ['kSize','kPages','kWing'].forEach(id=>$('#'+id).addEventListener('input',drawSpec));
 const kSvg=$('#kSvg');
-function drawSpec(){const sz=sizeOf($('#kSize').value);let p=Math.min(800,Math.max(24,+$('#kPages').value||24));if(p%2)p++;const w=$('#kWing').value==='1';
+function drawSpec(){const sz=sizeOf($('#kSize').value);let p=Math.min(800,Math.max(C.minPages,+$('#kPages').value||C.minPages));if(p%2)p++;const w=$('#kWing').value==='1';
   const sp=spineOf(p),wg=w?C.wingW:0,B=C.bleed,TW=sz.w*2+sp+wg*2,TH=sz.h;
   $('#kDoc').textContent=(sz.w+6)+'×'+(sz.h+6)+'mm';$('#kSp').textContent=sp+'mm';$('#kAll').textContent=coverW(sz,p,w)+'×'+(sz.h+6)+'mm';
   const W2=kSvg.clientWidth,H2=kSvg.clientHeight;if(!W2)return;const pad=W2<520?16:30,k=Math.min((W2-pad*2)/(TW+B*2),(H2-pad*2-28)/(TH+B*2)),ox=(W2-(TW+B*2)*k)/2,oy=(H2-(TH+B*2)*k)/2+10;
@@ -1662,7 +1675,7 @@ $('#mdX').addEventListener('click',closeM);$('#mdB').addEventListener('click',e=
 const AUTHF={login:'<h2 id="mdT">셀더북 로그인</h2><label class="f" for="lId">이메일</label><input id="lId" type="email" autocomplete="username"><label class="f" for="lPw">비밀번호</label><input id="lPw" type="password" autocomplete="current-password"><p class="err" id="aErr2" role="alert"></p><button class="btn p" type="button" style="width:100%" id="lGo">로그인</button><p class="note" style="text-align:right;margin:8px 0 0"><a href="#" data-open="forgot">비밀번호를 잊으셨나요?</a></p><div class="gwrap gafter"><div class="gor"><span>또는</span></div><button class="btn gbtn" type="button" data-google><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg><span>Google 계정으로 로그인</span></button></div><p class="note" style="text-align:center">아직 회원이 아니라면 <a href="#" data-open="join">회원가입</a></p><p class="note" id="demoMsg" role="status"></p>',
  forgot:'<h2 id="mdT">비밀번호 찾기</h2><p class="note" style="margin-top:0">가입한 이메일을 입력하시면 새 비밀번호를 정할 수 있는 링크를 보내 드립니다.</p><label class="f" for="fMail">이메일</label><input id="fMail" type="email" autocomplete="email"><p class="err" id="aErr2" role="alert"></p><p class="note" id="fOk" role="status"></p><button class="btn p" type="button" style="width:100%" id="fGo">재설정 메일 받기</button><p class="note" style="text-align:center"><a href="#" data-open="login">로그인으로 돌아가기</a></p>',
  reset:'<h2 id="mdT">새 비밀번호 정하기</h2><label class="f" for="rPw">새 비밀번호 * <small class="note">8자 이상</small></label><input id="rPw" type="password" autocomplete="new-password"><label class="f" for="rPw2">새 비밀번호 확인 *</label><input id="rPw2" type="password" autocomplete="new-password"><p class="err" id="aErr2" role="alert"></p><button class="btn p" type="button" style="width:100%" id="rGo">비밀번호 바꾸기</button>',
- join:'<div id="jS1"><h2 id="mdT">회원가입</h2><p class="note" style="margin-top:0">가입하면 AI 문체 점검을 무료로 이용할 수 있습니다.</p><label class="f" for="jName">이름(필명) *</label><input id="jName" autocomplete="name" maxlength="20"><label class="f" for="jMail">이메일 *</label><input id="jMail" type="email" autocomplete="email"><p class="note ec-api" style="margin:6px 0 0">가입하기를 누르면 이 주소로 인증번호를 보냅니다. 번호를 확인하면 가입이 완료됩니다.</p><label class="f" for="jPw">비밀번호 * <small class="note">8자 이상</small></label><input id="jPw" type="password" autocomplete="new-password"><div style="margin-top:14px;display:grid;gap:8px"><label style="display:flex;gap:8px"><input type="checkbox" id="jA1" style="width:20px;min-height:20px"> 이용약관 동의 (필수) <a href="#terms" class="note">보기</a></label><label style="display:flex;gap:8px"><input type="checkbox" id="jA2" style="width:20px;min-height:20px"> 개인정보 수집·이용 동의 (필수) <a href="#privacy" class="note">보기</a></label><label style="display:flex;gap:8px"><input type="checkbox" id="jA3" style="width:20px;min-height:20px"> 출판 소식 받기 (선택)</label></div><p class="err" id="aErr2" role="alert"></p><button class="btn p" type="button" style="width:100%" id="jGo">가입하기</button><div class="gwrap gafter" style="margin-top:16px"><div class="gor"><span>또는</span></div><button class="btn gbtn" type="button" data-google><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg><span>Google 계정으로 가입</span></button></div><p class="note" id="demoMsg" role="status"></p></div><div id="jS2" hidden><p class="ecstep">회원가입 · 마지막 단계</p><h2 style="margin-top:4px">이메일 인증</h2><p style="margin:8px 0 0;line-height:1.7">인증번호 6자리를 <b id="jTo"></b>(으)로 보냈습니다.<br>번호를 입력하면 가입이 완료됩니다.</p><label class="f" for="jCode">인증번호</label><div class="ecrow"><input id="jCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6자리 숫자"><span class="ectime" id="jTimer" aria-label="남은 시간"></span></div><p class="err" id="jErr2" role="alert"></p><button class="btn p" type="button" style="width:100%" id="jVerify">인증하고 가입 완료</button><p class="ecsub"><button class="lnk" type="button" id="jResend">인증번호 다시 받기</button><span aria-hidden="true">·</span><button class="lnk" type="button" id="jBack">이메일 주소 고치기</button></p><p class="note" style="margin:10px 0 0">메일이 보이지 않으면 스팸함·프로모션함을 확인해 주세요. 그래도 없으면 이메일 주소에 오타가 없는지 확인해 주세요.</p></div>',
+ join:'<div id="jS1"><h2 id="mdT">회원가입</h2><p class="note" style="margin-top:0">가입하면 AI 문체 점검을 무료로 이용할 수 있습니다.</p><label class="f" for="jName">이름(필명) *</label><input id="jName" autocomplete="name" maxlength="20"><label class="f" for="jMail">이메일 *</label><input id="jMail" type="email" autocomplete="email"><p class="note ec-api" style="margin:6px 0 0">가입하기를 누르면 이 주소로 인증번호를 보냅니다. 번호를 확인하면 가입이 완료됩니다.</p><label class="f" for="jPw">비밀번호 * <small class="note">8자 이상</small></label><input id="jPw" type="password" autocomplete="new-password"><div style="margin-top:14px;display:grid;gap:8px"><label style="display:flex;gap:8px"><input type="checkbox" id="jA1" style="width:20px;min-height:20px"> 이용약관 동의 (필수) <a href="/#terms" target="_blank" rel="noopener" class="note">보기</a></label><label style="display:flex;gap:8px"><input type="checkbox" id="jA2" style="width:20px;min-height:20px"> 개인정보 수집·이용 동의 (필수) <a href="/#privacy" target="_blank" rel="noopener" class="note">보기</a></label><label style="display:flex;gap:8px"><input type="checkbox" id="jA3" style="width:20px;min-height:20px"> 출판 소식 받기 (선택)</label></div><p class="err" id="aErr2" role="alert"></p><button class="btn p" type="button" style="width:100%" id="jGo">가입하기</button><div class="gwrap gafter" style="margin-top:16px"><div class="gor"><span>또는</span></div><button class="btn gbtn" type="button" data-google><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg><span>Google 계정으로 가입</span></button></div><p class="note" id="demoMsg" role="status"></p></div><div id="jS2" hidden><p class="ecstep">회원가입 · 마지막 단계</p><h2 style="margin-top:4px">이메일 인증</h2><p style="margin:8px 0 0;line-height:1.7">인증번호 6자리를 <b id="jTo"></b>(으)로 보냈습니다.<br>번호를 입력하면 가입이 완료됩니다.</p><label class="f" for="jCode">인증번호</label><div class="ecrow"><input id="jCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6자리 숫자"><span class="ectime" id="jTimer" aria-label="남은 시간"></span></div><p class="err" id="jErr2" role="alert"></p><button class="btn p" type="button" style="width:100%" id="jVerify">인증하고 가입 완료</button><p class="ecsub"><button class="lnk" type="button" id="jResend">인증번호 다시 받기</button><span aria-hidden="true">·</span><button class="lnk" type="button" id="jBack">이메일 주소 고치기</button></p><p class="note" style="margin:10px 0 0">메일이 보이지 않으면 스팸함·프로모션함을 확인해 주세요. 그래도 없으면 이메일 주소에 오타가 없는지 확인해 주세요.</p></div>',
  gjoin:'<h2 id="mdT">Google 계정으로 가입</h2><p class="note" style="margin-top:0">약관에 동의하시면 가입이 끝납니다. 다음부터는 Google 계정으로 바로 로그인됩니다.</p><label class="f" for="gMail">이메일</label><input id="gMail" type="email" readonly><label class="f" for="gName">이름(필명) *</label><input id="gName" autocomplete="name" maxlength="20"><div style="margin-top:14px;display:grid;gap:8px"><label style="display:flex;gap:8px"><input type="checkbox" id="gA1" style="width:20px;min-height:20px"> 이용약관 동의 (필수) <a href="/#terms" target="_blank" rel="noopener" class="note">보기</a></label><label style="display:flex;gap:8px"><input type="checkbox" id="gA2" style="width:20px;min-height:20px"> 개인정보 수집·이용 동의 (필수) <a href="/#privacy" target="_blank" rel="noopener" class="note">보기</a></label><label style="display:flex;gap:8px"><input type="checkbox" id="gA3" style="width:20px;min-height:20px"> 출판 소식 받기 (선택)</label></div><p class="err" id="aErr2" role="alert"></p><button class="btn p" type="button" style="width:100%" id="gGo">가입 완료</button>'};
 let EC={email:'',vt:'',until:0,gap:0,iv:0};
 function joinCheck(){const n=$('#jName').value.trim(),em=$('#jMail').value.trim(),pw=$('#jPw').value;let err='';
@@ -1670,7 +1683,7 @@ function joinCheck(){const n=$('#jName').value.trim(),em=$('#jMail').value.trim(
   else if(!$('#jA1').checked||!$('#jA2').checked)err='필수 약관에 동의해 주세요.';return{n,em,pw,err}}
 function joinStep(s){$('#jS1').hidden=s!==1;$('#jS2').hidden=s!==2;if(s===2)setTimeout(()=>$('#jCode').focus(),30)}
 function joinSubmit(f,errEl){const b=$('#jVerify');b.disabled=true;b.textContent='가입을 완료하고 있습니다';
-  api('/auth/signup',{name:f.n,email:f.em,password:f.pw,agree:true,marketing:$('#jA3').checked,vtoken:EC.vt}).then(j=>{clearInterval(EC.iv);authDone(j)})
+  api('/auth/signup',{name:f.n,email:f.em,password:f.pw,agree:true,marketing:$('#jA3').checked,vtoken:EC.vt}).then(j=>{clearInterval(EC.iv);const r0=hasResume();authDone(j);if(!r0)welcome()})
    .catch(x=>{errEl.textContent=x.message;b.disabled=false;b.textContent='인증하고 가입 완료'})}
 function sendCode(em,again){const go=$('#jGo'),er=again?$('#jErr2'):$('#aErr2');er.textContent='';
   if(!again){go.disabled=true;go.textContent='인증번호를 보내는 중입니다'}
@@ -1685,8 +1698,8 @@ document.addEventListener('keydown',e=>{if(e.target.id==='jCode'&&e.key==='Enter
 const GERR={setup:'Google 로그인을 준비하고 있습니다. 잠시 뒤 다시 시도하시거나 이메일로 로그인해 주세요.',denied:'Google 로그인을 취소했습니다.',state:'로그인 확인 시간이 지났습니다. 다시 시도해 주세요.',unverified:'이메일 인증을 마친 Google 계정만 사용할 수 있습니다.',fail:'Google 로그인을 처리하지 못했습니다. 잠시 뒤 다시 시도해 주세요.'};
 /* ---- 회원: 서버(/api)가 있으면 서버 회원, 없으면(미리보기) 이 브라우저에 로그인 상태만 기억 ---- */
 const getMember=()=>{if(API)return ME;const m=S.get('member',null);return m&&m.name?m:null};
-function renderAuth(){const m=getMember();document.body.classList.toggle('is-member',!!m);document.body.classList.toggle('is-admin',!!(m&&m.admin));$('#guestBar').hidden=!m;
-  $('#acct').innerHTML=m?'<span class="who">'+esc(m.name)+'님</span><button class="btn" type="button" data-logout>로그아웃</button>':'<button class="btn" data-open="login">로그인</button><button class="btn p" data-open="join">회원가입</button>';
+function renderAuth(){const m=getMember();document.body.classList.toggle('is-member',!!m);document.body.classList.toggle('is-admin',!!(m&&m.admin));$('#guestBar').hidden=!m||(location.hash||'').slice(1)!=='drafts';
+  $('#acct').innerHTML=m?'<a class="who" href="#studio" title="내 출판 현황" style="color:inherit;text-decoration:none">'+esc(m.name)+'님</a><button class="btn" type="button" data-logout>로그아웃</button>':'<button class="btn" data-open="login">로그인</button><button class="btn p" data-open="join">회원가입</button>';
   $('#guestBar').innerHTML=API?(m?'<span>'+esc(m.name)+'님으로 로그인했습니다. 출판 신청은 쓰는 동안 자동으로 저장되어, 다른 기기에서도 \'작성 중인 책\'에서 이어서 쓸 수 있습니다.</span>':'<span>로그인하면 출판 신청, 편집·디자인 의뢰, 내 서점을 이용할 수 있습니다.</span><button class="btn p" data-open="login">로그인</button>')
     :(m?'<span>'+esc(m.name)+'님으로 로그인했습니다. 회원 기능은 서버 연동 전이라 작성한 내용이 이 브라우저에만 저장됩니다.</span>':'<span>지금은 둘러보기 화면입니다. 작성한 내용은 이 브라우저에만 임시로 저장됩니다.</span><button class="btn p" data-open="login">로그인</button>');
   $$('[data-checker]').forEach(box=>{box.classList.remove('locked');box.querySelectorAll('.ck-in,.ck-go,.ck-sample').forEach(el=>el.disabled=false)});
@@ -1694,6 +1707,8 @@ function renderAuth(){const m=getMember();document.body.classList.toggle('is-mem
 function refreshPane(){const h=(location.hash||'#home').slice(1);if(STUDIO.includes(h)){route();return}if(h==='ask'){renderPinned();renderBoard('pubinfo')}else if(h==='knowhow'){loadKnow().then(()=>{renderKnowList();renderBoard('column')})}else if(h==='help')renderHelp()}
 function signIn(name,email){S.set('member',{name,email});closeM();renderAuth()}
 function authDone(j){ME=j.member||null;closeM();renderAuth();resumeAfterAuth()}
+function hasResume(){try{return !!sessionStorage.getItem('stb_resume')}catch(e){return false}}
+function welcome(){const m=getMember();if(!m)return;modal('<h2 id="mdT">가입을 환영합니다</h2><p style="margin-top:0">'+esc(m.name)+'님, 셀더북 회원이 되셨습니다. 이렇게 시작해 보세요.</p><ol class="welc"><li><b>종이책 출판</b><span>책 정보·인쇄 사양·파일 준비·최종 검토 네 단계로 신청합니다. 쓰는 동안 자동으로 저장됩니다.</span></li><li><b>AI 문체 점검</b><span>원고 몇 문단을 넣어 AI가 쓴 티가 나는 곳을 바로 확인합니다.</span></li><li><b>내 출판 현황</b><span>오른쪽 위 이름을 누르면 언제든 신청한 책의 진행 상황을 볼 수 있습니다.</span></li></ol><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:18px"><a class="btn p" href="#new-paper" data-close>종이책 출판 시작하기</a><a class="btn" href="#humantouch" data-close>AI 문체 점검 해 보기</a></div>')}
 /* 로그인이 필요한 순간에는 빨간 경고 대신 회원가입 창을 열고, 가입·로그인을 마치면 하던 일을 이어 준다 */
 function askJoin(msg,resume){try{sessionStorage.setItem('stb_resume',JSON.stringify(resume))}catch(e){}
   modal(AUTHF.join);const n=$('#jS1 .note');if(n){n.innerHTML=esc(msg)+' 이미 회원이시면 <button class="lnk" type="button" data-open="login" style="padding:0">로그인</button>해 주세요.';n.style.lineHeight='1.7'}}
@@ -1710,7 +1725,7 @@ document.addEventListener('click',e=>{const o=e.target.closest('[data-open]');if
   if(e.target.closest('[data-google]')){location.href='/api/auth/google?next='+encodeURIComponent(/^#[\w-]{0,40}$/.test(location.hash)?location.hash:'');return}
   if(e.target.closest('#gGo')){const n=$('#gName').value.trim(),er=$('#aErr2');
     if(!n){er.textContent='이름(필명)을 입력해 주세요.';return}if(!$('#gA1').checked||!$('#gA2').checked){er.textContent='필수 약관에 동의해 주세요.';return}
-    const b=$('#gGo');b.disabled=true;api('/auth/google/complete',{token:GJOIN,name:n,agree:true,marketing:$('#gA3').checked}).then(j=>{GJOIN='';authDone(j)}).catch(x=>{er.textContent=x.message;b.disabled=false});return}
+    const b=$('#gGo');b.disabled=true;api('/auth/google/complete',{token:GJOIN,name:n,agree:true,marketing:$('#gA3').checked}).then(j=>{GJOIN='';const r0=hasResume();authDone(j);if(!r0)welcome()}).catch(x=>{er.textContent=x.message;b.disabled=false});return}
   if(e.target.closest('#jGo')){const er=$('#aErr2'),f=joinCheck();er.className='err';er.textContent='';if(f.err){er.textContent=f.err;return}
     if(!API){signIn(f.n,f.em);return}
     if(EC.email===f.em.toLowerCase()&&EC.until>Date.now()){$('#jTo').textContent=f.em;joinStep(2);return}

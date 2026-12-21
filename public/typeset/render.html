@@ -371,10 +371,14 @@ function makeTypesetter(D) {
     }
   }
 
+  const MIN_PAGES = 50;                                               // 책등이 생기는 최소 면수(셀더북 인쇄 기준)
+  let minPad = 0;
   function pad() {
-    /* 총 면수는 짝수, 16쪽 배수(남는 면이 4면을 넘으면 8쪽, 그래도 넘으면 4쪽 배수) */
-    const n = pages.length; let target = n;
+    /* 총 면수는 짝수, 16쪽 배수(남는 면이 4면을 넘으면 8쪽, 그래도 넘으면 4쪽 배수). 50쪽보다 적으면 50쪽 이상이 되도록 뒤에 빈 면을 채운다 */
+    minPad = 0;
+    const n0 = pages.length, n = Math.max(n0, MIN_PAGES); let target = n;
     for (const u of [16, 8, 4]) { const t = Math.ceil(n / u) * u; if (t - n <= 4) { target = t; break; } target = Math.ceil(n / 4) * 4; }
+    if (n0 < MIN_PAGES) { target = Math.ceil(MIN_PAGES / 4) * 4; minPad = target - n0; }
     while (pages.length < target) newPage('blank');
   }
 
@@ -392,7 +396,7 @@ function makeTypesetter(D) {
     return tocPs;
   }
 
-  return { build, fillToc, tocEntries, folios, pad, pages, stats, params: { font: sp.font, lines, leadPt: lead / PT, margins: sp.m, areaWmm: areaW / MM, areaHmm: areaH / MM, accent, bleed }, areaH, areaW, lead };
+  return { build, fillToc, tocEntries, folios, pad, pages, stats, get minPad() { return minPad; }, params: { font: sp.font, lines, leadPt: lead / PT, margins: sp.m, areaWmm: areaW / MM, areaHmm: areaH / MM, accent, bleed }, areaH, areaW, lead };
 }
 
 /* 글꼴을 먼저 모두 불러온다: 구글 글꼴은 글자 묶음별로 나뉘어 있어, 쓰이는 글자를 한 번 그려야 받아 온다 */
@@ -483,6 +487,7 @@ function verify(T, S, blocks, D) {
   const src2 = blocks.map(b => b.t).join('\n');
   for (const [a, b] of pairs) { const na = src2.split(a).length - 1, nb = src2.split(b).length - 1; if (na !== nb) warn.push('원고의 ' + a + b + ' 짝이 맞지 않습니다 (' + a + ' ' + na + '개 / ' + b + ' ' + nb + '개)'); }
   const sp2 = (src2.match(/[“‘「『]\s/g) || []).length; if (sp2) warn.push('여는 따옴표 바로 뒤 공백 ' + sp2 + '곳');
+  if (T.minPad) warn.push('원고 분량이 적어 책등이 생기는 최소 면수(50쪽)에 맞추려고 뒤에 빈 면 ' + T.minPad + '쪽을 넣었습니다. 원고를 보충하면 빈 면이 줄어듭니다');
   return { checks, warn };
 }
 

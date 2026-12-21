@@ -538,10 +538,10 @@ async function cfRow(env, me, id) {
   if (!c || (c.member_id !== me.id && !isAdmin(env, me.email))) throw new HttpError(404, '컨펌 파일을 찾을 수 없습니다.');
   return c;
 }
-async function mailMember(env, memberId, subject, lines) {
+async function mailMember(env, memberId, subject, lines, link) {
   try {
     const m = await env.DB.prepare('SELECT name, email FROM members WHERE id = ?').bind(memberId).first(); if (!m) return;
-    const text = [m.name + '님, 안녕하세요. 셀더북 편집팀입니다.', '', ...lines, '', '확인하기: ' + SITE + '/#books', '', '셀더북 · OHK 편집팀'].join('\n');
+    const text = [m.name + '님, 안녕하세요. 셀더북 편집팀입니다.', '', ...lines, '', ...(link === null ? [] : ['확인하기: ' + SITE + (link || '/#books'), '']), '셀더북 · OHK 편집팀'].join('\n');
     const html = '<pre style="font-family:Apple SD Gothic Neo,Malgun Gothic,sans-serif;font-size:14px;line-height:1.75;white-space:pre-wrap">' + text.replace(/[&<>]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[ch])) + '</pre>';
     await env.EMAIL.send({ to: m.email, from: MAIL_FROM, subject, text, html });
   } catch (e) { console.error('mailMember', e); }
@@ -889,7 +889,7 @@ async function gxHandle(req, env, url) {
    결제가 끝나 돌아오면 저장한 금액과 토스가 넘겨준 금액이 같을 때만 승인 API를 부른다.
    TOSS_CLIENT_KEY(vars)가 토스 문서 공용 예제 키이면 공용 시크릿 키를 쓰고,
    그 밖에는 대시보드 Secret TOSS_SECRET_KEY를 쓴다. 두 키는 같은 세트여야 한다. */
-const PAY_PRICE = { basePages: 250, print: { bw: 7000, color: 9000 }, minQty: 10, maxQty: 99999, opt: { edit: 480000, cover: 100000, layout: 250000 } };
+const PAY_PRICE = { basePages: 250, minPages: 50, print: { bw: 7000, color: 9000 }, minQty: 10, maxQty: 99999, opt: { edit: 480000, cover: 100000, layout: 250000 } };
 const TOSS_DOCS = { ck: 'test_gck_docs_Ovk5rk1EwkEbP0W43n07xlzm', sk: 'test_gsk_docs_OaPz8L5KdmQXkzRz3y47BMw6' };
 const TOSS_API = 'https://api.tosspayments.com/v1/payments';
 const tossClientKey = env => env.TOSS_CLIENT_KEY || TOSS_DOCS.ck;
@@ -903,7 +903,10 @@ const BANKS = { 2: 'KDB산업', 3: 'IBK기업', 4: 'KB국민', 7: '수협', 11: 
 function quoteOf(s) {
   const color = s.color === 'color' || s.color === 'bw' ? s.color : null;
   const pages = Math.round(+s.pages), qty = Math.round(+s.qty);
-  if (!color || !(pages >= 24 && pages <= 800) || pages % 2 || !(qty >= PAY_PRICE.minQty && qty <= PAY_PRICE.maxQty))
+  if (color && pages > 0 && pages < PAY_PRICE.minPages) throw new HttpError(400, '면수는 ' + PAY_PRICE.minPages + '쪽 이상이어야 합니다. 그보다 얇으면 책등이 생기지 않습니다. 인쇄 사양에서 면수를 확인해 주세요.');
+  if (color && (pages > 800 || pages % 2)) throw new HttpError(400, '면수는 800쪽 이하의 짝수로 정해 주세요.');
+  if (color && !(qty >= PAY_PRICE.minQty && qty <= PAY_PRICE.maxQty)) throw new HttpError(400, '인쇄 부수는 ' + PAY_PRICE.minQty + '권부터 신청할 수 있습니다.');
+  if (!color || !(pages >= PAY_PRICE.minPages && pages <= 800) || pages % 2 || !(qty >= PAY_PRICE.minQty && qty <= PAY_PRICE.maxQty))
     throw new HttpError(400, '책 사양이 올바르지 않습니다. 신청 내용을 다시 확인해 주세요.');
   const unit = Math.ceil(PAY_PRICE.print[color] * pages / PAY_PRICE.basePages / 100) * 100;
   const opt = k => k === 'cover' ? PAY_PRICE.opt.cover : Math.ceil(PAY_PRICE.opt[k] * pages / PAY_PRICE.basePages / 1000) * 1000;
@@ -984,7 +987,30 @@ async function notifyPaid(env, orderId) {
     const html = '<pre style="font-family:Apple SD Gothic Neo,Malgun Gothic,sans-serif;font-size:14px;line-height:1.7;white-space:pre-wrap">' + text.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])) + '</pre>';
     if (s.proposalId && PROP_ID.test(s.proposalId)) await env.DB.prepare("UPDATE proposals SET status = 'ORDERED', order_id = ?, updated_at = ? WHERE id = ?").bind(o.order_id, Date.now(), s.proposalId).run();
     for (const to of adminSet(env)) await env.EMAIL.send({ to, from: MAIL_FROM, subject: '[셀더북 결제] ' + o.order_name + ' · ' + o.amount.toLocaleString('ko-KR') + '원', text, html });
+    await mailPaid(env, o, s);
   } catch (e) { console.error('notifyPaid', e); }
+}
+// 결제한 회원에게 보내는 접수·입금 안내 메일
+async function mailPaid(env, o, s) {
+  const won = n => Number(n || 0).toLocaleString('ko-KR') + '원';
+  let va = null; try { va = o.vbank ? JSON.parse(o.vbank) : null; } catch (e) { }
+  const wait = o.status === 'WAITING_FOR_DEPOSIT';
+  const pay = ['주문번호: ' + o.order_id, '주문명: ' + o.order_name, (wait ? '입금할 금액: ' : '결제 금액: ') + won(o.amount) + (o.vat ? ' (부가세 포함)' : ''), o.method ? '결제 수단: ' + o.method : '',
+    wait && va ? '입금 계좌: ' + (va.bank || '') + ' ' + (va.account || '') : '', wait && va && va.due ? '입금 기한: ' + String(va.due).slice(0, 16).replace('T', ' ') : '', !wait && o.receipt_url ? '영수증: ' + o.receipt_url : ''].filter(Boolean);
+  let subject, lines;
+  if (o.kind === 'publish') {
+    subject = wait ? '[셀더북] 입금 계좌를 안내해 드립니다 · 『' + s.title + '』' : '[셀더북] 출판 신청이 접수되었습니다 · 『' + s.title + '』';
+    lines = [wait ? '『' + s.title + '』 출판 신청의 입금 계좌를 안내해 드립니다. 기한 안에 입금하시면 결제가 끝나고 기본 검토를 시작합니다.' : '결제가 끝나 『' + s.title + '』 출판 신청이 접수되었습니다.', '', ...pay,
+      '사양: ' + (s.color === 'color' ? '4도 컬러' : '1도 흑백') + ' · ' + s.pages + '쪽 · ' + s.qty + '권', '',
+      '앞으로 이렇게 진행합니다.', '1. 셀더북 에디터가 원고를 읽고 기본 검토를 합니다.', '2. 편집팀이 인쇄용 표지·본문 파일을 만들어 올리면 컨펌을 요청하는 메일을 보내 드립니다.', '3. 파일을 컨펌하시면 인쇄를 시작하고, 판매가 시작되면 다시 알려 드립니다.'];
+  } else if (o.kind === 'service') {
+    subject = wait ? '[셀더북] 입금 계좌를 안내해 드립니다 · ' + (SVC[s.svc] || '편집 의뢰') : '[셀더북] 의뢰가 접수되었습니다 · ' + (SVC[s.svc] || '편집 의뢰');
+    lines = [wait ? '기한 안에 입금하시면 결제가 끝나고 의뢰가 접수됩니다.' : (SVC[s.svc] || '편집') + ' 의뢰가 접수되었습니다. 편집팀이 이 메일 주소로 연락드려 원고를 받은 뒤 일정을 안내해 드립니다.', '', ...pay];
+  } else if (o.kind === 'store') {
+    subject = wait ? '[셀더북] 입금 계좌를 안내해 드립니다 · 『' + s.title + '』 주문' : '[셀더북] 주문이 접수되었습니다 · 『' + s.title + '』';
+    lines = [wait ? '기한 안에 입금하시면 결제가 끝나고 주문이 접수됩니다.' : '『' + s.title + '』 ' + s.qty + '권 주문이 접수되었습니다. 인쇄해 받는 주소로 보내 드립니다.', '', ...pay];
+  } else return;
+  await mailMember(env, o.member_id, subject, lines, o.kind === 'publish' ? '/#progress' : o.kind === 'service' ? '/#requests' : null);
 }
 async function payConfirm(req, env, me) {
   if (!me) throw new HttpError(401, '로그인한 뒤 결제를 확인할 수 있습니다.');
@@ -1052,7 +1078,7 @@ async function syncBooks(env) {
       .bind(o.order_id, o.member_id, clean(s.title, 80) || '제목 없음', clean(s.author, 40) || '', price, pages, SIZE_NAMES[s.size] || 'A5', color, Math.max(0, Math.min(5, +s.tpl || 0)), s.own === false ? 0 : 1, 'MAKING', nowIso()).run();
   }
 }
-const bookOut = b => ({ id: b.id, title: b.title, author: b.author, price: b.price, pages: b.pages, size: b.size, color: b.color, tpl: b.tpl, own: !!b.own, status: b.status, locked: !!b.locked_at, cfPending: b.cf_pending || 0, cfCount: b.cf_count || 0 });
+const bookOut = b => ({ id: b.id, created: b.created_at, title: b.title, author: b.author, price: b.price, pages: b.pages, size: b.size, color: b.color, tpl: b.tpl, own: !!b.own, status: b.status, locked: !!b.locked_at, cfPending: b.cf_pending || 0, cfCount: b.cf_count || 0 });
 const CF_COLS = ", (SELECT COUNT(*) FROM confirms c WHERE c.book_id = b.id AND c.status = 'PENDING') AS cf_pending, (SELECT COUNT(*) FROM confirms c WHERE c.book_id = b.id) AS cf_count";
 async function myBooks(env, me) {
   if (!me) throw new HttpError(401, '로그인이 필요합니다.');
@@ -1154,10 +1180,36 @@ async function saveDraft(req, env, me) {
   await env.DB.prepare('DELETE FROM drafts WHERE member_id = ? AND draft_id NOT IN (SELECT draft_id FROM drafts WHERE member_id = ? ORDER BY updated_at DESC LIMIT ?)').bind(me.id, me.id, DRAFT_MAX).run();
   return json({ ok: true });
 }
+// 작성 중인 책의 원고 구조(읽어 낸 문단)를 R2에 맡겨, 다른 기기에서 이어 쓸 때 다시 불러온다
+const DRAFT_DOC_MAX = 8 * 1024 * 1024;
+const draftDocKey = (me, id) => 'drafts/' + me.id + '/' + id + '.json';
+const draftIdOk = id => /^[0-9a-zA-Z_-]{1,40}$/.test(id);
+async function draftDocPut(req, env, me, url) {
+  if (!me) throw new HttpError(401, '로그인이 필요합니다.');
+  needFiles(env);
+  const id = url.searchParams.get('id') || '', name = clean(url.searchParams.get('name') || '', 200);
+  if (!draftIdOk(id) || !name) throw new HttpError(400, '요청 형식이 올바르지 않습니다.');
+  const raw = await req.text();
+  if (raw.length > DRAFT_DOC_MAX) throw new HttpError(413, '원고가 너무 커서 보관하지 못했습니다.');
+  let b; try { b = JSON.parse(raw); } catch (e) { throw new HttpError(400, '요청 형식이 올바르지 않습니다.'); }
+  if (!Array.isArray(b.blocks) || !b.blocks.length) throw new HttpError(400, '원고 내용이 없습니다.');
+  await env.FILES.put(draftDocKey(me, id), JSON.stringify({ name, inferred: !!b.inferred, blocks: b.blocks }), { httpMetadata: { contentType: 'application/json' } });
+  return json({ ok: true });
+}
+async function draftDocGet(env, me, url) {
+  if (!me) throw new HttpError(401, '로그인이 필요합니다.');
+  needFiles(env);
+  const id = url.searchParams.get('id') || '';
+  if (!draftIdOk(id)) throw new HttpError(400, '요청 형식이 올바르지 않습니다.');
+  const obj = await env.FILES.get(draftDocKey(me, id));
+  if (!obj) throw new HttpError(404, '보관한 원고가 없습니다.');
+  return new Response(obj.body, { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+}
 async function deleteDraft(req, env, me) {
   if (!me) throw new HttpError(401, '로그인이 필요합니다.');
   const b = await readBody(req);
   await env.DB.prepare('DELETE FROM drafts WHERE member_id = ? AND draft_id = ?').bind(me.id, String(b.id || '')).run();
+  if (env.FILES && draftIdOk(String(b.id || ''))) try { await env.FILES.delete(draftDocKey(me, String(b.id))); } catch (e) { }
   return json({ ok: true });
 }
 
@@ -1196,6 +1248,8 @@ async function handleApi(req, env, url) {
   if (p === '/api/my/drafts' && method === 'GET') return listDrafts(env, me);
   if (p === '/api/my/drafts' && method === 'POST') return saveDraft(req, env, me);
   if (p === '/api/my/drafts/delete' && method === 'POST') return deleteDraft(req, env, me);
+  if (p === '/api/my/drafts/doc' && method === 'POST') return draftDocPut(req, env, me, url);
+  if (p === '/api/my/drafts/doc' && method === 'GET') return draftDocGet(env, me, url);
   if (p === '/api/my/books' && method === 'GET') return myBooks(env, me);
   if (p === '/api/my/store' && method === 'GET') return myStore(env, me);
   if (p === '/api/my/store' && method === 'POST') return saveStore(req, env, me);
