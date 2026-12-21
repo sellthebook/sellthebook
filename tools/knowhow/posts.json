@@ -430,5 +430,69 @@
    "book-royalties-2.jpg": "펼친 책 위에 올린 두 손과 만년필, 동전을 그린 종이 공예 그림",
    "book-royalties-3.jpg": "한옥과 서고 사이를 금빛 책장이 잇는 종이 공예 풍경"
   }
+ },
+ {
+  "slug": "sermon-book-publishing",
+  "md": "tools/knowhow/src/29_설교집.md",
+  "date": "2026-12-21",
+  "desc": "설교집 출판 순서와 성경 구절 허락, 성도 수로 배포 부수와 인쇄비를 계산하는 법을 담았습니다.",
+  "thumb": "sermon-book-publishing-1.jpg",
+  "imgs": [
+   "sermon-book-publishing-2.jpg",
+   "sermon-book-publishing-3.jpg"
+  ],
+  "alt": {
+   "sermon-book-publishing-1.jpg": "스테인드글라스 빛이 드는 예배당 강단에서 성경을 읽는 목회자 그림",
+   "sermon-book-publishing-2.jpg": "가름끈이 있는 빈 책을 펼쳐 든 두 손과 만년필 그림",
+   "sermon-book-publishing-3.jpg": "햇빛이 드는 교회 복도 탁자에 책들이 나란히 놓인 그림"
+  }
+ },
+ {
+  "slug": "class-anthology",
+  "md": "tools/knowhow/src/30_학급문집.md",
+  "date": "2026-12-21",
+  "desc": "학급 문집 만드는 순서를 기획부터 글 모으기, 동의서, 교정, 표지, 예산, 졸업식 역산 일정까지 정리했습니다.",
+  "thumb": "class-anthology-1.jpg",
+  "imgs": [
+   "class-anthology-2.jpg",
+   "class-anthology-3.jpg"
+  ],
+  "alt": {
+   "class-anthology-1.jpg": "교실 책상에 둘러앉아 그림과 글을 모으는 학생들과 선생님 색연필화",
+   "class-anthology-2.jpg": "무지개와 손잡은 아이들을 그린 그림을 두 손으로 든 장면",
+   "class-anthology-3.jpg": "봄꽃 핀 학교 마당 돌의자에 리본으로 묶은 책 더미 그림"
+  }
+ },
+ {
+  "slug": "memorial-book-making",
+  "md": "tools/knowhow/src/31_기념집.md",
+  "date": "2026-12-21",
+  "desc": "기념집 만들기, 편집위원 정하기부터 원고 모집 공지, 사진 설명, 표기 통일, 비용 분담, 행사일 일정까지 순서대로 정리했습니다.",
+  "thumb": "memorial-book-making-1.jpg",
+  "imgs": [
+   "memorial-book-making-2.jpg",
+   "memorial-book-making-3.jpg"
+  ],
+  "alt": {
+   "memorial-book-making-1.jpg": "창가 탁자에서 옛 사진첩을 보며 웃는 중년 동창들 판화풍 그림",
+   "memorial-book-making-2.jpg": "흑백 옛 사진과 원고 종이, 책갈피를 고르는 여러 손 그림",
+   "memorial-book-making-3.jpg": "밤하늘의 종이와 종이학이 꽃가지 위 책으로 모여드는 그림"
+  }
+ },
+ {
+  "slug": "booklet-printing-sole-source-contract",
+  "md": "tools/knowhow/src/32_기관책자.md",
+  "date": "2026-12-21",
+  "desc": "책자 제작을 수의계약으로 맡길 때 볼 금액 기준과 견적서 항목, 필요 서류, 검수·대금 지급 일정을 한 번에 정리했습니다.",
+  "thumb": "booklet-printing-sole-source-contract-1.jpg",
+  "imgs": [
+   "booklet-printing-sole-source-contract-2.jpg",
+   "booklet-printing-sole-source-contract-3.jpg"
+  ],
+  "alt": {
+   "booklet-printing-sole-source-contract-1.jpg": "도서관 서가 앞에서 책자를 함께 살펴보는 두 직원 페이퍼아트",
+   "booklet-printing-sole-source-contract-2.jpg": "색이 다른 책자 시안 세 권을 손에 든 페이퍼아트",
+   "booklet-printing-sole-source-contract-3.jpg": "관공서 건물로 이어지는 계단에 책자 묶음이 놓인 페이퍼아트"
+  }
  }
 ]
