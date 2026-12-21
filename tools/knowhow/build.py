@@ -7,6 +7,7 @@ public/knowhow/index.html(목록), public/knowhow/posts.json(메인 화면용 �
 본문 안 '@@IMG:파일명@@' 줄은 그 자리에 이미지를 넣는다(파일은 public/knowhow/<slug>/ 에 둔다).
 
 사용법: python3 tools/knowhow/build.py
+정책 점검(2026-12-21): 본문에 '모든 원고에 기본 검토 무료'나 '대형 서점 인세 10%' 같은 옛 정책 문장이 있으면 빌드를 멈춘다(POLICY).
 설명문(desc) 규칙(2026-12-19): 공백 포함 80자 이내, 핵심 키워드를 앞에, 이 글에서 무엇을 알 수 있는지 한두 문장 요약. 본문 첫 문단을 잘라 쓰지 않는다.
 posts.json 항목: {"slug","md","date","desc","thumb","imgs":[...], "alt":{파일명: 대체텍스트}}
   md    : 이 저장소 기준 원고 경로(tools/knowhow/src/…)
@@ -170,12 +171,25 @@ def page(p, title, body, faq, tags, brand, others):
 {FOOTER}</body></html>"""
 
 
+# 셀더북 정책과 어긋나는 표현이 칼럼에 들어가면 빌드를 멈춘다(2026-12-21)
+POLICY = [
+    (r'모든 원고[^.\n]{0,40}기본 검토|기본 검토[^.\n]{0,40}모든 원고|어떤 원고든 무료|원고는 모두 이 검토',
+     "휴먼터치 기본 검토는 '모든 원고 무료'가 아니라 출판을 신청한 원고에 1회 무료, 에디터가 고칠 곳과 방향을 제안하는 범위. 직접 고쳐 쓰는 작업은 유료 편집기획"),
+    (r'대형 서점[^.\n]{0,40}(?<![0-9])10\s?%',
+     '셀더북 대형 서점(교보문고·알라딘·예스24) 인세는 정가의 15%'),
+]
+
+
 def main():
     built = []
     for p in posts:
         if len(p['desc']) > 80:
             sys.exit(f"설명문 80자 초과: {p['slug']} ({len(p['desc'])}자)")
         md = open(os.path.join(ROOT, p['md']), encoding='utf-8-sig').read()
+        for pat, why in POLICY:
+            m = re.search(pat, md)
+            if m:
+                sys.exit(f"셀더북 정책과 다른 문장: {p['slug']} — '{m.group(0)}' ({why})")
         title, body, faq, tags, brand = parse(md, p['slug'], p.get('imgs', []), p.get('alt', {}))
         p['t'] = title; p['_parts'] = (body, faq, tags, brand)
         built.append(p)
