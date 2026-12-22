@@ -210,6 +210,11 @@ def main():
               open(os.path.join(PUB, 'knowhow', 'posts.json'), 'w', encoding='utf-8'), ensure_ascii=False)
     today = datetime.date.today().isoformat()
     urls = [(SITE + '/', '2026-12-08'), (SITE + '/knowhow/', max([p['date'] for p in built] + [today]))] + [(f'{SITE}/knowhow/{p["slug"]}/', p.get('updated', p['date'])) for p in built]
+    # tools/static_pages.py가 만든 주요 화면 정적 페이지(있을 때만)
+    for slug in ('humantouch', 'services', 'pricing', 'published', 'faq'):
+        fp = os.path.join(PUB, slug, 'index.html')
+        if os.path.exists(fp):
+            urls.insert(1, (f'{SITE}/{slug}/', datetime.date.fromtimestamp(os.path.getmtime(fp)).isoformat()))
     open(os.path.join(PUB, 'sitemap.xml'), 'w', encoding='utf-8').write(
         '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
         ''.join(f'  <url>\n    <loc>{u}</loc>\n    <lastmod>{d}</lastmod>\n  </url>\n' for u, d in urls) + '</urlset>\n')
