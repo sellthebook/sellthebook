@@ -936,6 +936,8 @@ function route(){
   if(r)r();counts();
 }
 addEventListener('hashchange',route);
+/* 검색용 정적 페이지의 로그인·회원가입 링크(/#login, /#join): 첫 화면을 열고 해당 창을 띄운다 */
+(function authHash(){const h=location.hash.slice(1);if(h!=='login'&&h!=='join')return;setTimeout(()=>{history.replaceState(null,'',location.pathname+'#home');route();if(!getMember())modal(AUTHF[h])},600)})();
 
 /* ---- 공통 ---- */
 function postList(arr,opt={}){if(!arr.length)return '<div class="empty">'+(opt.empty||'등록된 글이 없습니다.')+'</div>';
@@ -1720,8 +1722,6 @@ function resumeAfterAuth(){let r=null;try{r=JSON.parse(sessionStorage.getItem('s
   if(r.type==='buy'){if(r.path&&location.pathname!==r.path)return;let n=0;const tryOpen=()=>{const b=document.querySelector('[data-buy="'+r.id+'"]');if(b){b.click();return}if(++n<20)setTimeout(tryOpen,250)};
     if(r.hash&&location.hash!==r.hash)location.hash=r.hash;setTimeout(tryOpen,300)}}
 document.addEventListener('click',e=>{const o=e.target.closest('[data-open]');if(o){e.preventDefault();modal(AUTHF[o.dataset.open]);return}
-/* 검색용 정적 페이지의 로그인·회원가입 링크(/#login, /#join): 첫 화면을 열고 해당 창을 띄운다 */
-(function authHash(){const h=location.hash.slice(1);if(h!=='login'&&h!=='join')return;history.replaceState(null,'',location.pathname+'#home');route();setTimeout(()=>{if(!getMember())modal(AUTHF[h])},500)})();
   
   if(e.target.closest('[data-logout]')){if(API){api('/auth/logout',{}).catch(()=>{}).finally(()=>{ME=null;renderAuth()});return}try{localStorage.removeItem('stb_member')}catch(x){}renderAuth();return}
   if(e.target.closest('[data-google]')){location.href='/api/auth/google?next='+encodeURIComponent(/^#[\w-]{0,40}$/.test(location.hash)?location.hash:'');return}
