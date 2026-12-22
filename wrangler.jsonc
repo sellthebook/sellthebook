@@ -5,6 +5,7 @@
   "compatibility_date": "2026-12-01",
   // 조판 엔진(@cloudflare/puppeteer 사본)이 node:fs·node:path를 쓴다
   "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
   "assets": {
     "directory": "./public",
     "binding": "ASSETS"

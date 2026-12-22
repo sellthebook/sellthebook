@@ -1,4 +1,6 @@
 User-agent: *
 Allow: /
+Disallow: /api/
+Disallow: /typeset/
 
 Sitemap: https://sellthebook.net/sitemap.xml

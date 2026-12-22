@@ -154,7 +154,7 @@ def page(p, title, body, faq, tags, brand, others):
 <title>{e(title)} | 셀더북 출판 노하우</title>
 <meta name="description" content="{e(p['desc'])}"><meta name="keywords" content="{e(tags.replace(' ', ', '))}">
 <link rel="canonical" href="{url}"><meta property="og:type" content="article"><meta property="og:site_name" content="셀더북">
-<meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(p['desc'])}"><meta property="og:url" content="{url}">{f'<meta property="og:image" content="{img}">' if img else ''}
+<meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(p['desc'])}"><meta property="og:url" content="{url}"><meta name="twitter:card" content="summary_large_image">{f'<meta property="og:image" content="{img}">' if img else ''}
 <meta property="article:published_time" content="{p['date']}">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.css">
 <style>{CSS}</style>
@@ -202,7 +202,7 @@ def main():
                   f'<div><b>{e(p["t"])}</b><span>{e(p["desc"])}</span><br><time>{p["date"].replace("-", ".")}</time></div></a>' for p in built)
     open(os.path.join(PUB, 'knowhow', 'index.html'), 'w', encoding='utf-8').write(f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="icon" href="/favicon-96.png" type="image/png" sizes="96x96"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/site.webmanifest">
 <title>출판 노하우 | 셀더북</title><meta name="description" content="셀더북 편집팀이 원고 쓰기부터 편집, 디자인, 인쇄, 출간 뒤 홍보까지 책을 만들며 쌓은 노하우를 질문과 답으로 나눕니다.">
-<link rel="canonical" href="{SITE}/knowhow/"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.css"><style>{CSS}</style></head><body>
+<link rel="canonical" href="{SITE}/knowhow/"><meta property="og:type" content="website"><meta property="og:site_name" content="셀더북"><meta property="og:title" content="출판 노하우 | 셀더북"><meta property="og:description" content="셀더북 편집팀이 원고 쓰기부터 편집, 디자인, 인쇄, 출간 뒤 홍보까지 책을 만들며 쌓은 노하우를 질문과 답으로 나눕니다."><meta property="og:url" content="{SITE}/knowhow/"><meta property="og:locale" content="ko_KR"><meta property="og:image" content="{SITE}/og-image.png"><meta name="twitter:card" content="summary_large_image"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.css"><style>{CSS}</style></head><body>
 {HEADER}<main class="wrap"><div class="crumb"><a href="/">셀더북</a> › 출판 노하우</div><h1>출판 노하우</h1>
 <p>셀더북 편집팀이 원고 쓰기부터 편집, 디자인, 인쇄, 출간 뒤 홍보까지 책을 만들며 쌓은 노하우를 질문과 답으로 나눕니다.</p>
 <div class="list">{lst}</div></main>{FOOTER}</body></html>""")

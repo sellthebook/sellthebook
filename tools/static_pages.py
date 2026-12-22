@@ -67,6 +67,7 @@ EXTRACT = r"""(cfg) => {
     p.replaceWith(d);
   });
   if (cfg.slug === 'faq') { const t = v.querySelector('h2'); if (t) t.textContent = '자주 묻는 질문'; }
+  { const t = v.querySelector('h2.h1') || v.querySelector('h2'); if (t) { const n = document.createElement('h1'); [...t.attributes].forEach(a => n.setAttribute(a.name, a.value)); n.innerHTML = t.innerHTML; t.replaceWith(n); } }
   v.querySelectorAll('[hidden]').forEach(e => { if (!e.matches('.pane')) e.remove(); });
   v.querySelectorAll('[data-checker]').forEach(e => toLink(e, 'AI 문체 점검 해 보기', '/#humantouch'));
   v.querySelectorAll('form').forEach(e => toLink(e, '견적 계산기 열기', '/#pricing'));
@@ -115,7 +116,7 @@ def page_html(page, r):
     return f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">{icons}
 <title>{e(page['title'])}</title><meta name="description" content="{e(page['desc'])}"><link rel="canonical" href="{url}">
 <meta property="og:type" content="website"><meta property="og:site_name" content="셀더북"><meta property="og:title" content="{e(page['title'])}">
-<meta property="og:description" content="{e(page['desc'])}"><meta property="og:url" content="{url}"><meta property="og:locale" content="ko_KR">
+<meta property="og:description" content="{e(page['desc'])}"><meta property="og:url" content="{url}"><meta property="og:locale" content="ko_KR"><meta property="og:image" content="{SITE}/og-image.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="{SITE}/og-image.png">
 {r['links']}<style>{r['styles']}
 .static-crumb{{font-size:14px;color:var(--mute);margin:18px 0 0}}.static-crumb a{{color:inherit}}.static-page a.pubitem,.static-page a.pubitem *{{text-decoration:none;color:inherit}}.static-qa{{padding:18px 0;border-bottom:1px solid var(--line)}}.static-qa h3{{font-size:17px;margin:0 0 8px}}.static-qa .qa-a{{margin:0;color:var(--ink);line-height:1.75}}.static-qa .meta{{display:inline-block;margin-top:8px;font-size:13px;color:var(--mute)}}</style>
 <script type="application/ld+json">{ld(page, r['faq'])}</script></head>
