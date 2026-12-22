@@ -150,7 +150,7 @@ def page(p, title, body, faq, tags, brand, others):
               {"@type": "ListItem", "position": 3, "name": title, "item": url}]}]
     more = ''.join(f'<a href="/knowhow/{o["slug"]}/">{e(o["t"])}</a>' for o in others[:5])
     cover = f'<img src="/knowhow/{p["slug"]}/{e(p["thumb"])}" alt="{e(p.get("alt", {}).get(p["thumb"], title))}">' if p.get('thumb') else ''
-    return f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+    return f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="icon" href="/favicon-96.png" type="image/png" sizes="96x96"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/site.webmanifest">
 <title>{e(title)} | 셀더북 출판 노하우</title>
 <meta name="description" content="{e(p['desc'])}"><meta name="keywords" content="{e(tags.replace(' ', ', '))}">
 <link rel="canonical" href="{url}"><meta property="og:type" content="article"><meta property="og:site_name" content="셀더북">
@@ -200,7 +200,7 @@ def main():
         open(os.path.join(d, 'index.html'), 'w', encoding='utf-8').write(page(p, p['t'], *p['_parts'], others))
     lst = ''.join(f'<a href="/knowhow/{p["slug"]}/">' + (f'<img src="/knowhow/{p["slug"]}/{e(p["thumb"])}" alt="" loading="lazy">' if p.get('thumb') else '') +
                   f'<div><b>{e(p["t"])}</b><span>{e(p["desc"])}</span><br><time>{p["date"].replace("-", ".")}</time></div></a>' for p in built)
-    open(os.path.join(PUB, 'knowhow', 'index.html'), 'w', encoding='utf-8').write(f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+    open(os.path.join(PUB, 'knowhow', 'index.html'), 'w', encoding='utf-8').write(f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="icon" href="/favicon-96.png" type="image/png" sizes="96x96"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/site.webmanifest">
 <title>출판 노하우 | 셀더북</title><meta name="description" content="셀더북 편집팀이 원고 쓰기부터 편집, 디자인, 인쇄, 출간 뒤 홍보까지 책을 만들며 쌓은 노하우를 질문과 답으로 나눕니다.">
 <link rel="canonical" href="{SITE}/knowhow/"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.css"><style>{CSS}</style></head><body>
 {HEADER}<main class="wrap"><div class="crumb"><a href="/">셀더북</a> › 출판 노하우</div><h1>출판 노하우</h1>
