@@ -494,5 +494,69 @@
    "booklet-printing-sole-source-contract-2.jpg": "색이 다른 책자 시안 세 권을 손에 든 페이퍼아트",
    "booklet-printing-sole-source-contract-3.jpg": "관공서 건물로 이어지는 계단에 책자 묶음이 놓인 페이퍼아트"
   }
+ },
+ {
+  "slug": "testimony-book-publishing",
+  "md": "tools/knowhow/src/33_간증집.md",
+  "date": "2026-12-22",
+  "desc": "간증집 출판, 여러 성도의 간증을 모을 때 실명·가족 이야기 동의와 녹취 정리, 창립 기념 일정까지 정리했습니다.",
+  "thumb": "testimony-book-publishing-1.jpg",
+  "imgs": [
+   "testimony-book-publishing-2.jpg",
+   "testimony-book-publishing-3.jpg"
+  ],
+  "alt": {
+   "testimony-book-publishing-1.jpg": "창가 탁자에서 어르신의 간증을 듣고 받아 적는 두 사람 색연필화",
+   "testimony-book-publishing-2.jpg": "책상 위 원고 묶음을 함께 정리하는 두 사람의 손 그림",
+   "testimony-book-publishing-3.jpg": "돌 창틀 위 펼친 책에서 꽃잎과 빛이 피어오르는 그림"
+  }
+ },
+ {
+  "slug": "welfare-center-memoir-class-book",
+  "md": "tools/knowhow/src/34_자서전교실.md",
+  "date": "2026-12-22",
+  "desc": "복지관 자서전 교실 작품을 합본과 낱권 가운데 어떻게 낼지, 원고 받기·동의·큰 글자·일정·예산 순서로 정리했습니다.",
+  "thumb": "welfare-center-memoir-class-book-1.jpg",
+  "imgs": [
+   "welfare-center-memoir-class-book-2.jpg",
+   "welfare-center-memoir-class-book-3.jpg"
+  ],
+  "alt": {
+   "welfare-center-memoir-class-book-1.jpg": "복지관 교실에서 책을 함께 읽으며 웃는 어르신들과 강사 수채화",
+   "welfare-center-memoir-class-book-2.jpg": "녹음기와 안경 옆에 펼친 빈 책에 손을 얹은 어르신 그림",
+   "welfare-center-memoir-class-book-3.jpg": "봄꽃 보이는 창턱에 나란히 선 자서전 문집과 낱권들 그림"
+  }
+ },
+ {
+  "slug": "one-person-publisher",
+  "md": "tools/knowhow/src/35_1인출판사.md",
+  "date": "2026-12-22",
+  "desc": "1인 출판사, 자택으로 신고되는지는 시·군·구마다 다릅니다. 신고 서류와 사업자등록, 창업비용을 정리했습니다.",
+  "thumb": "one-person-publisher-1.jpg",
+  "imgs": [
+   "one-person-publisher-2.jpg",
+   "one-person-publisher-3.jpg"
+  ],
+  "alt": {
+   "one-person-publisher-1.jpg": "작은 출판 사무실 서가에 책을 꽂는 남성 유화",
+   "one-person-publisher-2.jpg": "신고 서류와 만년필 옆에서 도장을 집어 드는 손 유화",
+   "one-person-publisher-3.jpg": "저녁 골목 모퉁이에 불 켜진 작은 출판사 건물 유화"
+  }
+ },
+ {
+  "slug": "where-to-sell-ebooks",
+  "md": "tools/knowhow/src/36_전자책판매.md",
+  "date": "2026-12-22",
+  "desc": "전자책 판매 사이트를 서점, 구독형 서비스, PDF 직접 판매로 나눠 개인 입점 여부와 정산 방식, ISBN을 정리했습니다.",
+  "thumb": "where-to-sell-ebooks-1.jpg",
+  "imgs": [
+   "where-to-sell-ebooks-2.jpg",
+   "where-to-sell-ebooks-3.jpg"
+  ],
+  "alt": {
+   "where-to-sell-ebooks-1.jpg": "색면으로 나뉜 카페에서 태블릿으로 전자책을 읽는 여성 그림",
+   "where-to-sell-ebooks-2.jpg": "전자책 단말기를 든 두 손과 빨간 종이책, 펜 그림",
+   "where-to-sell-ebooks-3.jpg": "펼친 책에서 태블릿과 헤드폰이 빛줄기를 타고 퍼지는 그림"
+  }
  }
 ]
