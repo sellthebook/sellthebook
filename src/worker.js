@@ -24,6 +24,7 @@ const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS images_owner ON images(owner_type, owner_id)`,
   `CREATE TABLE IF NOT EXISTS resets(token_hash TEXT PRIMARY KEY, member_id INTEGER NOT NULL, expires_at INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS ai_usage(id INTEGER PRIMARY KEY AUTOINCREMENT, member_id INTEGER NOT NULL, kind TEXT NOT NULL, created_at INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS rl(k TEXT PRIMARY KEY, n INTEGER NOT NULL, win INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS email_codes(email TEXT PRIMARY KEY, code_hash TEXT NOT NULL, expires_at INTEGER NOT NULL, tries INTEGER NOT NULL DEFAULT 0, sent_at INTEGER NOT NULL, sends INTEGER NOT NULL DEFAULT 1, window_at INTEGER NOT NULL, vtoken_hash TEXT, verified_until INTEGER)`,
   `CREATE TABLE IF NOT EXISTS chat_usage(k TEXT NOT NULL, day TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY(k, day))`,
   `CREATE TABLE IF NOT EXISTS g_pending(token_hash TEXT PRIMARY KEY, sub TEXT NOT NULL, email TEXT NOT NULL, name TEXT NOT NULL, expires_at INTEGER NOT NULL)`,
@@ -1281,17 +1282,78 @@ async function handleApi(req, env, url) {
   throw new HttpError(404, '찾을 수 없는 주소입니다.');
 }
 
+/* ── 보안: 방화벽 규칙·속도 제한·보안 헤더 (2026-12-22) ──────────────────────────
+   정적 파일(화면·칼럼·이미지)은 Cloudflare가 워커 앞에서 바로 내보내므로 검색 로봇의 수집에는 관여하지 않는다.
+   여기 규칙은 워커까지 오는 요청(API, 없는 주소)에만 적용된다. */
+const SEC_HEADERS = {
+  'strict-transport-security': 'max-age=31536000; includeSubDomains',
+  'x-content-type-options': 'nosniff',
+  'referrer-policy': 'strict-origin-when-cross-origin',
+  'permissions-policy': 'camera=(), microphone=(), geolocation=(), usb=()',
+  'x-frame-options': 'SAMEORIGIN',
+  'content-security-policy': "frame-ancestors 'self'; object-src 'none'; base-uri 'self'; upgrade-insecure-requests",
+};
+function withSec(res) {
+  const r = new Response(res.body, res);
+  for (const [k, v] of Object.entries(SEC_HEADERS)) if (!r.headers.has(k)) r.headers.set(k, v);
+  return r;
+}
+// 스캐너·공격 도구가 두드리는 경로와 패턴(OWASP CRS의 대표 범주: 경로 탐색, 민감 파일, 관리 도구, 스크립트 삽입, SQL 삽입)
+const WAF_PATH = /(?:^|\/)\.(?:env|git|svn|hg|htaccess|htpasswd|ds_store|aws|ssh)(?:\/|$)|\/wp-(?:admin|login|content|includes|config)|xmlrpc\.php|phpmyadmin|\/cgi-bin\/|\.(?:php\d?|asp|aspx|jsp|cgi|sql|bak|old|swp)$|\/vendor\/phpunit|\/(?:actuator|server-status|solr|boaform|HNAP1)\b/i;
+const WAF_ANY = /(?:\.\.\/|\.\.%2f|%2e%2e|\/etc\/passwd|\/proc\/self|<script|%3cscript|javascript:|union(?:\s|%20|\+)+select|;\s*drop\s+table|sleep\(\s*\d|benchmark\()/i;
+function waf(req, url) {
+  if (!['GET', 'HEAD', 'POST', 'OPTIONS'].includes(req.method)) return 405;
+  if (url.href.length > 4096) return 414;
+  let path = url.pathname, raw = url.pathname + url.search;
+  try { raw = decodeURIComponent(raw); } catch (e) { }
+  if (WAF_PATH.test(path) || WAF_ANY.test(raw)) return 403;
+  const len = +(req.headers.get('content-length') || 0);
+  const upload = /^\/api\/(?:admin\/confirms\/upload|confirms\/\d+\/attach)$/.test(path);
+  if (len > (upload ? 100 : 12) * 1024 * 1024) return 413;
+  return 0;
+}
+// 속도 제한: 고정 창(window) 계수. D1에 키별로 센다.
+async function rate(env, key, max, winMs) {
+  const now = Date.now(), win = Math.floor(now / winMs) * winMs;
+  const row = await env.DB.prepare('INSERT INTO rl(k, n, win) VALUES (?, 1, ?) ON CONFLICT(k) DO UPDATE SET n = CASE WHEN rl.win = excluded.win THEN rl.n + 1 ELSE 1 END, win = excluded.win RETURNING n')
+    .bind(key, win).first();
+  if (row && row.n > max) throw new HttpError(429, '요청이 너무 많습니다. 잠시 뒤에 다시 시도해 주세요.');
+}
+const RL_RULES = [
+  // [경로, 기준(ip|member|email), 횟수, 창(ms)]
+  ['/api/auth/login', 'ip', 20, 600e3], ['/api/auth/login', 'email', 8, 600e3],
+  ['/api/auth/signup', 'ip', 10, 3600e3], ['/api/auth/forgot', 'ip', 10, 3600e3], ['/api/auth/reset', 'ip', 20, 3600e3],
+  ['/api/auth/google/complete', 'ip', 20, 600e3], ['/api/pay/order', 'ip', 40, 3600e3], ['/api/typeset', 'ip', 60, 3600e3],
+  ['/api/typeset/cover', 'ip', 30, 3600e3], ['/api/cover/design', 'ip', 30, 3600e3], ['/api/my/drafts/doc', 'ip', 60, 3600e3],
+];
+async function rateGuard(req, env, url) {
+  if (req.method !== 'POST' || url.pathname === '/api/pay/webhook' || url.pathname.startsWith('/api/gx/')) return;
+  const ip = req.headers.get('cf-connecting-ip') || 'local';
+  // 자동 저장(/api/my/drafts)은 입력할 때마다 보내므로 전체 한도에서 뺀다
+  if (url.pathname !== '/api/my/drafts') await rate(env, 'all:' + ip, 600, 600e3);
+  for (const [p, by, max, win] of RL_RULES) {
+    if (url.pathname !== p) continue;
+    if (by === 'ip') await rate(env, p + ':' + ip, max, win);
+    else if (by === 'email') {
+      let em = ''; try { em = String((await req.clone().json()).email || '').toLowerCase().slice(0, 120); } catch (e) { }
+      if (em) await rate(env, p + ':e:' + em, max, win);
+    }
+  }
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
+    const blocked = waf(req, url);
+    if (blocked) return withSec(new Response(blocked === 403 ? 'Forbidden' : 'Request rejected', { status: blocked, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } }));
     // 공개 서점 sellthebook.net/@주소 는 같은 화면(index.html)을 내보내고 화면에서 서점을 그린다
-    if (/^\/(?:@|%40)[a-z0-9-]{3,30}\/?$/i.test(url.pathname)) return env.ASSETS.fetch(new Request(new URL('/', url), req));
-    if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
-    try { return await handleApi(req, env, url); }
+    if (/^\/(?:@|%40)[a-z0-9-]{3,30}\/?$/i.test(url.pathname)) return withSec(await env.ASSETS.fetch(new Request(new URL('/', url), req)));
+    if (!url.pathname.startsWith('/api/')) return withSec(await env.ASSETS.fetch(req));
+    try { await ensureSchema(env.DB); await rateGuard(req, env, url); return withSec(await handleApi(req, env, url)); }
     catch (e) {
-      if (e instanceof HttpError) return json({ error: e.message }, e.status);
+      if (e instanceof HttpError) return withSec(json({ error: e.message }, e.status));
       console.error(e);
-      return json({ error: '요청을 처리하지 못했습니다. 잠시 뒤 다시 시도해 주세요.' }, 500);
+      return withSec(json({ error: '요청을 처리하지 못했습니다. 잠시 뒤 다시 시도해 주세요.' }, 500));
     }
   }
 };
