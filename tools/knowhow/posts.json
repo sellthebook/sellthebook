@@ -558,5 +558,69 @@
    "where-to-sell-ebooks-2.jpg": "전자책 단말기를 든 두 손과 빨간 종이책, 펜 그림",
    "where-to-sell-ebooks-3.jpg": "펼친 책에서 태블릿과 헤드폰이 빛줄기를 타고 퍼지는 그림"
   }
+ },
+ {
+  "slug": "book-writing-software",
+  "md": "tools/knowhow/src/37_책쓰기프로그램.md",
+  "date": "2026-12-23",
+  "desc": "책 쓰기 프로그램, 한글·워드·구글 문서·글쓰기 앱을 비교하고 출판용 원고 양식과 제출 파일 형식을 정리했습니다.",
+  "thumb": "book-writing-software-1.jpg",
+  "imgs": [
+   "book-writing-software-2.jpg",
+   "book-writing-software-3.jpg"
+  ],
+  "alt": {
+   "book-writing-software-1.jpg": "창가 책상에서 노트북으로 원고를 쓰는 여성 그림",
+   "book-writing-software-2.jpg": "흩날리는 원고 종이가 아치를 지나 책 더미로 정리되는 그림",
+   "book-writing-software-3.jpg": "인쇄한 원고 묶음을 들고 노트북 옆 책을 보는 손 그림"
+  }
+ },
+ {
+  "slug": "manuscript-submission",
+  "md": "tools/knowhow/src/38_원고투고.md",
+  "date": "2026-12-23",
+  "desc": "원고 투고, 출판사마다 받는 방법과 검토 기간이 다릅니다. 출간기획서 항목과 투고 메일 쓰는 법을 정리했습니다.",
+  "thumb": "manuscript-submission-1.jpg",
+  "imgs": [
+   "manuscript-submission-2.jpg",
+   "manuscript-submission-3.jpg"
+  ],
+  "alt": {
+   "manuscript-submission-1.jpg": "산이 보이는 서재 책상에서 원고와 봉투를 정리하는 남성 그림",
+   "manuscript-submission-2.jpg": "원고 묶음과 파란 봉투, 만년필을 챙기는 손 그림",
+   "manuscript-submission-3.jpg": "저녁 강가 정자 위로 날개 단 편지 봉투가 날아가는 그림"
+  }
+ },
+ {
+  "slug": "book-promotion",
+  "md": "tools/knowhow/src/39_출간홍보.md",
+  "date": "2026-12-23",
+  "desc": "책 홍보, 출간 직후 서점 상세 페이지와 보도자료, 판매 링크부터 블로그·SNS와 북토크까지 순서대로 정리했습니다.",
+  "thumb": "book-promotion-1.jpg",
+  "imgs": [
+   "book-promotion-2.jpg",
+   "book-promotion-3.jpg"
+  ],
+  "alt": {
+   "book-promotion-1.jpg": "서점 매대에 새 책을 진열하는 여성 색연필화",
+   "book-promotion-2.jpg": "새 책과 보도자료 봉투, 펜과 스마트폰을 둔 손 그림",
+   "book-promotion-3.jpg": "저녁 동네 서점에서 열린 작은 북토크 그림"
+  }
+ },
+ {
+  "slug": "hardcover-book-making",
+  "md": "tools/knowhow/src/40_양장본.md",
+  "date": "2026-12-23",
+  "desc": "하드커버 책 제작, 양장 표지는 판지·홈·접어 넣는 여분을 더해 무선제본보다 크게 만듭니다. A5 예시로 계산했습니다.",
+  "thumb": "hardcover-book-making-1.jpg",
+  "imgs": [
+   "hardcover-book-making-2.jpg",
+   "hardcover-book-making-3.jpg"
+  ],
+  "alt": {
+   "hardcover-book-making-1.jpg": "제본 공방에서 파란 천 표지를 판지에 싸는 남성 펜화",
+   "hardcover-book-making-2.jpg": "가름끈 달린 양장본 면지를 펼쳐 보는 손 펜화",
+   "hardcover-book-making-3.jpg": "돌 받침 위에 나란히 선 파란색과 붉은색 양장본 그림"
+  }
  }
 ]
