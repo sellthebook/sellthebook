@@ -670,5 +670,21 @@
    "case-study-book-making-2.jpg": "녹음기와 메모지, 사진 옆에서 자료를 정리하는 손 수채화",
    "case-study-book-making-3.jpg": "흩어진 자료 폴더가 리본을 따라 한 권의 책으로 모이는 그림"
   }
+ },
+ {
+  "slug": "ebook-publishing-cost",
+  "md": "tools/knowhow/src/43_전자책비용.md",
+  "date": "2026-12-24",
+  "desc": "전자책 출판 비용, EPUB 변환·표지·교정·ISBN·판매 수수료 다섯 항목과 직접 만들 때와 맡길 때의 차이를 정리했습니다.",
+  "thumb": "ebook-publishing-cost-1.jpg",
+  "imgs": [
+   "ebook-publishing-cost-2.jpg",
+   "ebook-publishing-cost-3.jpg"
+  ],
+  "alt": {
+   "ebook-publishing-cost-1.jpg": "창가 책상에서 태블릿으로 전자책을 읽는 남성 그림",
+   "ebook-publishing-cost-2.jpg": "태블릿을 든 두 손과 책 위에 세운 스마트폰 그림",
+   "ebook-publishing-cost-3.jpg": "펼친 책에서 빛줄기가 태블릿으로 이어지는 그림"
+  }
  }
 ]
