@@ -622,5 +622,53 @@
    "hardcover-book-making-2.jpg": "가름끈 달린 양장본 면지를 펼쳐 보는 손 펜화",
    "hardcover-book-making-3.jpg": "돌 받침 위에 나란히 선 파란색과 붉은색 양장본 그림"
   }
+ },
+ {
+  "slug": "book-flap-design",
+  "md": "tools/knowhow/src/41_책날개.md",
+  "date": "2026-12-24",
+  "desc": "책 날개 디자인, 앞날개에는 저자 소개와 사진을, 뒷날개에는 추천사와 카피를 넣습니다. 쓰는 순서와 배치를 정리했습니다.",
+  "thumb": "book-flap-design-1.jpg",
+  "imgs": [
+   "book-flap-design-2.jpg",
+   "book-flap-design-3.jpg"
+  ],
+  "alt": {
+   "book-flap-design-1.jpg": "창가 책상에서 책날개를 펼쳐 보는 여성 페이퍼아트",
+   "book-flap-design-2.jpg": "표지 날개를 안쪽으로 접어 넣는 두 손 페이퍼아트",
+   "book-flap-design-3.jpg": "붉은 날개를 펼친 책이 흰 책을 감싸는 페이퍼아트"
+  }
+ },
+ {
+  "slug": "free-book-cover-design-tools",
+  "md": "tools/knowhow/src/42_무료표지도구.md",
+  "date": "2026-12-24",
+  "desc": "책 표지 디자인 무료 도구로 만든 표지, 판매용 책에 써도 되는지와 유료 요소·글꼴·RGB 색 방식 점검법을 정리했습니다.",
+  "thumb": "free-book-cover-design-tools-1.jpg",
+  "imgs": [
+   "free-book-cover-design-tools-2.jpg",
+   "free-book-cover-design-tools-3.jpg"
+  ],
+  "alt": {
+   "free-book-cover-design-tools-1.jpg": "모니터 앞에서 인쇄한 표지 색을 견주어 보는 여성 그림",
+   "free-book-cover-design-tools-2.jpg": "CMYK 색 견본 카드를 든 손과 루페, 빈 책 그림",
+   "free-book-cover-design-tools-3.jpg": "겹친 색 원이 렌즈를 지나 책으로 모이는 그림"
+  }
+ },
+ {
+  "slug": "case-study-book-making",
+  "md": "tools/knowhow/src/44_사례집.md",
+  "date": "2026-12-24",
+  "desc": "사례집 제작을 맡은 기관 담당자를 위해 사례마다 같은 질문지로 취재하고 배경·과정·성과·소감으로 쓰는 법을 정리했습니다.",
+  "thumb": "case-study-book-making-1.jpg",
+  "imgs": [
+   "case-study-book-making-2.jpg",
+   "case-study-book-making-3.jpg"
+  ],
+  "alt": {
+   "case-study-book-making-1.jpg": "공방에서 마주 앉아 사례 인터뷰를 하는 두 사람 수채화",
+   "case-study-book-making-2.jpg": "녹음기와 메모지, 사진 옆에서 자료를 정리하는 손 수채화",
+   "case-study-book-making-3.jpg": "흩어진 자료 폴더가 리본을 따라 한 권의 책으로 모이는 그림"
+  }
  }
 ]
