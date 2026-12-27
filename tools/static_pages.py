@@ -124,6 +124,24 @@ def page_html(page, r):
 """
 
 
+def page_404(r):
+    icons = ('<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/favicon.svg" type="image/svg+xml">'
+             '<link rel="apple-touch-icon" href="/apple-touch-icon.png">')
+    links = ''.join(f'<li><a href="{h}">{t}</a></li>' for h, t in [
+        ('/', '셀더북 홈'), ('/knowhow/', '출판 노하우'), ('/humantouch/', '휴먼터치'), ('/services/', '편집·디자인'),
+        ('/pricing/', '견적·요금'), ('/published/', '출간도서 안내'), ('/faq/', '자주 묻는 질문')])
+    main = ('<section class="band"><div class="wrap" style="padding:72px 0 96px">'
+            '<h1>찾으시는 페이지가 없습니다</h1>'
+            '<p style="margin:14px 0 26px;line-height:1.75">주소가 바뀌었거나 없는 페이지입니다. 아래에서 원하시는 곳으로 이동해 주세요.</p>'
+            f'<ul class="nf-links">{links}</ul></div></section>')
+    return f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">{icons}
+<title>페이지를 찾을 수 없습니다 | 셀더북</title><meta name="robots" content="noindex">
+{r['links']}<style>{r['styles']}
+.nf-links{{list-style:none;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:10px}}.nf-links a{{display:inline-block;padding:10px 16px;border:1px solid var(--line);border-radius:999px;color:var(--ink);text-decoration:none}}</style></head>
+<body class="static-page">{r['sym']}{r['header']}<main>{main}</main>{r['footer']}</body></html>
+"""
+
+
 async def run():
     from playwright.async_api import async_playwright
     class Quiet(http.server.SimpleHTTPRequestHandler):
@@ -148,6 +166,9 @@ async def run():
                 open(os.path.join(out, 'index.html'), 'w', encoding='utf-8').write(page_html(page, r))
                 print(page['slug'], len(r['main']), 'bytes main', len(r['faq']), 'faq')
                 await pg.close()
+                last = r
+            open(os.path.join(PUB, '404.html'), 'w', encoding='utf-8').write(page_404(last))
+            print('404.html written')
             await b.close()
     finally:
         srv.shutdown()

@@ -773,7 +773,7 @@ try{const q=new URLSearchParams(location.search),rt=q.get('reset'),gj=q.get('gjo
   const py=q.get('pay');if(py==='ok'||py==='fail'){PAYQ={pay:py};['paymentKey','orderId','amount','code','message'].forEach(k=>{const v=q.get(k);if(v)PAYQ[k]=v.slice(0,300)})}
   if(rt||gj||ge||py)history.replaceState(null,'',location.pathname+location.hash)}catch(e){}
 async function api(path,body){const o=body===undefined?{credentials:'same-origin'}:{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify(body)};
-  let r;try{r=await fetch('/api'+path,o)}catch(e){throw new Error('서버에 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요.')}
+  let r;try{r=await fetch('/api/'+String(path).replace(/^\//,''),o)}catch(e){throw new Error('서버에 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요.')}
   let j=null;try{j=await r.json()}catch(e){}if(r.status===401&&ME&&!/^\/auth\//.test(path))idleOut();if(!r.ok)throw new Error((j&&j.error)||'요청을 처리하지 못했습니다. 잠시 뒤 다시 시도해 주세요.');return j}
 /* 자동 로그아웃: 2시간 동안 아무 조작이 없으면 로그아웃한다(서버도 2시간·최대 24시간으로 세션을 끝낸다).
    여러 창을 쓰면 마지막 조작 시각을 함께 본다. 조작 중에는 10분마다 서버에 알려 세션을 이어 간다 */
@@ -970,7 +970,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-req]');if(
     const done=()=>{const o=S.get('orders',[]);o.unshift({t:t+' · '+bk,s:'OHK 편집팀',d:today(),st:'견적 문의'});S.set('orders',o);closeM();location.hash='requests'};
     if(!API){done();return}
     if(!getMember()){er.textContent='로그인한 뒤 문의할 수 있습니다.';return}
-    $('#oGo').disabled=true;api('/inquiries',{category:'기타',title:t+' 견적 문의 · '+bk.slice(0,40),body:'도서 제목·분량: '+bk+'\n희망 완료일: '+(due||'미정')+'\n요청 사항: '+(msg||'없음')}).then(done).catch(x=>{er.textContent=x.message;$('#oGo').disabled=false})})});
+    $('#oGo').disabled=true;api('inquiries',{category:'기타',title:t+' 견적 문의 · '+bk.slice(0,40),body:'도서 제목·분량: '+bk+'\n희망 완료일: '+(due||'미정')+'\n요청 사항: '+(msg||'없음')}).then(done).catch(x=>{er.textContent=x.message;$('#oGo').disabled=false})})});
 /* 편집·디자인 단독 의뢰: 면수로 금액을 계산하고 바로 결제한다 (표지 디자인은 정액) */
 function svcOpen(k,t){const cover=k==='cover';
   modal('<h2 id="mdT">'+esc(t)+'</h2><p class="muted" style="margin:0">OHK 편집팀 · '+(cover?'앞·뒤표지·책등 정액':'250쪽 기준가를 원고 면수에 비례해 계산')+'</p><form onsubmit="return false"><label class="f" for="oTitle">도서 제목</label><input id="oTitle" maxlength="80" placeholder="예: 나의 첫 번째 책">'+(cover?'':'<label class="f" for="oPages">원고 면수 <small class="note">책으로 만들었을 때의 예상 쪽수</small></label><input id="oPages" type="number" min="24" max="800" step="1" inputmode="numeric" placeholder="예: 220">')+'<label class="f" for="oDue">희망 완료일</label><input id="oDue" type="date"><label class="f" for="oMsg">요청 사항</label><textarea id="oMsg" rows="3"></textarea><dl class="paysum" id="oSum"></dl><p class="err" id="oErr" role="alert"></p><button class="btn p" type="button" id="oGo" style="width:100%">'+(API?'결제하고 신청':'신청하기')+'</button><p class="note" style="margin-bottom:0">'+(cover?'':'실제 원고 분량이 입력한 면수와 크게 다르면 편집팀이 차액을 안내합니다. ')+'결제 후 편집팀이 가입하신 이메일로 연락드려 원고를 받은 뒤 편집일정을 별도로 안내해드립니다.</p></form>');
@@ -984,7 +984,7 @@ function svcOpen(k,t){const cover=k==='cover';
     if(!API){const o=S.get('orders',[]);o.unshift({t:t+' · '+title,s:'OHK 편집팀',d:today()});S.set('orders',o);closeM();location.hash='requests';return}
     if(!getMember()){askJoin('결제하고 신청하려면 셀더북 회원가입이 필요합니다. 가입을 마치면 지금 쓰신 내용 그대로 이어서 결제할 수 있습니다.',{type:'svc',hash:location.hash,req});return}
     const b=$('#oGo');b.disabled=true;let o;
-    try{o=await api('/pay/order',{spec:{kind:'service',svc:k,title,pages:req.pages,due:req.due,msg:req.msg}})}catch(x){er.textContent=x.message;b.disabled=false;return}
+    try{o=await api('pay/order',{spec:{kind:'service',svc:k,title,pages:req.pages,due:req.due,msg:req.msg}})}catch(x){er.textContent=x.message;b.disabled=false;return}
     payOpen(o,{kind:'service',req})})}
 
 /* ---- 요금 계산 ---- */
@@ -1153,7 +1153,7 @@ document.addEventListener('click',async e=>{const pk=e.target.closest('[data-aip
   if(withTs&&!bl){er.textContent=W.doc?'조판하려면 원고 파일(.docx·.hwpx)을 다시 선택해 주세요.':'원고 파일을 먼저 올려 주세요.';return}
   const refs=AIREF.filter(Boolean);AIBUSY=true;btn.disabled=true;wzRender();
   $('#aiOut').innerHTML='<div class="aiload">'+(refs.length?'벤치마크 표지 '+refs.length+'장과 ':'')+'원고를 분석해 앞표지 시안 A·B·C를 그리고 있습니다. 1분쯤 걸립니다.</div>';
-  const pCover=api('/cover/design',{refs:refs.map(r=>r.url),palette:refs.flatMap(r=>r.pal).slice(0,6),title:W.title,sub:W.sub,author:W.author,genre:W.cat,size:W.size,memo:$('#aiMemo').value.trim(),excerpt:bl?docExcerpt(bl):''})
+  const pCover=api('cover/design',{refs:refs.map(r=>r.url),palette:refs.flatMap(r=>r.pal).slice(0,6),title:W.title,sub:W.sub,author:W.author,genre:W.cat,size:W.size,memo:$('#aiMemo').value.trim(),excerpt:bl?docExcerpt(bl):''})
     .then(async j=>{for(const v of j.variants)if(v.art&&!/^data:image\/svg/.test(v.art)){try{v.art=(await toJpeg(v.art,720,.86)).url}catch(x){}}AIRES=j;W.aiv=null;W.tplOk=false});
   const pTs=withTs&&tsStale()?tsRun():Promise.resolve();
   const [rc,rt]=await Promise.allSettled([pCover,pTs]);AIBUSY=false;btn.disabled=false;
@@ -1219,7 +1219,7 @@ let DOCREST='';
 function docStore(name,bl){if(!API||!getMember()||!bl||!bl.length)return;if(!W.id)autoSave(true,true);const id=W.id;if(!id)return;DOCREST=id+'|'+W.doc;
   fetch('/api/my/drafts/doc?id='+encodeURIComponent(id)+'&name='+encodeURIComponent(name),{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({blocks:bl,inferred:!!bl.inferred})}).catch(()=>{})}
 function docRestore(){if(!API||!getMember()||!W.id||!W.doc||docBlocks()||!/\.(docx|hwpx)\b/i.test(W.doc))return;const key=W.id+'|'+W.doc;if(DOCREST===key)return;DOCREST=key;
-  api('/my/drafts/doc?id='+encodeURIComponent(W.id)).then(j=>{if(!j||!Array.isArray(j.blocks)||!W.doc||!W.doc.startsWith(j.name))return;const bl=j.blocks;bl.inferred=!!j.inferred;DOC={name:j.name,chunks:[],i:0,blocks:bl};docNote()}).catch(()=>{})}
+  api('my/drafts/doc?id='+encodeURIComponent(W.id)).then(j=>{if(!j||!Array.isArray(j.blocks)||!W.doc||!W.doc.startsWith(j.name))return;const bl=j.blocks;bl.inferred=!!j.inferred;DOC={name:j.name,chunks:[],i:0,blocks:bl};docNote()}).catch(()=>{})}
 const tsSig=()=>[W.size,W.color,W.title,W.sub,W.author,W.doc].join('|');
 const tsStale=()=>!W.tset||W.tset.sig!==tsSig();
 const docBlocks=()=>DOC.blocks&&DOC.name&&W.doc&&W.doc.startsWith(DOC.name)&&DOC.blocks.length?DOC.blocks:null;
@@ -1228,7 +1228,7 @@ async function tsRun(){const er=$('#tsErr');if(er)er.textContent='';const bl=doc
   if(!W.title||!W.author)throw new Error('책 정보 단계에서 제목과 저자를 먼저 입력해 주세요.');
   if(!API)throw new Error('내지 자동 조판은 정식 사이트(sellthebook.net)에서 로그인한 뒤 이용할 수 있습니다.');
   TSBUSY=true;tsDraw();
-  try{const j=await api('/typeset',{id:W.pid,title:W.title,sub:W.sub,author:W.author,size:W.size,color:W.color,accent:W.aiv&&W.aiv.accent||'',blocks:bl});
+  try{const j=await api('typeset',{id:W.pid,title:W.title,sub:W.sub,author:W.author,size:W.size,color:W.color,accent:W.aiv&&W.aiv.accent||'',blocks:bl});
     W.pid=j.id;W.tset={id:j.id,sig:tsSig(),pages:j.pages,lines:j.params&&j.params.lines,structure:j.structure,warnings:j.warnings||[],stats:j.stats};TSPV=j.previews||[];
     const before=W.pages,m0=calc({...W,price:0}).min;W.pages=j.pages;const m=calc({...W,price:0}).min;let msg='';if(W.price<m||(W.price<=m0&&m!==m0)){W.price=m;msg=' 면수가 바뀌어 정가를 최저 정가 '+won(m)+'으로 맞췄습니다.'}
     W.tset.note=(before!==j.pages?'면수를 조판 결과에 맞춰 '+before+'쪽에서 '+j.pages+'쪽으로 바꿨습니다.':'')+msg;autoSave(true)}
@@ -1237,7 +1237,7 @@ function tsDraw(){const o=$('#tsOut'),go=$('#tsGo');if(!o)return;
   if(TSBUSY){o.innerHTML='<div class="aiload">원고를 조판하고 있습니다. 판형에 맞춰 행을 나누고 차례·쪽번호를 넣은 뒤 검증합니다. 30초쯤 걸립니다.</div>';if(go)go.hidden=true;return}
   const t=W.tset;if(go){go.hidden=false;go.textContent=t?'내지 다시 조판하기':'내지 조판안 만들기'}
   if(!t){o.innerHTML='';return}
-  if(t.id&&!TSPV&&API){TSPV=[];api('/typeset/'+t.id).then(j=>{TSPV=j.previews||[];tsDraw();rvDraw()}).catch(()=>{})}
+  if(t.id&&!TSPV&&API){TSPV=[];api('typeset/'+t.id).then(j=>{TSPV=j.previews||[];tsDraw();rvDraw()}).catch(()=>{})}
   const st=t.structure||{},stale=tsStale();
   o.innerHTML='<div class="tsres"><b>내지 조판안 · '+t.pages+'쪽</b> <span class="note" style="margin:0">'+(st.parts?'부 '+st.parts+' · ':'')+'꼭지 '+(st.chaps||0)+' · 한 면 '+(t.lines||20)+'행 · 차례·쪽번호 포함 · 검증 통과</span>'+
     (stale?'<p class="err" style="margin:8px 0 0">판형이나 책 정보, 원고가 바뀌었습니다. 내지를 다시 조판해 주세요.</p>':'')+(t.note?'<p class="note" style="margin:8px 0 0">'+esc(t.note)+'</p>':'')+
@@ -1346,8 +1346,8 @@ function tossSdk(){if(window.TossPayments)return Promise.resolve();if(tossP)retu
   tossP=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://js.tosspayments.com/v2/standard';s.onload=ok;s.onerror=()=>{tossP=null;no(new Error('결제 화면을 불러오지 못했습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.'))};document.head.appendChild(s)});return tossP}
 const payMsg=x=>x&&x.code==='USER_CANCEL'?'결제를 마치지 않았습니다. 준비되면 다시 결제하기를 눌러 주세요.':(x&&x.message)||'결제를 시작하지 못했습니다. 잠시 뒤 다시 시도해 주세요.';
 async function payStart(){const b=$('#bNext'),er=$('#wzErr');er.textContent='';b.disabled=true;let o;
-  try{if(W.cvMode==='free'){const v=W.aiv||tplVariant(W.tpl),j=await api('/typeset/cover',{id:W.pid,variant:{...v,tpl:W.aiv?null:W.tpl}});W.pid=j.id}
-    o=await api('/pay/order',{spec:{title:W.title,author:W.author,color:W.color,pages:W.pages,qty:calc(W).k.qty,touch:W.touch,cvMode:W.cvMode,msMode:W.msMode,size:W.size,cover:W.cover,wing:W.wing,isbn:W.isbn,price:calc(W).price,own:W.own,ext:W.ext&&W.isbn,ebook:W.ebook,tpl:W.tpl,proposalId:W.pid||''}})}
+  try{if(W.cvMode==='free'){const v=W.aiv||tplVariant(W.tpl),j=await api('typeset/cover',{id:W.pid,variant:{...v,tpl:W.aiv?null:W.tpl}});W.pid=j.id}
+    o=await api('pay/order',{spec:{title:W.title,author:W.author,color:W.color,pages:W.pages,qty:calc(W).k.qty,touch:W.touch,cvMode:W.cvMode,msMode:W.msMode,size:W.size,cover:W.cover,wing:W.wing,isbn:W.isbn,price:calc(W).price,own:W.own,ext:W.ext&&W.isbn,ebook:W.ebook,tpl:W.tpl,proposalId:W.pid||''}})}
   catch(x){er.textContent=x.message;b.disabled=false;return}
   b.disabled=false;payOpen(o,{kind:'publish',w:{...W}})}
 async function payOpen(o,pend){S.set('pay_pending',{...pend,orderId:o.orderId,at:Date.now()});
@@ -1368,7 +1368,7 @@ function payReturn(q){
   if(q.pay==='fail'){const back=payRestore();location.hash=back?'new-paper':'progress';
     modal('<h2 id="mdT">결제가 완료되지 않았습니다</h2><p>'+esc(q.code==='PAY_PROCESS_CANCELED'||q.code==='USER_CANCEL'?'결제를 취소하셨습니다.':q.message||'결제 중 문제가 생겼습니다.')+'</p><p class="note">'+(back?'작성하신 신청 내용은 그대로 남아 있습니다. 마지막 단계에서 확인 항목에 다시 동의하고 결제하시면 됩니다.':'출판 신청을 처음부터 다시 진행해 주세요.')+'</p>');return}
   if(!sto)location.hash=rev?'books':svc?'requests':'progress';modal('<h2 id="mdT">결제를 확인하고 있습니다</h2><p class="note">창을 닫지 말고 잠시 기다려 주세요.</p>');
-  api('/pay/confirm',{paymentKey:q.paymentKey,orderId:q.orderId,amount:+q.amount}).then(j=>{const o=j.order,p=S.get('pay_pending',null);
+  api('pay/confirm',{paymentKey:q.paymentKey,orderId:q.orderId,amount:+q.amount}).then(j=>{const o=j.order,p=S.get('pay_pending',null);
     if(p&&p.orderId===o.orderId){if(p.kind==='store'||p.kind==='revise'){}else if(p.kind==='service'){const od=S.get('orders',[]);od.unshift({t:p.req.t+' · '+p.req.title,s:'OHK 편집팀',d:today(),pay:{id:o.orderId,amount:o.amount,status:o.status}});S.set('orders',od)}else applyDone(p.w,o);S.set('pay_pending',null);route()}
     const wait=o.status==='WAITING_FOR_DEPOSIT',va=o.vbank;
     modal('<h2 id="mdT">'+(wait?'입금 계좌를 안내해 드립니다':'결제가 끝났습니다')+'</h2><dl class="paysum"><dt>주문번호</dt><dd>'+esc(o.orderId)+'</dd><dt>'+(wait?'입금할 금액':'결제 금액')+'</dt><dd>'+won(o.amount)+'</dd>'+(o.method?'<dt>결제 수단</dt><dd>'+esc(o.method)+'</dd>':'')+(wait&&va?'<dt>입금 계좌</dt><dd>'+esc(va.bank)+' '+esc(va.account)+'</dd>'+(va.due?'<dt>입금 기한</dt><dd>'+esc(va.due.slice(0,16).replace('T',' '))+'</dd>':''):'')+'</dl><p>'+(rev?(wait?'기한 안에 입금하시면 결제가 끝나고 수정 요청이 접수됩니다.':'수정 작업비 결제가 끝나 수정 요청이 편집팀에 접수되었습니다. 고친 파일을 다음 차수 컨펌 파일로 올리면 이메일로 알려 드립니다.'):sto?(wait?'기한 안에 입금하시면 결제가 끝나고 주문이 접수됩니다.':'주문이 접수되었습니다. 셀더북이 인쇄해 받는 주소로 보내 드립니다. 진행 상황은 연락처로 안내합니다.'):svc?(wait?'기한 안에 입금하시면 결제가 끝나고 의뢰가 접수됩니다.':'의뢰가 성공적으로 접수되었습니다. 편집팀이 가입하신 이메일로 연락드려 원고를 받은 뒤 편집일정을 별도로 안내해드릴 예정입니다. 감사합니다.'):wait?'기한 안에 입금하시면 결제가 끝나고 기본 검토를 시작합니다.':'출판 신청이 접수되었습니다. 에디터의 기본 검토가 시작되면 이메일과 내 출판 현황으로 알려 드립니다.')+'</p>'+(o.receipt?'<p class="note"><a href="'+esc(o.receipt)+'" target="_blank" rel="noopener">결제 영수증 보기</a></p>':'')+'<button class="btn p" type="button" style="width:100%" data-close>확인</button>')})
@@ -1384,9 +1384,9 @@ const draftsLocal=()=>S.get('drafts',[]);
 function draftPutLocal(d){S.set('drafts',[d,...draftsLocal().filter(x=>x.id!==d.id)].slice(0,30))}
 function draftPush(d,leaving){if(!API||!getMember())return;let data=d,s=JSON.stringify(d);if(s.length>900000){data={...d,aiv:null};s=JSON.stringify(data)}
   const body=JSON.stringify({id:String(d.id),data});try{fetch('/api/my/drafts',{method:'POST',credentials:'same-origin',keepalive:!!leaving&&body.length<60000,headers:{'content-type':'application/json'},body}).catch(()=>{})}catch(e){}}
-function draftDel(id){S.set('drafts',draftsLocal().filter(x=>x.id!==id));if(API&&getMember())api('/my/drafts/delete',{id:String(id)}).catch(()=>{})}
+function draftDel(id){S.set('drafts',draftsLocal().filter(x=>x.id!==id));if(API&&getMember())api('my/drafts/delete',{id:String(id)}).catch(()=>{})}
 function draftsSync(){if(!API||!getMember())return Promise.resolve(draftsLocal());
-  return api('/my/drafts').then(j=>{const m=new Map(draftsLocal().map(x=>[String(x.id),x])),srv=new Map();
+  return api('my/drafts').then(j=>{const m=new Map(draftsLocal().map(x=>[String(x.id),x])),srv=new Map();
     j.drafts.forEach(s=>{srv.set(String(s.id),s.data.ts||0);const l=m.get(String(s.id));if(!l||(s.data.ts||0)>(l.ts||0))m.set(String(s.id),{...blank(),...s.data,id:+s.id})});
     const a=[...m.values()].sort((x,y)=>(y.ts||0)-(x.ts||0)).slice(0,30);S.set('drafts',a);
     a.forEach(x=>{if((x.ts||0)>(srv.get(String(x.id))||0))draftPush(x)});counts();return a}).catch(()=>draftsLocal())}
@@ -1432,7 +1432,7 @@ document.addEventListener('click',e=>{const x=e.target.closest('[data-pub]');if(
 function renderBooks(){const el=$('#bookList');if(!API||!getMember())return;const adm=getMember().admin;
   $('#bkLead').textContent=adm?'편집팀 화면입니다. 인쇄 파일이 확정된 책을 판매 시작으로 바꾸면 저자의 내 서점에 진열됩니다.':'출판 신청 결제가 끝난 책입니다. 편집팀이 인쇄 파일을 확정하면 \'판매 중\'으로 바뀌고, 그때부터 내 서점에 진열됩니다.';
   el.innerHTML='<p class="note">불러오는 중입니다.</p>';
-  (adm?api('/admin/books').then(j=>j.books):loadMine(true).then(()=>SRV.books.map(b=>({id:+b.id,title:b.t,author:b.a,price:b.price,pages:b.pages,size:b.size,status:b.status,locked:b.locked,cfPending:b.cfPending,cfCount:b.cfCount})))).then(bs=>{
+  (adm?api('admin/books').then(j=>j.books):loadMine(true).then(()=>SRV.books.map(b=>({id:+b.id,title:b.t,author:b.a,price:b.price,pages:b.pages,size:b.size,status:b.status,locked:b.locked,cfPending:b.cfPending,cfCount:b.cfCount})))).then(bs=>{
     if(!bs.length){el.innerHTML='<div class="empty">아직 출간된 책이 없습니다.<br><a class="btn p" href="#new-paper" style="margin-top:14px">첫 책 출판하기</a></div>';return}
     el.innerHTML='<table class="stack"><thead><tr><th>도서</th><th>사양</th><th>정가</th>'+(adm?'<th>저자 계정</th>':'')+'<th>상태</th><th>최종 파일 컨펌</th>'+(adm?'<th></th>':'')+'</tr></thead><tbody>'+bs.map(b=>'<tr><td>'+esc(b.title)+(b.author?' <small class="note">'+esc(b.author)+'</small>':'')+'</td><td>'+esc(b.size)+' · '+b.pages+'쪽</td><td class="n">'+won(b.price)+'</td>'+(adm?'<td><small>'+esc(b.member)+'</small></td>':'')+'<td><span class="badge'+(b.status==='ON_SALE'?'':' w')+'">'+esc(BKST[b.status]||b.status)+'</span></td><td>'+cfCell(b,adm)+'</td>'+(adm?'<td class="n">'+(b.proposalId?'<button class="btn" type="button" data-prop="'+esc(b.proposalId)+'">조판·표지</button> ':'')+(b.status==='ON_SALE'?'<button class="btn" type="button" data-bst="STOPPED" data-bid="'+b.id+'">판매 중지</button>':'<button class="btn p" type="button" data-bst="ON_SALE" data-bid="'+b.id+'">판매 시작</button>')+'</td>':'')+'</tr>').join('')+'</tbody></table><p class="err" id="bkErr" role="alert"></p>'})
   .catch(x=>{el.innerHTML='<p class="err">'+esc(x.message)+'</p>'})}
@@ -1447,7 +1447,7 @@ const fmtT=t=>{if(!t)return '';const d=new Date(t);return d.getFullYear()+'.'+St
 const fmtMB=n=>n>=1048576?(n/1048576).toFixed(1)+'MB':Math.max(1,Math.round(n/1024))+'KB';
 let CFB=null;
 async function cfOpen(id){const adm=!!(getMember()&&getMember().admin);modal('<h2 id="mdT">최종 파일 컨펌</h2><p class="note">불러오는 중입니다.</p>');
-  let j;try{j=await api('/confirms?book='+id)}catch(x){modal('<h2 id="mdT">최종 파일 컨펌</h2><p class="err">'+esc(x.message)+'</p>');return}
+  let j;try{j=await api('confirms?book='+id)}catch(x){modal('<h2 id="mdT">최종 파일 컨펌</h2><p class="err">'+esc(x.message)+'</p>');return}
   CFB=j;const bk=j.book,free=j.freeRounds;
   const part=k=>{const it=j.items.filter(x=>x.kind===k).sort((a,b)=>b.round-a.round),cur=it[0];
     let h='<div class="cfk"><h3>'+CFK[k]+'</h3>';
@@ -1471,14 +1471,14 @@ document.addEventListener('click',async e=>{
   const o=e.target.closest('[data-cf]');if(o){cfOpen(o.dataset.cf);return}
   const ok=e.target.closest('[data-cfok]');if(ok){const id=ok.dataset.cfok,er=$('[data-cferr="'+id+'"]');er.textContent='';
     if(!$('[data-cfagree="'+id+'"]').checked){er.textContent='컨펌 뒤 변경·취소가 제한된다는 안내를 확인하고 체크해 주세요.';return}
-    ok.disabled=true;try{await api('/confirms/'+id+'/decide',{action:'confirm',agree:true});SRV.books=null;await cfOpen(CFB.book.id);if(location.hash==='#books')renderBooks()}catch(x){ok.disabled=false;er.textContent=x.message}return}
+    ok.disabled=true;try{await api('confirms/'+id+'/decide',{action:'confirm',agree:true});SRV.books=null;await cfOpen(CFB.book.id);if(location.hash==='#books')renderBooks()}catch(x){ok.disabled=false;er.textContent=x.message}return}
   const rv=e.target.closest('[data-cfrev]');if(rv){const id=rv.dataset.cfrev,er=$('[data-cfrerr="'+id+'"]'),note=$('[data-cfnote="'+id+'"]').value.trim(),f=$('[data-cffile="'+id+'"]').files[0];er.textContent='';
     if(!note&&!f){er.textContent='수정할 내용을 적거나 고친 파일을 첨부해 주세요.';return}
     if(f&&f.size>95*1048576){er.textContent='첨부 파일이 95MB를 넘습니다.';return}
     rv.disabled=true;const lb=rv.textContent;
     try{if(f){rv.textContent='파일 올리는 중…';const r=await fetch('/api/confirms/'+id+'/attach?name='+encodeURIComponent(f.name),{method:'POST',credentials:'same-origin',headers:{'x-stb-upload':'1','content-type':f.type||'application/octet-stream'},body:f});if(!r.ok)throw new Error((await r.json().catch(()=>({}))).error||'파일을 올리지 못했습니다.')}
-      if(rv.dataset.paid==='1'){const ord=await api('/pay/order',{spec:{kind:'revise',confirmId:+id,note}});rv.textContent=lb;rv.disabled=false;payOpen(ord,{kind:'revise'});return}
-      await api('/confirms/'+id+'/decide',{action:'revise',note});SRV.books=null;await cfOpen(CFB.book.id);if(location.hash==='#books')renderBooks()}
+      if(rv.dataset.paid==='1'){const ord=await api('pay/order',{spec:{kind:'revise',confirmId:+id,note}});rv.textContent=lb;rv.disabled=false;payOpen(ord,{kind:'revise'});return}
+      await api('confirms/'+id+'/decide',{action:'revise',note});SRV.books=null;await cfOpen(CFB.book.id);if(location.hash==='#books')renderBooks()}
     catch(x){rv.disabled=false;rv.textContent=lb;er.textContent=x.message}return}
   const up=e.target.closest('[data-cfup]');if(up){const k=up.dataset.cfup,f=$('[data-cfupf="'+k+'"]').files[0],note=$('[data-cfupn="'+k+'"]').value.trim(),er=$('[data-cfuperr="'+k+'"]');er.textContent='';
     if(!f){er.textContent='올릴 파일을 골라 주세요.';return}if(f.size>95*1048576){er.textContent='95MB 이하 파일만 올릴 수 있습니다.';return}
@@ -1487,17 +1487,17 @@ document.addEventListener('click',async e=>{
       const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'파일을 올리지 못했습니다.');await cfOpen(CFB.book.id);if(location.hash==='#books')renderBooks()}
     catch(x){up.disabled=false;up.textContent=lb;er.textContent=x.message}return}
   const pg=e.target.closest('[data-cfpurge]');if(pg){if(!confirm('이 책의 컨펌 파일과 첨부 파일을 저장소에서 지웁니다. 되돌릴 수 없습니다. 계속할까요?'))return;pg.disabled=true;
-    try{const j=await api('/admin/confirms/purge',{book:+pg.dataset.cfpurge});await cfOpen(CFB.book.id)}catch(x){pg.disabled=false;alert(x.message)}}
+    try{const j=await api('admin/confirms/purge',{book:+pg.dataset.cfpurge});await cfOpen(CFB.book.id)}catch(x){pg.disabled=false;alert(x.message)}}
 });
 /* 편집팀: 결제된 책의 조판안·표지 시안 확인과 인쇄용 내지 조판본(RGB) 내려받기 */
 document.addEventListener('click',e=>{const b=e.target.closest('[data-prop]');if(!b)return;const id=b.dataset.prop;b.disabled=true;
-  api('/admin/proposal/'+id).then(p=>{b.disabled=false;const sp=p.spec||{},sz=sp.size||sizeOf('sin'),cv=p.cover,rp=p.report;
+  api('admin/proposal/'+id).then(p=>{b.disabled=false;const sp=p.spec||{},sz=sp.size||sizeOf('sin'),cv=p.cover,rp=p.report;
     modal('<h2 id="mdT">'+esc(p.title||'조판안')+'</h2><p class="note" style="margin-top:0">'+esc(p.member)+' · 주문 '+esc(p.orderId||'-')+' · '+esc(sz.w+'×'+sz.h)+'mm'+(p.pages?' · '+p.pages+'쪽':'')+'</p>'+
       (cv?'<div style="max-width:240px">'+coverSVG(cv,{title:sp.title||p.title,sub:sp.sub,author:sp.author},sz.h/sz.w)+'</div><p class="note">표지: '+esc(cv.name||('템플릿 '+'ABCDEF'[cv.tpl||0]))+' · 배경 '+esc(cv.bg)+' · 글자 '+esc(cv.ink)+' · 강조 '+esc(cv.accent)+' · '+esc(cv.font)+(cv.copy?' · 카피 「'+esc(cv.copy)+'」':'')+(cv.fonts?' · 인디자인 재현용 추천 서체: '+esc(cv.fonts):'')+(cv.art&&/^data:image\/svg/.test(cv.art)?' · <a download="cover-art.svg" href="'+cv.art+'">그림 SVG 받기</a>':'')+'</p>':'<p class="note">표지 시안 없음</p>')+
       (rp?'<div class="tspv">'+(p.previews||[]).map(x=>'<img src="'+x.src+'" alt="'+x.n+'쪽">').join('')+'</div><ul class="note">'+rp.checks.map(c=>'<li>'+(c.ok?'통과':'실패')+' · '+esc(c.msg)+'</li>').join('')+(rp.warnings||[]).map(w=>'<li>원고 확인 · '+esc(w)+'</li>').join('')+'</ul><a class="btn p" href="/api/admin/proposal/'+esc(id)+'/pdf">내지 조판본 PDF 받기</a><p class="note">RGB 조판본입니다. 인쇄 입고 전 CMYK·K100 변환과 최종 검수 프로토콜을 거쳐 주세요. 만드는 데 20~40초 걸립니다.</p>':''))})
   .catch(x=>{b.disabled=false;const er=$('#bkErr');if(er)er.textContent=x.message})});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-bst]');if(!b)return;b.disabled=true;
-  api('/admin/books/status',{id:+b.dataset.bid,status:b.dataset.bst}).then(()=>{SRV.books=null;PUB=null;renderBooks()}).catch(x=>{b.disabled=false;const er=$('#bkErr');if(er)er.textContent=x.message})});
+  api('admin/books/status',{id:+b.dataset.bid,status:b.dataset.bst}).then(()=>{SRV.books=null;PUB=null;renderBooks()}).catch(x=>{b.disabled=false;const er=$('#bkErr');if(er)er.textContent=x.message})});
 
 /* ---- 내 서점 ---- */
 const SCOL=['#017cb7','#111111','#14524b','#8a5a44'],MINQ=10;
@@ -1507,7 +1507,7 @@ let SRV={books:null,store:null,orders:null},PUB=null;
 const BKST={MAKING:'편집팀 확인 중',ON_SALE:'판매 중',STOPPED:'판매 중지'};
 const srvBook=b=>({id:String(b.id),created:b.created,t:b.title,a:b.author,price:b.price,pages:b.pages,size:b.size,tpl:b.tpl,own:b.own,status:b.status,locked:b.locked,cfPending:b.cfPending,cfCount:b.cfCount});
 function loadMine(force){if(!API||!getMember())return Promise.resolve();if(SRV.books&&!force)return Promise.resolve();
-  return Promise.all([api('/my/books'),api('/my/store'),api('/my/store-orders')]).then(([b,s,o])=>{SRV={books:b.books.map(srvBook),store:s.store?{...s.store,shelf:s.store.shelf.map(String)}:null,orders:o.orders}})}
+  return Promise.all([api('my/books'),api('my/store'),api('my/store-orders')]).then(([b,s,o])=>{SRV={books:b.books.map(srvBook),store:s.store?{...s.store,shelf:s.store.shelf.map(String)}:null,orders:o.orders}})}
 const getStore=()=>API?({slug:'',name:'',intro:'',color:0,shelf:[],...(SRV.store||{})}):({slug:'',name:'',intro:'',color:0,shelf:['demo'],...S.get('store',{})});
 const myBooks=()=>{if(API)return SRV.books||[];const b=S.get('reviews',[]).filter(x=>x.k==='종이책'&&x.price&&x.id);return b.length?b:[DEMO]};
 const coverBg=b=>{const g=TPL[b.tpl]||TPL[0];return 'linear-gradient(160deg,'+g[0]+','+g[1]+')'};
@@ -1541,13 +1541,13 @@ $('#stSave').addEventListener('click',()=>{const s=getStore(),slug=$('#stSlug').
   const[m,k]=slugMsg(slug);if(k!=='ok'){er.textContent=slug?m:'서점 주소를 정해 주세요.';return}if(!name){er.textContent='서점 이름을 입력해 주세요.';return}
   const c=document.querySelector('input[name=stc]:checked');s.slug=slug;s.name=name;s.intro=$('#stIntro').value.trim();s.color=c?+c.value:0;
   s.shelf=$$('#stBooks [data-shelf]:checked').map(x=>x.dataset.shelf);
-  if(API){const b=$('#stSave');b.disabled=true;api('/my/store',{slug:s.slug,name:s.name,intro:s.intro,color:s.color,shelf:s.shelf.map(Number)}).then(j=>{SRV.store={...j.store,shelf:j.store.shelf.map(String)};PUB=null;er.textContent='';renderMyStore();stUpdate(true)}).catch(x=>{er.textContent=x.message;b.disabled=false});return}
+  if(API){const b=$('#stSave');b.disabled=true;api('my/store',{slug:s.slug,name:s.name,intro:s.intro,color:s.color,shelf:s.shelf.map(Number)}).then(j=>{SRV.store={...j.store,shelf:j.store.shelf.map(String)};PUB=null;er.textContent='';renderMyStore();stUpdate(true)}).catch(x=>{er.textContent=x.message;b.disabled=false});return}
   S.set('store',s);er.textContent='';stUpdate(true)});
 $('#stCopy').addEventListener('click',async()=>{const s=getStore(),b=$('#stCopy');if(!s.slug){$('#stErr').textContent='서점 주소를 먼저 저장해 주세요.';return}try{await navigator.clipboard.writeText('https://sellthebook.net/@'+s.slug);b.textContent='복사됨'}catch(e){b.textContent='복사 실패'}setTimeout(()=>b.textContent='주소 복사',1500)});
 function renderStore(){
   if(API){const slug=PUBSLUG||getStore().slug;
     if(!slug&&getMember()&&!SRV.books){loadMine().then(renderStore).catch(()=>{});return}
-    if(slug&&(!PUB||PUB.store.slug!==slug)){$('#stShelf').innerHTML='<div class="empty" style="grid-column:1/-1">불러오는 중입니다.</div>';api('/store/'+slug).then(j=>{PUB=j;renderStore()}).catch(x=>{$('#stHead').innerHTML='<div class="wrap"><div><h2 class="h1" style="margin:0">'+esc(x.message)+'</h2></div><a class="btn" href="/">셀더북 홈</a></div>';$('#stShelf').innerHTML=''});return}}
+    if(slug&&(!PUB||PUB.store.slug!==slug)){$('#stShelf').innerHTML='<div class="empty" style="grid-column:1/-1">불러오는 중입니다.</div>';api('store/'+slug).then(j=>{PUB=j;renderStore()}).catch(x=>{$('#stHead').innerHTML='<div class="wrap"><div><h2 class="h1" style="margin:0">'+esc(x.message)+'</h2></div><a class="btn" href="/">셀더북 홈</a></div>';$('#stShelf').innerHTML=''});return}}
   const s=API?(PUB?{...PUB.store}:getStore()):getStore(),bks=API?(PUB?PUB.books.map(srvBook):[]):myBooks().filter(b=>s.shelf.includes(String(b.id))),col=SCOL[s.color]||SCOL[0];window.__shelf=bks;
   const head=$('#stHead');head.style.background=col;
   if(!s.slug||!s.name){head.innerHTML='<div class="wrap"><div><span class="chip">내 서점</span><h2 class="h1" style="margin:12px 0 0">아직 서점을 열지 않았습니다</h2><p>서점 주소와 이름을 정하면 이 페이지가 독자에게 보이는 판매 페이지가 됩니다.</p></div><a class="btn" href="#mystore">서점 설정하기</a></div>';$('#stShelf').innerHTML='';return}
@@ -1570,7 +1570,7 @@ document.addEventListener('click',e=>{const bb=e.target.closest('[data-buy]');
     if(!v('bName')||!v('bTel')||!v('bAddr')){er.textContent='받는 분, 연락처, 받는 주소를 입력해 주세요.';return}
     if(!$('#bAgree').checked){er.textContent='주문 확인 항목에 동의해 주세요.';return}
     if(API){const q=buyTotal(),b=window.__buy,bt=$('#bPay');bt.disabled=true;
-      api('/pay/order',{spec:{kind:'store',slug:PUB?PUB.store.slug:getStore().slug,bookId:+b.id,qty:q,ship:{name:v('bName'),tel:v('bTel'),addr:v('bAddr'),memo:v('bMemo')}}}).then(o=>payOpen(o,{kind:'store'})).catch(x=>{er.textContent=x.message;bt.disabled=false});return}
+      api('pay/order',{spec:{kind:'store',slug:PUB?PUB.store.slug:getStore().slug,bookId:+b.id,qty:q,ship:{name:v('bName'),tel:v('bTel'),addr:v('bAddr'),memo:v('bMemo')}}}).then(o=>payOpen(o,{kind:'store'})).catch(x=>{er.textContent=x.message;bt.disabled=false});return}
     const q=buyTotal(),b=window.__buy,d=new Date(),no='STB'+d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')+'-'+String(Math.floor(Math.random()*9000)+1000);
     const od=S.get('store_orders',[]);od.unshift({no,d:today(),t:b.t,qty:q,amount:b.price*q,st:'결제 완료',pay:document.querySelector('input[name=pm]:checked').value});S.set('store_orders',od);counts();
     $('#mdB').innerHTML='<h2 id="mdT">주문이 접수되었습니다</h2><p>주문번호 <b>'+no+'</b></p><p class="muted">'+esc(b.t)+' '+q+'권 · '+won(b.price*q)+'</p><p class="muted">셀더북이 인쇄해 받는 주소로 보내 드립니다. 진행 상황은 문자로 안내합니다.</p><button class="btn p" type="button" id="bDone" style="width:100%">확인</button>';$('#bDone').addEventListener('click',closeM)}});
@@ -1617,7 +1617,7 @@ const maskName=n=>{n=String(n||'').trim();return !n?'회원':n.length<=2?n[0]+'*
 const LEADN=120;
 /* 게시판: pubinfo = 문의하기(Q&A, 비밀글), column = 출판 노하우(편집팀 칼럼).
    서버(/api)가 있으면 서버, 없으면(미리보기) 이 브라우저 저장소를 쓰고 같은 모양으로 맞춘다 */
-async function loadBoard(name){if(API)return (await api('/boards/'+name)).posts;
+async function loadBoard(name){if(API)return (await api('boards/'+name)).posts;
   return S.get('qa_'+name,[]).map((p,i)=>{const r=p.r||[];return {id:i,t:p.t,d:p.d,a:name==='column'?'셀더북 편집팀':maskName(p.a),b:String(p.b||''),imgs:p.imgs||[],ic:(p.imgs||[]).length,rc:r.length,secret:!!p.s,
     r:r.map(x=>({b:x.b,d:x.d,a:maskName(x.a),imgs:x.imgs||[],k:x.a===p.a?'author':'staff'})),done:r.some(x=>x.a!==p.a),canReply:name==='pubinfo'&&!!getMember()}})}
 function renderBoard(name){const box=$('[data-board="'+name+'"]');if(!box)return;const seq=(box._seq=(box._seq||0)+1);
@@ -1649,7 +1649,7 @@ document.addEventListener('click',async e=>{
     if(!t||!b){er.textContent='제목과 내용을 입력해 주세요.';return}
     const me=getMember();if(!me){modal(AUTHF.join);return}
     if(API){const btn=e.target.closest('.qgo');btn.disabled=true;er.textContent='';
-      api('/boards/'+name,{title:t,body:b,imgs:f._imgs||[],secret:!!(f.querySelector('.qs')&&f.querySelector('.qs').checked)}).then(j=>{openQ[name].add(j.id);renderBoard(name)}).catch(x=>{er.textContent=x.message;btn.disabled=false});return}
+      api('boards/'+name,{title:t,body:b,imgs:f._imgs||[],secret:!!(f.querySelector('.qs')&&f.querySelector('.qs').checked)}).then(j=>{openQ[name].add(j.id);renderBoard(name)}).catch(x=>{er.textContent=x.message;btn.disabled=false});return}
     const list=S.get('qa_'+name,[]);list.unshift({t,b,d:today(),imgs:f._imgs||[],r:[],a:me?me.name:'',s:!!(f.querySelector('.qs')&&f.querySelector('.qs').checked)});
     if(!save('qa_'+name,list)){er.textContent='브라우저 저장 공간이 부족합니다. 이미지 수를 줄여 다시 등록해 주세요.';return}
     openQ[name]=new Set([0,...[...openQ[name]].map(x=>x+1)]);renderBoard(name);return}
@@ -1657,7 +1657,7 @@ document.addEventListener('click',async e=>{
     if(!b){er.textContent='답변 내용을 입력해 주세요.';return}
     const me=getMember();if(!me){modal(AUTHF.join);return}
     if(API){const btn=e.target.closest('.rgo');btn.disabled=true;er.textContent='';
-      api('/boards/'+name+'/'+i+'/replies',{body:b,imgs:h._imgs||[]}).then(()=>{openQ[name].add(i);renderBoard(name)}).catch(x=>{er.textContent=x.message;btn.disabled=false});return}
+      api('boards/'+name+'/'+i+'/replies',{body:b,imgs:h._imgs||[]}).then(()=>{openQ[name].add(i);renderBoard(name)}).catch(x=>{er.textContent=x.message;btn.disabled=false});return}
     const list=S.get('qa_'+name,[]);(list[i].r=list[i].r||[]).push({b,d:today(),imgs:h._imgs||[],a:me?me.name:''});
     if(!save('qa_'+name,list)){er.textContent='브라우저 저장 공간이 부족합니다. 이미지 수를 줄여 다시 등록해 주세요.';return}
     openQ[name].add(i);renderBoard(name)}});
@@ -1692,11 +1692,11 @@ function joinCheck(){const n=$('#jName').value.trim(),em=$('#jMail').value.trim(
   else if(!$('#jA1').checked||!$('#jA2').checked)err='필수 약관에 동의해 주세요.';return{n,em,pw,err}}
 function joinStep(s){$('#jS1').hidden=s!==1;$('#jS2').hidden=s!==2;if(s===2)setTimeout(()=>$('#jCode').focus(),30)}
 function joinSubmit(f,errEl){const b=$('#jVerify');b.disabled=true;b.textContent='가입을 완료하고 있습니다';
-  api('/auth/signup',{name:f.n,email:f.em,password:f.pw,agree:true,marketing:$('#jA3').checked,vtoken:EC.vt}).then(j=>{clearInterval(EC.iv);const r0=hasResume();authDone(j);if(!r0)welcome()})
+  api('auth/signup',{name:f.n,email:f.em,password:f.pw,agree:true,marketing:$('#jA3').checked,vtoken:EC.vt}).then(j=>{clearInterval(EC.iv);const r0=hasResume();authDone(j);if(!r0)welcome()})
    .catch(x=>{errEl.textContent=x.message;b.disabled=false;b.textContent='인증하고 가입 완료'})}
 function sendCode(em,again){const go=$('#jGo'),er=again?$('#jErr2'):$('#aErr2');er.textContent='';
   if(!again){go.disabled=true;go.textContent='인증번호를 보내는 중입니다'}
-  return api('/auth/email-code',{email:em}).then(j=>{EC={email:em.toLowerCase(),vt:'',until:Date.now()+j.minutes*60e3,gap:Date.now()+j.gap*1000,iv:0};
+  return api('auth/email-code',{email:em}).then(j=>{EC={email:em.toLowerCase(),vt:'',until:Date.now()+j.minutes*60e3,gap:Date.now()+j.gap*1000,iv:0};
       $('#jTo').textContent=em;$('#jCode').value='';joinStep(2);ecTick();if(again){const n=$('#jErr2');n.className='note';n.textContent='새 인증번호를 보냈습니다.'}})
     .catch(x=>{er.className='err';er.textContent=x.message}).finally(()=>{go.disabled=false;go.textContent='가입하기'})}
 function ecTick(){clearInterval(EC.iv);const run=()=>{const tm=$('#jTimer'),rs=$('#jResend');if(!tm){clearInterval(EC.iv);return}const now=Date.now(),s=Math.max(0,Math.round((EC.until-now)/1000));
@@ -1730,11 +1730,11 @@ function resumeAfterAuth(){let r=null;try{r=JSON.parse(sessionStorage.getItem('s
     if(r.hash&&location.hash!==r.hash)location.hash=r.hash;setTimeout(tryOpen,300)}}
 document.addEventListener('click',e=>{const o=e.target.closest('[data-open]');if(o){e.preventDefault();modal(AUTHF[o.dataset.open]);return}
   
-  if(e.target.closest('[data-logout]')){if(API){api('/auth/logout',{}).catch(()=>{}).finally(()=>{ME=null;renderAuth()});return}try{localStorage.removeItem('stb_member')}catch(x){}renderAuth();return}
+  if(e.target.closest('[data-logout]')){if(API){api('auth/logout',{}).catch(()=>{}).finally(()=>{ME=null;renderAuth()});return}try{localStorage.removeItem('stb_member')}catch(x){}renderAuth();return}
   if(e.target.closest('[data-google]')){location.href='/api/auth/google?next='+encodeURIComponent(/^#[\w-]{0,40}$/.test(location.hash)?location.hash:'');return}
   if(e.target.closest('#gGo')){const n=$('#gName').value.trim(),er=$('#aErr2');
     if(!n){er.textContent='이름(필명)을 입력해 주세요.';return}if(!$('#gA1').checked||!$('#gA2').checked){er.textContent='필수 약관에 동의해 주세요.';return}
-    const b=$('#gGo');b.disabled=true;api('/auth/google/complete',{token:GJOIN,name:n,agree:true,marketing:$('#gA3').checked}).then(j=>{GJOIN='';const r0=hasResume();authDone(j);if(!r0)welcome()}).catch(x=>{er.textContent=x.message;b.disabled=false});return}
+    const b=$('#gGo');b.disabled=true;api('auth/google/complete',{token:GJOIN,name:n,agree:true,marketing:$('#gA3').checked}).then(j=>{GJOIN='';const r0=hasResume();authDone(j);if(!r0)welcome()}).catch(x=>{er.textContent=x.message;b.disabled=false});return}
   if(e.target.closest('#jGo')){const er=$('#aErr2'),f=joinCheck();er.className='err';er.textContent='';if(f.err){er.textContent=f.err;return}
     if(!API){signIn(f.n,f.em);return}
     if(EC.email===f.em.toLowerCase()&&EC.until>Date.now()){$('#jTo').textContent=f.em;joinStep(2);return}
@@ -1742,25 +1742,25 @@ document.addEventListener('click',e=>{const o=e.target.closest('[data-open]');if
   if(e.target.closest('#jVerify')){const f=joinCheck(),c=$('#jCode').value.replace(/\D/g,''),er=$('#jErr2'),b=$('#jVerify');er.className='err';er.textContent='';
     if(c.length!==6){er.textContent='인증번호 6자리를 입력해 주세요.';return}
     if(EC.vt){joinSubmit(f,er);return}
-    b.disabled=true;api('/auth/email-verify',{email:f.em,code:c}).then(j=>{EC.vt=j.vtoken;joinSubmit(f,er)}).catch(x=>{er.textContent=x.message;b.disabled=false});return}
+    b.disabled=true;api('auth/email-verify',{email:f.em,code:c}).then(j=>{EC.vt=j.vtoken;joinSubmit(f,er)}).catch(x=>{er.textContent=x.message;b.disabled=false});return}
   if(e.target.closest('#jResend')){sendCode($('#jMail').value.trim(),true);return}
   if(e.target.closest('#jBack')){clearInterval(EC.iv);EC={email:'',vt:'',until:0,gap:0,iv:0};joinStep(1);$('#jErr2').textContent='';setTimeout(()=>$('#jMail').focus(),30);return}
   if(e.target.closest('#lGo')){const em=$('#lId').value.trim(),pw=$('#lPw').value,er=$('#aErr2');
     if(!MAILRE.test(em)||!pw){er.textContent='이메일과 비밀번호를 입력해 주세요.';return}
-    if(API){const b=$('#lGo');b.disabled=true;api('/auth/login',{email:em,password:pw}).then(authDone).catch(x=>{er.textContent=x.message;b.disabled=false});return}
+    if(API){const b=$('#lGo');b.disabled=true;api('auth/login',{email:em,password:pw}).then(authDone).catch(x=>{er.textContent=x.message;b.disabled=false});return}
     signIn(em.split('@')[0],em);return}
   if(e.target.closest('#fGo')){const em=$('#fMail').value.trim(),er=$('#aErr2'),ok=$('#fOk');er.textContent='';ok.textContent='';
     if(!MAILRE.test(em)){er.textContent='이메일 형식을 확인해 주세요.';return}
     if(!API){er.textContent='비밀번호 찾기는 정식 사이트에서 이용할 수 있습니다.';return}
-    const b=$('#fGo');b.disabled=true;api('/auth/forgot',{email:em}).then(()=>{ok.textContent='입력하신 이메일로 가입된 계정이 있으면 재설정 링크를 보냈습니다. 링크는 30분 동안 유효합니다. 메일이 보이지 않으면 스팸함도 확인해 주세요.'}).catch(x=>{er.textContent=x.message}).finally(()=>{b.disabled=false});return}
+    const b=$('#fGo');b.disabled=true;api('auth/forgot',{email:em}).then(()=>{ok.textContent='입력하신 이메일로 가입된 계정이 있으면 재설정 링크를 보냈습니다. 링크는 30분 동안 유효합니다. 메일이 보이지 않으면 스팸함도 확인해 주세요.'}).catch(x=>{er.textContent=x.message}).finally(()=>{b.disabled=false});return}
   if(e.target.closest('#rGo')){const pw=$('#rPw').value,pw2=$('#rPw2').value,er=$('#aErr2');
     if(pw.length<8){er.textContent='비밀번호는 8자 이상이어야 합니다.';return}if(pw!==pw2){er.textContent='두 비밀번호가 서로 다릅니다.';return}
-    const b=$('#rGo');b.disabled=true;api('/auth/reset',{token:RESET,password:pw}).then(j=>{RESET='';authDone(j);modal('<h2 id="mdT">비밀번호를 바꿨습니다</h2><p>새 비밀번호로 로그인된 상태입니다. 다른 기기에서는 새 비밀번호로 다시 로그인해 주세요.</p>')}).catch(x=>{er.textContent=x.message;b.disabled=false});return}
+    const b=$('#rGo');b.disabled=true;api('auth/reset',{token:RESET,password:pw}).then(j=>{RESET='';authDone(j);modal('<h2 id="mdT">비밀번호를 바꿨습니다</h2><p>새 비밀번호로 로그인된 상태입니다. 다른 기기에서는 새 비밀번호로 다시 로그인해 주세요.</p>')}).catch(x=>{er.textContent=x.message;b.disabled=false});return}
   if(e.target.closest('#mdB a[href^="#"]:not([data-open])'))closeM()});
 (async()=>{try{const r=await fetch('/api/me',{credentials:'same-origin'});if(r.ok&&(r.headers.get('content-type')||'').includes('application/json')){const j=await r.json();API=true;ME=j.member||null}}catch(e){}
   document.body.classList.toggle('api',API);renderAuth();route();
   if(API&&RESET)modal(AUTHF.reset);
-  else if(API&&GJOIN)api('/auth/google/pending?t='+GJOIN).then(j=>{modal(AUTHF.gjoin);$('#gMail').value=j.email;$('#gName').value=j.name}).catch(x=>{modal(AUTHF.login);$('#aErr2').textContent=x.message});
+  else if(API&&GJOIN)api('auth/google/pending?t='+GJOIN).then(j=>{modal(AUTHF.gjoin);$('#gMail').value=j.email;$('#gName').value=j.name}).catch(x=>{modal(AUTHF.login);$('#aErr2').textContent=x.message});
   else if(API&&GERRC&&!ME){modal(AUTHF.login);$('#aErr2').textContent=GERR[GERRC]||GERR.fail}
   else if(API&&PAYQ)payReturn(PAYQ)
   else if(API&&ME)resumeAfterAuth()})();
@@ -1805,7 +1805,7 @@ document.addEventListener('click',e=>{const o=e.target.closest('[data-open]');if
     const ch=log.querySelector('.cb-chips');if(ch)ch.remove();
     add('me',esc(q));H.push({role:'user',content:q});const wait=add('bot','<span class="cb-dots" aria-label="답변을 준비하고 있습니다"><i></i><i></i><i></i></span>');
     try{if(!API)throw new Error('상담 도우미는 sellthebook.net에서 이용할 수 있습니다.');
-      const j=await api('/chat',{messages:H.slice(-8)});wait.innerHTML=fmt(j.answer);H.push({role:'assistant',content:j.answer})}
+      const j=await api('chat',{messages:H.slice(-8)});wait.innerHTML=fmt(j.answer);H.push({role:'assistant',content:j.answer})}
     catch(e){wait.classList.add('err');wait.innerHTML='<p>'+esc(e.message)+'</p>';H.pop()}
     finally{busy=false;go.disabled=false;log.scrollTop=log.scrollHeight;inp.focus()}}
   fab.addEventListener('click',()=>open(true));$('#cbX').addEventListener('click',()=>open(false));
