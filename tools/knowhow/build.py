@@ -230,6 +230,10 @@ def main():
         f'<link>{SITE}/knowhow/</link><description>셀더북 편집팀이 책을 만들며 쌓은 출판 노하우</description><language>ko</language>'
         f'<lastBuildDate>{rfc(built[0]["date"])}</lastBuildDate>\n' + items + '</channel></rss>\n')
     print(f'built {len(built)} posts')
+    # 배포 전 URL 검사: 로봇이 찾아낼 수 있는 모든 주소가 실제로 열리는지 확인 (실패 시 빌드 중단)
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    import url_guard
+    url_guard.main()
 
 
 if __name__ == '__main__':
