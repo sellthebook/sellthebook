@@ -686,5 +686,69 @@
    "ebook-publishing-cost-2.jpg": "태블릿을 든 두 손과 책 위에 세운 스마트폰 그림",
    "ebook-publishing-cost-3.jpg": "펼친 책에서 빛줄기가 태블릿으로 이어지는 그림"
   }
+ },
+ {
+  "slug": "copyright-page-what-to-include",
+  "md": "tools/knowhow/src/45_판권면.md",
+  "date": "2026-12-28",
+  "desc": "판권면, 출판사를 차리지 않은 저자는 발행인과 발행처에 누구를 적을까요? 양식 예시와 발행일 정하는 법을 담았습니다.",
+  "thumb": "copyright-page-what-to-include-1.jpg",
+  "imgs": [
+   "copyright-page-what-to-include-2.jpg",
+   "copyright-page-what-to-include-3.jpg"
+  ],
+  "alt": {
+   "copyright-page-what-to-include-1.jpg": "창가 책상에서 펼친 책의 판권면을 살펴보는 남성 수채화",
+   "copyright-page-what-to-include-2.jpg": "돋보기를 대고 책장에 연필로 표시하는 두 손 수채화",
+   "copyright-page-what-to-include-3.jpg": "종이책과 전자책 사이에 펼친 책과 리본 수채화"
+  }
+ },
+ {
+  "slug": "book-launch-party",
+  "md": "tools/knowhow/src/46_출판기념회.md",
+  "date": "2026-12-28",
+  "desc": "출판기념회 준비를 날짜·장소와 예산·순서·초대장·책과 사인·행사 뒤 정리의 여섯 단계로 나눠 차례로 설명합니다.",
+  "thumb": "book-launch-party-1.jpg",
+  "imgs": [
+   "book-launch-party-2.jpg",
+   "book-launch-party-3.jpg"
+  ],
+  "alt": {
+   "book-launch-party-1.jpg": "책이 놓인 카페에서 손님들 앞에 선 저자 그림",
+   "book-launch-party-2.jpg": "펼친 책 주위에 초대장과 마이크, 꽃다발이 놓인 그림",
+   "book-launch-party-3.jpg": "펼친 책에 펜으로 사인하는 손 그림"
+  }
+ },
+ {
+  "slug": "book-legal-deposit",
+  "md": "tools/knowhow/src/47_납본.md",
+  "date": "2026-12-28",
+  "desc": "납본은 책을 펴낸 날부터 30일 안에 국립중앙도서관에 2부를 내는 의무입니다. 보내는 방법과 보상금, 과태료를 정리했습니다.",
+  "thumb": "book-legal-deposit-1.jpg",
+  "imgs": [
+   "book-legal-deposit-2.jpg",
+   "book-legal-deposit-3.jpg"
+  ],
+  "alt": {
+   "book-legal-deposit-1.jpg": "도서관이 보이는 창가에서 책을 상자에 담는 여성 그림",
+   "book-legal-deposit-2.jpg": "아치형 회랑 안 받침대에 세운 책 두 권과 모래시계 그림",
+   "book-legal-deposit-3.jpg": "나란히 놓은 책 두 권과 도장, 봉투 그림"
+  }
+ },
+ {
+  "slug": "library-book-request",
+  "md": "tools/knowhow/src/48_도서관입고.md",
+  "date": "2026-12-28",
+  "desc": "희망도서 신청 방법과 제외 기준, 도서관 기증 요령, 서점 유통과 ISBN이 필요한 이유를 정리했습니다.",
+  "thumb": "library-book-request-1.jpg",
+  "imgs": [
+   "library-book-request-2.jpg",
+   "library-book-request-3.jpg"
+  ],
+  "alt": {
+   "library-book-request-1.jpg": "도서관 서가에서 빛나는 책을 꺼내는 여성 그림",
+   "library-book-request-2.jpg": "책상 위 책을 두 손으로 집어 드는 그림",
+   "library-book-request-3.jpg": "책이 서점을 거쳐 도서관으로 이어지는 페이퍼아트"
+  }
  }
 ]
