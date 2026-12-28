@@ -1,0 +1,23 @@
+# 출판 노하우: 새 칼럼이 main에 올라가면 배포를 기다렸다가 그 주소를 네이버·빙에 알린다.
+name: 출판 노하우 검색 알림
+on:
+  push:
+    branches: [main]
+    paths: ['tools/knowhow/posts.json']
+  workflow_dispatch:
+    inputs:
+      before:
+        description: 비교할 이전 커밋
+        required: true
+permissions:
+  contents: read
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - env:
+          BEFORE: ${{ inputs.before || github.event.before }}
+        run: python3 tools/indexnow.py knowhow "$BEFORE"
