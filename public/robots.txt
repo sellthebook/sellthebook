@@ -4,3 +4,5 @@ Disallow: /api/
 Disallow: /typeset/
 
 Sitemap: https://sellthebook.net/sitemap.xml
+
+Sitemap: https://sellthebook.net/sitemap-authors.xml
