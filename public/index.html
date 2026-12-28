@@ -333,6 +333,8 @@ mark.ck{background:var(--hl);color:inherit;border-radius:3px;padding:0 2px}
     <h4 class="m-only">정산</h4>
     <a href="#sales" data-p="sales" class="m-only">판매·인세</a>
     <a href="#settle" data-p="settle" class="m-only">정산 내역</a>
+    <h4 class="m-only">계정</h4>
+    <a href="#account" data-p="account" class="m-only">회원 정보·탈퇴</a>
     <h4>도구</h4>
     <a href="#calc" data-p="calc">규격 계산기</a>
     <a href="#pricing" class="g-only">견적 내기</a>
@@ -391,6 +393,7 @@ body:not(.is-member) .side .m-only,body.is-member .side .g-only{display:none}
 .tpls{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:12px}.tpls label{cursor:pointer;display:block}.tpls input{position:absolute;opacity:0}.tpls .cv{aspect-ratio:148/210;border-radius:3px 8px 8px 3px;padding:12px;color:#fff;display:flex;flex-direction:column;justify-content:space-between;font-weight:800;font-size:13px;line-height:1.25;border:3px solid transparent}.tpls label:has(input:checked) .cv{border-color:var(--brand)}.tpls .cv small{font-weight:500;font-size:10px;opacity:.85}
 .sub{border-top:1px solid var(--line);margin-top:28px;padding-top:4px}
 .err{color:var(--err);font-size:14px;font-weight:600;min-height:1.4em;margin-top:8px}
+.acct-dl{display:grid;grid-template-columns:110px 1fr;gap:8px 12px;margin:16px 0 28px;padding:16px 18px;background:var(--soft);border-radius:12px;font-size:15px}.acct-dl dt{color:var(--mute)}.acct-dl dd{margin:0;word-break:break-all}.wd-box{border:1px solid var(--line);border-radius:14px;padding:20px 22px;margin-top:8px}.wd-box h3{margin:0 0 10px;font-size:18px}.wd-box ul{margin:8px 0 14px;padding-left:20px;line-height:1.75;font-size:14px}.wd-box .in{width:100%;max-width:320px}.btn.danger{background:var(--err);border-color:var(--err);color:#fff}.wd-adm{margin-top:28px}.wd-adm li{margin-bottom:12px}
 @media(max-width:1100px){.wz{grid-template-columns:1fr}.sum{position:static}}
 </style>
     <div class="pane" id="p-new-paper" hidden>
@@ -547,6 +550,7 @@ body:not(.is-member) .side .m-only,body.is-member .side .g-only{display:none}
     <div class="pane" id="p-requests" hidden><h2 class="h1">편집 의뢰 내역</h2><p class="muted">편집기획과 디자인 등 맡긴 작업의 진행 상태입니다.</p><div id="ordList"></div></div>
     <div class="pane" id="p-sales" hidden><h2 class="h1">판매·인세</h2><p class="muted">판매처와 도서별 판매 부수, 인세입니다.</p><table class="stack"><thead><tr><th>판매월</th><th>도서</th><th>판매처</th><th>부수</th><th>인세</th></tr></thead><tbody><tr><td colspan="5" class="muted" style="text-align:center;padding:32px">판매 기록이 없습니다.</td></tr></tbody></table></div>
     <div class="pane" id="p-settle" hidden><h2 class="h1">정산 내역</h2><p class="muted">계좌로 입금된 기록입니다. 입금 계좌는 회원정보에서 등록합니다.</p><table class="stack"><thead><tr><th>입금일</th><th>대상 기간</th><th>인세 합계</th><th>원천징수</th><th>입금액</th></tr></thead><tbody><tr><td colspan="5" class="muted" style="text-align:center;padding:32px">정산 기록이 없습니다.</td></tr></tbody></table></div>
+    <div class="pane" id="p-account" hidden><h2 class="h1">회원 정보</h2><div id="acctBox"><p class="muted">불러오는 중입니다.</p></div></div>
   </div>
 </div>
 </section>
@@ -926,8 +930,40 @@ const CORE=[
  {k:'layout',t:'내지 디자인',u:'250쪽 기준',li:['워드·한글 원고 조판','목차·장 표제·쪽번호','인쇄용 본문 PDF']}];
 const ETC=[{t:'보도자료·보도기사',d:'책값, 쪽수, 발행일, 규격, 목차, 저자 소개를 갖춘 서점 배포용 보도자료를 쓰고, 언론에 내보낼 보도기사까지 도와드립니다.'},{t:'대필·기획 집필',d:'인터뷰를 바탕으로 원고를 기획·집필합니다. 분량과 일정에 따라 견적을 드립니다.'}];
 
+/* ---- 회원 정보 · 회원 탈퇴 (약관 제5조) ---- */
+let WDX=false;try{const q=new URLSearchParams(location.search);if(q.get('wdx')){WDX=true;q.delete('wdx');history.replaceState(null,'',location.pathname+(q.toString()?'?'+q:'')+location.hash)}}catch(e){}
+const ymdK=iso=>{const d=new Date(new Date(iso).getTime()+9*3600e3);return d.getUTCFullYear()+'.'+String(d.getUTCMonth()+1).padStart(2,'0')+'.'+String(d.getUTCDate()).padStart(2,'0')};
+async function renderAccount(){const box=$('#acctBox');if(!box||!getMember())return;if(!API){box.innerHTML='<p class="muted">회원 정보는 서버 연동 뒤에 볼 수 있습니다.</p>';return}
+  let a;try{a=(await api('my/account')).account}catch(x){box.innerHTML='<p class="err">'+esc(x.message)+'</p>';return}
+  const how=[a.password?'이메일·비밀번호':'',a.google?'Google':''].filter(Boolean).join(', ');
+  let h='<dl class="acct-dl"><dt>이름(필명)</dt><dd>'+esc(a.name)+'</dd><dt>이메일</dt><dd>'+esc(a.email)+'</dd><dt>가입일</dt><dd>'+ymdK(a.joined)+'</dd><dt>로그인 방식</dt><dd>'+esc(how)+'</dd></dl>';
+  h+='<div class="wd-box"><h3>회원 탈퇴</h3>';
+  if(a.request){h+='<p><b>'+ymdK(a.request.requestedAt)+'에 탈퇴를 요청하셨습니다.</b> 아래 진행 중인 건을 마무리한 뒤 탈퇴를 완료하고 메일로 알려 드립니다.</p><ul>'+(a.blockers.length?a.blockers:a.request.blockers).map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul><button class="btn" type="button" id="wdCancel">탈퇴 요청 취소</button><p class="err" id="wdErr"></p>'}
+  else{h+='<p style="margin-top:0">탈퇴하면 아래 정보가 삭제되며 되돌릴 수 없습니다.</p><ul><li>회원 정보(이름·이메일·로그인 정보)</li><li>작성 중인 책과 올린 원고 파일, 내 서점, 문의하기 게시글</li></ul><p style="margin:0 0 4px">아래 기록은 관계 법령에 따라 회원 정보와 분리해 정해진 기간 동안 보관한 뒤 파기합니다.</p><ul><li>결제·공급·계약 기록 5년, 소비자 불만·분쟁 처리 기록 3년(전자상거래법)</li><li>인세 지급·원천징수 장부 5년(국세기본법·소득세법)</li></ul>';
+    if(a.blockers.length)h+='<p class="note" style="line-height:1.7"><b>진행 중인 건이 있습니다.</b> 지금 탈퇴를 신청하시면 아래 건을 마무리한 뒤 탈퇴가 완료됩니다.</p><ul>'+a.blockers.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>';
+    h+='<label style="display:block;margin:14px 0 6px;font-size:14px">탈퇴 사유(선택)</label><input class="in" id="wdReason" maxlength="300" placeholder="더 나은 셀더북을 위해 알려 주세요">';
+    if(a.password)h+='<label style="display:block;margin:14px 0 6px;font-size:14px" for="wdPw">본인 확인을 위해 비밀번호를 입력해 주세요</label><input class="in" id="wdPw" type="password" autocomplete="current-password">';
+    else if(!a.reauth)h+='<p style="margin:14px 0 6px;font-size:14px">본인 확인을 위해 가입한 Google 계정으로 다시 인증해 주세요.</p><button class="btn" type="button" id="wdGoogle">Google로 본인 확인</button>'+(WDX?'<p class="err">로그인한 계정과 같은 Google 계정으로 인증해 주세요.</p>':'');
+    else h+='<p class="note" style="margin-top:14px">Google 본인 확인을 마쳤습니다. 10분 안에 탈퇴를 진행해 주세요.</p>';
+    h+='<label style="display:flex;gap:8px;align-items:flex-start;margin:16px 0 12px;font-size:14px;line-height:1.6"><input type="checkbox" id="wdAgree" style="width:18px;height:18px;min-height:0;flex:none;margin:3px 0 0;padding:0"><span>위 안내를 확인했으며 셀더북 회원에서 탈퇴합니다.</span></label><button class="btn danger" type="button" id="wdGo"'+(!a.password&&!a.reauth?' disabled':'')+'>'+(a.blockers.length?'탈퇴 신청':'회원 탈퇴')+'</button><p class="err" id="wdErr"></p>'}
+  h+='</div>';
+  if(getMember().admin)h+='<div class="wd-adm" id="wdAdm"></div>';
+  box.innerHTML=h;if(getMember().admin)renderWdAdmin()}
+async function renderWdAdmin(){const el=$('#wdAdm');if(!el)return;let r;try{r=(await api('admin/withdrawals')).requests}catch(x){el.innerHTML='<p class="err">'+esc(x.message)+'</p>';return}
+  el.innerHTML='<h3 style="font-size:18px">탈퇴 요청 목록 (편집팀)</h3>'+(r.length?'<ul style="padding-left:20px">'+r.map(w=>'<li><b>'+esc(w.name)+'</b> &lt;'+esc(w.email)+'&gt; · '+ymdK(w.requestedAt)+' 요청'+(w.reason?'<br><span class="muted">사유: '+esc(w.reason)+'</span>':'')+'<br>'+(w.blockers.length?'<span class="muted">남은 건: '+esc(w.blockers.join(' / '))+'</span>':'<span class="muted">남은 건 없음</span>')+'<br><button class="btn" type="button" data-wddone="'+w.memberId+'" style="margin-top:6px"'+(w.blockers.length?' disabled':'')+'>탈퇴 완료 처리</button></li>').join('')+'</ul><p class="err" id="wdAErr"></p>':'<p class="muted">대기 중인 탈퇴 요청이 없습니다.</p>')}
+document.addEventListener('click',async e=>{
+  if(e.target.closest('#wdGoogle')){location.href='/api/auth/google?purpose=withdraw&next=%23account';return}
+  if(e.target.closest('#wdCancel')){const er=$('#wdErr');try{await api('auth/withdraw/cancel',{});renderAccount()}catch(x){er.textContent=x.message}return}
+  const dn=e.target.closest('[data-wddone]');if(dn){if(!confirm('이 회원의 탈퇴를 완료합니다. 회원 정보와 원고가 삭제되며 되돌릴 수 없습니다.'))return;dn.disabled=true;try{await api('admin/withdrawals/done',{memberId:+dn.dataset.wddone});renderWdAdmin()}catch(x){dn.disabled=false;$('#wdAErr').textContent=x.message}return}
+  const go=e.target.closest('#wdGo');if(!go)return;const er=$('#wdErr');er.textContent='';
+  if(!$('#wdAgree').checked){er.textContent='안내를 확인하고 동의란에 표시해 주세요.';return}
+  const pw=$('#wdPw');if(pw&&!pw.value){er.textContent='비밀번호를 입력해 주세요.';pw.focus();return}
+  if(!confirm('정말 탈퇴하시겠습니까? 진행 중인 건이 없으면 바로 탈퇴되며 되돌릴 수 없습니다.'))return;
+  go.disabled=true;try{const j=await api('auth/withdraw',{agree:true,password:pw?pw.value:'',reason:$('#wdReason').value});
+    if(j.state==='done'){ME=null;renderAuth();location.hash='#home';modal('<h2 id="mdT">탈퇴가 완료되었습니다</h2><p>그동안 셀더북을 이용해 주셔서 감사합니다. 회원 정보와 원고를 삭제했으며, 법령에 따라 보관하는 기록은 기간이 지나면 파기합니다. 같은 이메일로 언제든 다시 가입하실 수 있습니다.</p>')}
+    else renderAccount()}catch(x){go.disabled=false;er.textContent=x.message}});
 /* ---- 라우팅 ---- */
-const STUDIO=['studio','drafts','new-paper','progress','mystore','books','sales','settle','calc','requests'];
+const STUDIO=['studio','drafts','new-paper','progress','mystore','books','sales','settle','calc','requests','account'];
 const HELP=['help','guide','knowhow','ask'];
 const SIMPLE={home:'v-home',intro:'v-intro',humantouch:'v-humantouch',design:'v-design',pricing:'v-pricing',published:'v-published',org:'v-org',quote:'v-org',store:'v-store',terms:'v-terms',privacy:'v-privacy'};
 let faqC='전체';
@@ -939,7 +975,7 @@ function route(){
   $$('.gnb a').forEach(a=>a.classList.toggle('on',a.dataset.g===g));
   if(pane){const sec=$('#'+view);sec.querySelectorAll('.pane').forEach(p=>p.hidden=p.id!=='p-'+pane);sec.querySelectorAll('.side a').forEach(a=>a.classList.toggle('on',a.dataset.p===pane))}
   if(h==='quote')$('#quote').scrollIntoView();else window.scrollTo(0,0);
-  const r={store:renderStore,mystore:renderMyStore,drafts:renderTemp,progress:renderRev,requests:renderOrd,books:renderBooks,published:renderPublished,calc:drawSpec,knowhow:()=>loadKnow().then(()=>{renderKnowList();renderBoard('column')}),home:()=>colPreview($('#homeNotice')),help:renderHelp,guide:renderFaq,ask:()=>{renderPinned();renderBoard('pubinfo')},'new-paper':()=>{wzRender();resumeBar();docRestore()},pricing:est}[pane||h];
+  const r={account:renderAccount,store:renderStore,mystore:renderMyStore,drafts:renderTemp,progress:renderRev,requests:renderOrd,books:renderBooks,published:renderPublished,calc:drawSpec,knowhow:()=>loadKnow().then(()=>{renderKnowList();renderBoard('column')}),home:()=>colPreview($('#homeNotice')),help:renderHelp,guide:renderFaq,ask:()=>{renderPinned();renderBoard('pubinfo')},'new-paper':()=>{wzRender();resumeBar();docRestore()},pricing:est}[pane||h];
   if(r)r();counts();
 }
 addEventListener('hashchange',route);

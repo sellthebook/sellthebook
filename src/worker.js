@@ -39,6 +39,9 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS proposals(id TEXT PRIMARY KEY, member_id INTEGER NOT NULL, title TEXT NOT NULL DEFAULT '', spec TEXT NOT NULL DEFAULT '{}', report TEXT, previews TEXT, cover TEXT, pages INTEGER, status TEXT NOT NULL DEFAULT 'DRAFT', order_id TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS proposal_src(id TEXT NOT NULL, part INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY(id, part))`,
   `CREATE TABLE IF NOT EXISTS stores(member_id INTEGER PRIMARY KEY, slug TEXT UNIQUE NOT NULL, name TEXT NOT NULL, intro TEXT NOT NULL DEFAULT '', color INTEGER NOT NULL DEFAULT 0, shelf TEXT NOT NULL DEFAULT '[]', updated_at TEXT NOT NULL)`,
+  // 2026-12-28 회원 탈퇴: 진행 중인 건이 있으면 요청만 받아 두고, 법정 보관 정보는 회원 정보와 분리해 보관한다
+  `CREATE TABLE IF NOT EXISTS withdrawals(member_id INTEGER PRIMARY KEY, status TEXT NOT NULL, reason TEXT NOT NULL DEFAULT '', blockers TEXT NOT NULL DEFAULT '[]', requested_at TEXT NOT NULL, done_at TEXT)`,
+  `CREATE TABLE IF NOT EXISTS withdrawn_members(member_id INTEGER PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL, joined_at TEXT NOT NULL, withdrawn_at TEXT NOT NULL, retain_until TEXT NOT NULL)`,
 ];
 let ready = false;
 async function ensureSchema(db) {
@@ -53,6 +56,9 @@ async function ensureSchema(db) {
   try { await db.prepare('ALTER TABLE sessions ADD COLUMN last_seen INTEGER').run(); } catch (e) { /* duplicate column */ }
   // 2026-12-18: 최종 파일 컨펌 — 저자가 컨펌한 시각(이후 수정·취소 불가)
   try { await db.prepare('ALTER TABLE books ADD COLUMN locked_at INTEGER').run(); } catch (e) { /* duplicate column */ }
+  // 2026-12-28: 회원 탈퇴 — 구글 재인증 시각, 탈퇴 처리 시각
+  try { await db.prepare('ALTER TABLE sessions ADD COLUMN reauth_at INTEGER').run(); } catch (e) { /* duplicate column */ }
+  try { await db.prepare('ALTER TABLE members ADD COLUMN withdrawn_at TEXT').run(); } catch (e) { /* duplicate column */ }
   ready = true;
 }
 
@@ -174,7 +180,9 @@ function googleStart(env, url) {
   const state = hex(crypto.getRandomValues(new Uint8Array(24)));
   const next = safeNext(url.searchParams.get('next'));
   const q = new URLSearchParams({ client_id: env.GOOGLE_CLIENT_ID, redirect_uri: url.origin + '/api/auth/google/callback', response_type: 'code', scope: 'openid email profile', state, prompt: 'select_account' });
-  return redirect(G_AUTH + '?' + q, [tmpCookie('g_state', state + '.' + encodeURIComponent(next), 600)]);
+  const cookies = [tmpCookie('g_state', state + '.' + encodeURIComponent(next), 600)];
+  if (url.searchParams.get('purpose') === 'withdraw') cookies.push(tmpCookie('g_purpose', 'withdraw', 600));
+  return redirect(G_AUTH + '?' + q, cookies);
 }
 async function googleCallback(req, env, url) {
   const raw = cookieOf(req, 'g_state') || '', dot = raw.indexOf('.');
@@ -194,6 +202,14 @@ async function googleCallback(req, env, url) {
   if (!['accounts.google.com', 'https://accounts.google.com'].includes(c.iss) || c.aud !== env.GOOGLE_CLIENT_ID || !c.sub || c.exp * 1000 < Date.now()) return fail('fail');
   const email = String(c.email || '').toLowerCase();
   if (!email || c.email_verified !== true) return fail('unverified');
+  /* 회원 탈퇴 전 본인 확인: 지금 로그인한 회원과 같은 구글 계정이면 이 세션에 재인증 시각을 남긴다 */
+  if (cookieOf(req, 'g_purpose') === 'withdraw') {
+    const done = tmpCookie('g_purpose', '', 0), me = await currentMember(req, env);
+    const g = await env.DB.prepare('SELECT id FROM members WHERE google_sub = ? OR email = ?').bind(c.sub, email).first();
+    if (!me || !g || g.id !== me.id) return redirect('/?wdx=1#account', [clear, done]);
+    await env.DB.prepare('UPDATE sessions SET reauth_at = ? WHERE token_hash = ?').bind(Date.now(), await sha256(cookieOf(req, 'sid'))).run();
+    return redirect('/#account', [clear, done]);
+  }
   let m = await env.DB.prepare('SELECT id FROM members WHERE google_sub = ?').bind(c.sub).first();
   if (!m) {
     m = await env.DB.prepare('SELECT id FROM members WHERE email = ?').bind(email).first();
@@ -231,6 +247,118 @@ async function googleComplete(req, env) {
     m = { id: ins.meta.last_row_id, name, email: r.email };
   }
   return json({ member: memberOut(env, m) }, 200, { 'set-cookie': await startSession(env, m.id) });
+}
+
+/* ---------- 회원 정보 · 회원 탈퇴 (2026-12-28) ----------
+   약관 제5조: 회원은 언제든지 탈퇴할 수 있고, 진행 중인 출판·주문·정산이 있으면 그 처리가 끝난 뒤 탈퇴가 완료된다.
+   - 본인 확인: 비밀번호가 있는 회원은 비밀번호, 구글로만 가입한 회원은 10분 안에 구글로 다시 인증
+   - 진행 중인 건이 없으면 바로 탈퇴, 있으면 '탈퇴 예정'으로 요청을 받아 두고 편집팀이 마무리한 뒤 완료
+   - 결제·공급·분쟁 기록(전자상거래법 5년·3년)과 인세 장부(5년)는 남기고, 이름·이메일은 회원 정보와 분리해 5년 보관 */
+const REAUTH_MS = 10 * 60e3;
+async function withdrawBlockers(env, id) {
+  await syncBooks(env);
+  const q = (sql, ...a) => env.DB.prepare(sql).bind(...a).first().then(r => (r && r.n) || 0);
+  const since = d => new Date(Date.now() - d * 864e5).toISOString();
+  const out = [];
+  const making = await q("SELECT COUNT(*) AS n FROM books WHERE member_id = ? AND status = 'MAKING'", id);
+  if (making) out.push(`제작 중인 책 ${making}권`);
+  const onSale = await q("SELECT COUNT(*) AS n FROM books WHERE member_id = ? AND status = 'ON_SALE'", id);
+  if (onSale) out.push(`판매 중인 책 ${onSale}권 (판매를 마치고 인세 정산이 끝나야 합니다)`);
+  const vbank = await q("SELECT COUNT(*) AS n FROM pay_orders WHERE member_id = ? AND status = 'WAITING_FOR_DEPOSIT'", id);
+  if (vbank) out.push(`입금 대기 중인 주문 ${vbank}건`);
+  const svc = await q("SELECT COUNT(*) AS n FROM pay_orders WHERE member_id = ? AND kind IN ('service', 'revise') AND status IN ('DONE', 'PARTIAL_CANCELED') AND created_at > ?", id, since(90));
+  if (svc) out.push(`최근 90일 안에 결제한 편집·디자인 의뢰 ${svc}건`);
+  const buy = await q("SELECT COUNT(*) AS n FROM pay_orders WHERE member_id = ? AND kind = 'store' AND status IN ('DONE', 'PARTIAL_CANCELED') AND created_at > ?", id, since(30));
+  if (buy) out.push(`최근 30일 안에 주문한 책 ${buy}건 (인쇄·배송 확인)`);
+  return out;
+}
+async function myAccount(req, env, me) {
+  if (!me) throw new HttpError(401, '로그인이 필요합니다.');
+  const m = await env.DB.prepare('SELECT name, email, created_at, pw_hash, google_sub FROM members WHERE id = ?').bind(me.id).first();
+  const tok = cookieOf(req, 'sid');
+  const s = tok ? await env.DB.prepare('SELECT reauth_at FROM sessions WHERE token_hash = ?').bind(await sha256(tok)).first() : null;
+  const w = await env.DB.prepare("SELECT status, requested_at, blockers FROM withdrawals WHERE member_id = ? AND status = 'WAITING'").bind(me.id).first();
+  let wb = []; try { wb = w ? JSON.parse(w.blockers) : []; } catch (e) { }
+  return json({ account: { name: m.name, email: m.email, joined: m.created_at, password: !!m.pw_hash, google: !!m.google_sub,
+    reauth: !!(s && s.reauth_at && Date.now() - s.reauth_at < REAUTH_MS), blockers: await withdrawBlockers(env, me.id),
+    request: w ? { requestedAt: w.requested_at, blockers: wb } : null } });
+}
+async function finishWithdraw(env, id) {
+  const m = await env.DB.prepare('SELECT id, name, email, created_at FROM members WHERE id = ? AND withdrawn_at IS NULL').bind(id).first();
+  if (!m) return false;
+  const now = nowIso(), keep = new Date(Date.now() + 5 * 365.25 * 864e5).toISOString();
+  await mailMember(env, id, '[셀더북] 회원 탈퇴가 완료되었습니다', ['셀더북 회원 탈퇴가 완료되었습니다. 그동안 이용해 주셔서 감사합니다.', '', '회원 정보와 작성 중인 원고, 내 서점, 게시글은 삭제했습니다.', '결제·공급 기록과 인세 지급 장부는 관계 법령에 따라 5년 동안 따로 보관한 뒤 파기합니다.', '', '같은 이메일로 언제든 다시 가입하실 수 있습니다.'], null);
+  // 작성 중인 원고 파일(R2)
+  if (env.FILES) try {
+    let cur; do { const l = await env.FILES.list({ prefix: 'drafts/' + id + '/', cursor: cur }); const keys = l.objects.map(o => o.key); if (keys.length) await env.FILES.delete(keys); cur = l.truncated ? l.cursor : null; } while (cur);
+  } catch (e) { console.error('withdraw files', e); }
+  const posts = "SELECT id FROM posts WHERE member_id = ?", replies = "SELECT id FROM replies WHERE member_id = ? OR post_id IN (SELECT id FROM posts WHERE member_id = ?)";
+  const st = [
+    ['INSERT OR REPLACE INTO withdrawn_members(member_id, name, email, joined_at, withdrawn_at, retain_until) VALUES (?, ?, ?, ?, ?, ?)', id, m.name, m.email, m.created_at, now, keep],
+    [`DELETE FROM images WHERE (owner_type = 'post' AND owner_id IN (${posts})) OR (owner_type = 'reply' AND owner_id IN (${replies}))`, id, id, id],
+    [`DELETE FROM replies WHERE member_id = ? OR post_id IN (${posts})`, id, id],
+    ['DELETE FROM posts WHERE member_id = ?', id],
+    ['DELETE FROM proposal_src WHERE id IN (SELECT id FROM proposals WHERE member_id = ?)', id],
+    ['DELETE FROM proposals WHERE member_id = ?', id],
+    ['DELETE FROM drafts WHERE member_id = ?', id],
+    ['DELETE FROM stores WHERE member_id = ?', id],
+    ['DELETE FROM ai_usage WHERE member_id = ?', id],
+    ['DELETE FROM resets WHERE member_id = ?', id],
+    ['DELETE FROM email_codes WHERE email = ?', m.email],
+    ['DELETE FROM g_pending WHERE email = ?', m.email],
+    ['DELETE FROM sessions WHERE member_id = ?', id],
+    ["UPDATE members SET email = ?, name = '탈퇴회원', pw_hash = '', pw_salt = '', google_sub = NULL, marketing = 0, withdrawn_at = ? WHERE id = ?", 'withdrawn-' + id + '@deleted.invalid', now, id],
+    ["INSERT INTO withdrawals(member_id, status, requested_at, done_at) VALUES (?, 'DONE', ?, ?) ON CONFLICT(member_id) DO UPDATE SET status = 'DONE', done_at = excluded.done_at", id, now, now],
+  ];
+  await env.DB.batch(st.map(([sql, ...a]) => env.DB.prepare(sql).bind(...a)));
+  return true;
+}
+async function withdraw(req, env, me) {
+  if (!me) throw new HttpError(401, '로그인이 필요합니다.');
+  const b = await readBody(req);
+  if (b.agree !== true) throw new HttpError(400, '탈퇴 안내를 확인하고 동의란에 표시해 주세요.');
+  const m = await env.DB.prepare('SELECT id, name, email, pw_hash, pw_salt FROM members WHERE id = ?').bind(me.id).first();
+  if (m.pw_hash) {
+    const pw = String(b.password || '');
+    if (!pw) throw new HttpError(400, '본인 확인을 위해 비밀번호를 입력해 주세요.');
+    const { hash } = await hashPw(pw, m.pw_salt);
+    if (!safeEq(hash, m.pw_hash)) throw new HttpError(403, '비밀번호가 맞지 않습니다.');
+  } else {
+    const s = await env.DB.prepare('SELECT reauth_at FROM sessions WHERE token_hash = ?').bind(await sha256(cookieOf(req, 'sid') || '')).first();
+    if (!s || !s.reauth_at || Date.now() - s.reauth_at > REAUTH_MS) throw new HttpError(403, '본인 확인을 위해 Google로 다시 인증해 주세요.');
+  }
+  const blockers = await withdrawBlockers(env, me.id), reason = clean(b.reason, 300);
+  if (blockers.length) {
+    await env.DB.prepare("INSERT INTO withdrawals(member_id, status, reason, blockers, requested_at) VALUES (?, 'WAITING', ?, ?, ?) ON CONFLICT(member_id) DO UPDATE SET status = 'WAITING', reason = excluded.reason, blockers = excluded.blockers, requested_at = excluded.requested_at, done_at = NULL")
+      .bind(me.id, reason, JSON.stringify(blockers), nowIso()).run();
+    await mailAdmins(env, '[셀더북] 회원 탈퇴 요청 · ' + m.name, ['회원 탈퇴 요청이 들어왔습니다. 진행 중인 건을 마무리한 뒤 사이트 회원 정보 화면의 탈퇴 요청 목록에서 완료 처리해 주세요.', '', '회원: ' + m.name + ' <' + m.email + '>', '진행 중인 건: ' + blockers.join(' / '), reason ? '사유: ' + reason : null, '', SITE + '/#account']);
+    await mailMember(env, me.id, '[셀더북] 회원 탈퇴 요청을 받았습니다', ['회원 탈퇴 요청을 받았습니다.', '아래 진행 중인 건이 있어, 처리를 마친 뒤 탈퇴를 완료하고 메일로 알려 드립니다.', '', ...blockers.map(x => '- ' + x), '', '마음이 바뀌시면 회원 정보 화면에서 요청을 취소할 수 있습니다.'], '/#account');
+    return json({ state: 'waiting', blockers });
+  }
+  await finishWithdraw(env, me.id);
+  return json({ state: 'done' }, 200, { 'set-cookie': sessionCookie('', 0) });
+}
+async function withdrawCancel(env, me) {
+  if (!me) throw new HttpError(401, '로그인이 필요합니다.');
+  await env.DB.prepare("DELETE FROM withdrawals WHERE member_id = ? AND status = 'WAITING'").bind(me.id).run();
+  return json({ ok: true });
+}
+async function adminWithdrawals(env, me) {
+  if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 볼 수 있습니다.');
+  const r = await env.DB.prepare("SELECT w.member_id, w.reason, w.requested_at, m.name, m.email FROM withdrawals w JOIN members m ON m.id = w.member_id WHERE w.status = 'WAITING' ORDER BY w.requested_at").all();
+  const list = [];
+  for (const x of r.results || []) list.push({ memberId: x.member_id, name: x.name, email: x.email, reason: x.reason, requestedAt: x.requested_at, blockers: await withdrawBlockers(env, x.member_id) });
+  return json({ requests: list });
+}
+async function adminWithdrawDone(req, env, me) {
+  if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 처리할 수 있습니다.');
+  const id = Math.round(+(await readBody(req)).memberId);
+  const w = await env.DB.prepare("SELECT member_id FROM withdrawals WHERE member_id = ? AND status = 'WAITING'").bind(id).first();
+  if (!w) throw new HttpError(404, '탈퇴 요청을 찾을 수 없습니다.');
+  const left = await withdrawBlockers(env, id);
+  if (left.length) throw new HttpError(409, '아직 진행 중인 건이 있습니다: ' + left.join(' / ') + '. 책은 출간 도서 관리에서 판매 중지로 바꾼 뒤 처리해 주세요.');
+  await finishWithdraw(env, id);
+  return json({ ok: true });
 }
 
 /* ---------- 상담 도우미 (사이트 안내 자료만으로 답하는 챗봇) ---------- */
@@ -1231,6 +1359,11 @@ async function handleApi(req, env, url) {
   if (p === '/api/auth/signup' && method === 'POST') return signup(req, env);
   if (p === '/api/auth/login' && method === 'POST') return login(req, env);
   if (p === '/api/auth/logout' && method === 'POST') return logout(req, env);
+  if (p === '/api/auth/withdraw' && method === 'POST') return withdraw(req, env, me);
+  if (p === '/api/auth/withdraw/cancel' && method === 'POST') return withdrawCancel(env, me);
+  if (p === '/api/my/account' && method === 'GET') return myAccount(req, env, me);
+  if (p === '/api/admin/withdrawals' && method === 'GET') return adminWithdrawals(env, me);
+  if (p === '/api/admin/withdrawals/done' && method === 'POST') return adminWithdrawDone(req, env, me);
   if (p === '/api/auth/forgot' && method === 'POST') return forgot(req, env, url);
   if (p === '/api/auth/reset' && method === 'POST') return resetPw(req, env);
   if (p === '/api/chat' && method === 'POST') return chat(req, env);
@@ -1323,7 +1456,7 @@ const RL_RULES = [
   // [경로, 기준(ip|member|email), 횟수, 창(ms)]
   ['/api/auth/login', 'ip', 20, 600e3], ['/api/auth/login', 'email', 8, 600e3],
   ['/api/auth/signup', 'ip', 10, 3600e3], ['/api/auth/forgot', 'ip', 10, 3600e3], ['/api/auth/reset', 'ip', 20, 3600e3],
-  ['/api/auth/google/complete', 'ip', 20, 600e3], ['/api/pay/order', 'ip', 40, 3600e3], ['/api/typeset', 'ip', 60, 3600e3],
+  ['/api/auth/google/complete', 'ip', 20, 600e3], ['/api/auth/withdraw', 'ip', 10, 600e3], ['/api/pay/order', 'ip', 40, 3600e3], ['/api/typeset', 'ip', 60, 3600e3],
   ['/api/typeset/cover', 'ip', 30, 3600e3], ['/api/cover/design', 'ip', 30, 3600e3], ['/api/my/drafts/doc', 'ip', 60, 3600e3],
 ];
 async function rateGuard(req, env, url) {
