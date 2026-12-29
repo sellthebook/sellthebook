@@ -1497,6 +1497,14 @@ async function indexNowRun(env) {
   for (const ep of INDEXNOW_ENDPOINTS) {
     try { const r = await fetch(ep, { method: 'POST', headers: { 'content-type': 'application/json; charset=utf-8' }, body }); res[ep] = r.status; }
     catch (e) { res[ep] = 'ERR ' + e.message; }
+    // 네이버는 홈 주소 하나만 든 묶음을 422로 거절한다 → 받지 않으면 한 주소씩 GET으로 다시 보낸다(최대 30개)
+    if (res[ep] !== 200 && res[ep] !== 202 && ep.includes('naver')) {
+      let ok = 0;
+      for (const x of todo.slice(0, 30)) {
+        try { const r = await fetch(ep + '?url=' + encodeURIComponent(x.url) + '&key=' + INDEXNOW_KEY); if (r.status === 200 || r.status === 202) ok++; } catch (e) { }
+      }
+      res[ep] = res[ep] + ' → GET ' + ok + '/' + Math.min(todo.length, 30);
+    }
   }
   // 한 곳이라도 받아 주면(200/202) 기록해 다음 실행 때 다시 보내지 않는다
   if (Object.values(res).some(v => v === 200 || v === 202)) {
