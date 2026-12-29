@@ -441,7 +441,7 @@ body:not(.is-member) .side .m-only,body.is-member .side .g-only{display:none}
               <div class="drop" id="dropMs" style="margin-top:4px"><p style="margin:0 0 10px">인쇄용 PDF 1개 · 문서 크기 <b id="msSize"></b></p><input type="file" id="fMs" accept="application/pdf,.pdf" style="max-width:360px;margin:0 auto" aria-label="본문 PDF"><p class="note" id="msInfo"></p></div>
               <ul class="chk"><li><label><input type="checkbox">문서 크기는 판형보다 사방 3mm 크게(재단 여유) 잡았습니다.</label></li><li><label><input type="checkbox">글꼴을 모두 PDF에 포함했습니다.</label></li><li><label><input type="checkbox">글자와 그림은 재단선에서 10mm 이상 안쪽에 있습니다.</label></li><li><label><input type="checkbox">PDF 쪽수와 입력한 면수가 같습니다.</label></li></ul>
             </div>
-            <div id="msLayout" hidden><p class="msnote"><b>내지 디자인은 OHK 편집팀이 맡습니다 · <span id="layoutP"></span></b> 원고를 선택한 판형에 맞춰 조판하며, 250쪽 기준 250,000원에서 면수에 따라 조정합니다.</p></div>
+            <div id="msLayout" hidden><p class="msnote" id="layoutNote"></p></div>
             <div class="sub" id="cvBox"><div class="q" id="cvQ">표지</div>
               <label id="cvProBox" style="display:flex;gap:10px;align-items:flex-start;margin:4px 0 6px;cursor:pointer"><input type="checkbox" id="cCvPro" style="width:22px;min-height:22px;margin-top:2px"><span><b>표지 디자인 맡기기 · 100,000원</b><br><span class="note">표지 PDF 대신 편집팀이 새로 디자인합니다.</span></span></label>
               <div id="cvFree"><div class="card aic">
@@ -467,7 +467,6 @@ body:not(.is-member) .side .m-only,body.is-member .side .g-only{display:none}
               <button class="btn" type="button" id="tsGo" hidden>내지 조판안 만들기</button></div>
             <h3 class="wzsec">휴먼터치</h3><div class="opt" id="oTouch"></div>
             <p class="note">기본 검토는 출판 신청 1건에 1회 포함되며, 에디터가 원고를 읽고 고칠 곳과 방향을 제안합니다. 원고를 직접 고쳐 쓰는 전면 윤문과 구성 재편은 유료 옵션인 편집기획입니다.</p>
-            <p class="msnote"><b>AI 문체 점검은 따로 하지 않으셔도 됩니다.</b> 신청하면 올린 원고 전체를 자동으로 점검합니다. 미리 몇 문단을 확인해 보고 싶다면 <a href="#humantouch">휴먼터치</a> 페이지에서 해 볼 수 있습니다.</p>
           </div>
           <div class="st" data-s="4" hidden>
             <div id="rvBox">
@@ -1349,7 +1348,7 @@ function wzRender(){if(W.step>STEPS.length)W.step=STEPS.length;
   $('#docBox').hidden=W.prep==='pdf';$('#dsgBox').hidden=W.prep!=='ms';$('#cvProBox').hidden=W.prep!=='pdf';$('#cCvPro').checked=!!W.cvPro;docNote();
   $('#wingNote').hidden=!(W.wing&&W.cvMode==='free');$('#cvQ').textContent=W.prep==='cover'?'완성된 표지 파일':W.prep==='pdf'?'표지 파일':'표지';$('#msAuto').hidden=W.msMode!=='auto';
   $('#oTouch').innerHTML=radio('touch',[{v:'basic',b:'기본 검토',s:'무료 · 1회 · 에디터가 고칠 곳 제안'},{v:'edit',b:'편집기획',s:won(optOf('edit',W.pages))+' · 전면 윤문·편집기획'}],W.touch);
-  $('#msReady').hidden=W.msMode!=='ready';$('#msLayout').hidden=W.msMode!=='layout';$('#layoutP').textContent=won(optOf('layout',W.pages));
+  $('#msReady').hidden=W.msMode!=='ready';$('#msLayout').hidden=W.msMode!=='layout';const proAll=W.msMode==='layout'&&W.cvMode==='design';$('#cvBox').hidden=proAll;$('#layoutNote').innerHTML=proAll?'<b>표지·내지 디자인은 OHK 편집팀이 맡습니다 · '+won(optOf('cover',W.pages)+optOf('layout',W.pages))+'</b> 앞·뒤표지와 책등 디자인 '+won(optOf('cover',W.pages))+', 내지 조판 '+won(optOf('layout',W.pages))+'을 합한 금액입니다. 내지 조판비는 면수에 따라 달라집니다.':'<b>내지 디자인은 OHK 편집팀이 맡습니다 · '+won(optOf('layout',W.pages))+'</b> 원고를 선택한 판형에 맞춰 조판하며, 250쪽 기준 250,000원에서 면수에 따라 조정합니다.';
   $('#cvFree').hidden=W.cvMode!=='free';$('#cvUp').hidden=W.cvMode!=='up';$('#cvDesign').hidden=W.cvMode!=='design';
   const tt=esc(W.title||'제목'),au=esc(W.author||'저자');
   $('#tpls').innerHTML=TPL.map((g,i)=>'<label><input type="radio" name="tpl" value="'+i+'"'+(W.tplOk&&!W.aiv&&i===W.tpl?' checked':'')+' aria-label="템플릿 '+'ABCDEF'[i]+'"><div class="cv" style="background:linear-gradient(160deg,'+g[0]+','+g[1]+')"><span>'+tt+'</span><small>'+au+'</small></div></label>').join('');aiDraw();
