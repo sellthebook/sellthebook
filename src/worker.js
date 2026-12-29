@@ -1070,6 +1070,7 @@ async function payOrder(req, env, me) {
   const b = await readBody(req), s = b.spec || {};
   if (s.kind === 'store') return storeOrder(env, me, s);
   if (s.kind === 'revise') return reviseOrder(env, me, s);
+  if (s.kind === 'cart') return cartOrder(env, me, s);
   const service = s.kind === 'service';
   let prop = null;
   if (!service && (s.msMode === 'auto' || s.cvMode === 'free')) {
@@ -1093,6 +1094,33 @@ async function payOrder(req, env, me) {
   const customerKey = 'stb_' + (await sha256('customer:' + me.id)).slice(0, 40);
   return json({ orderId, orderName, amount: q.amount, supply: q.supply, vat: q.vat, rows: q.rows, clientKey: tossClientKey(env), customerKey, customerName: me.name, customerEmail: me.email });
 }
+// 2026-12-29 장바구니 주문: 편집·디자인 서비스 여러 건을 한 번에 결제한다.
+// 금액은 품목마다 serviceQuote로 서버에서 다시 계산하고(화면의 금액은 믿지 않음), 주문은 service 종류로 기록해 기존 의뢰 처리·환불 흐름을 그대로 쓴다.
+const CART_MAX = 10;
+async function cartOrder(env, me, s) {
+  const items = Array.isArray(s.items) ? s.items : [];
+  if (!items.length) throw new HttpError(400, '장바구니가 비어 있습니다.');
+  if (items.length > CART_MAX) throw new HttpError(400, '한 번에 ' + CART_MAX + '건까지 주문할 수 있습니다.');
+  const phone = clean(s.phone, 20);
+  if (!/^0\d{1,2}-?\d{3,4}-?\d{4}$/.test(phone)) throw new HttpError(400, '연락처를 정확히 입력해 주세요.');
+  const rows = [], list = [];
+  for (const it of items) {
+    const title = clean(it && it.title, 80);
+    if (!title) throw new HttpError(400, '장바구니 항목의 도서 제목을 확인해 주세요.');
+    const q = serviceQuote({ svc: it.svc, pages: it.pages });
+    rows.push([q.rows[0][0] + ' · ' + title, q.supply]);
+    list.push({ svc: it.svc, title, pages: it.svc === 'cover' ? 0 : Math.round(+it.pages), due: clean(it.due, 20), msg: clean(it.msg, 1000) });
+  }
+  const supply = rows.reduce((a, r) => a + r[1], 0), vat = Math.round(supply * 0.1), amount = supply + vat;
+  const d = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10).replace(/-/g, '');
+  const orderId = 'STB' + d + '-' + hex(crypto.getRandomValues(new Uint8Array(6)));
+  const orderName = ('셀더북 ' + SVC[list[0].svc] + (list.length > 1 ? ' 외 ' + (list.length - 1) + '건' : '') + ' · ' + list[0].title).slice(0, 100);
+  const spec = JSON.stringify({ kind: 'service', cart: true, svc: list.length === 1 ? list[0].svc : 'cart', title: list[0].title, items: list, phone }).slice(0, 20000);
+  await env.DB.prepare('INSERT INTO pay_orders(order_id, member_id, kind, order_name, supply, vat, amount, spec, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(orderId, me.id, 'service', orderName, supply, vat, amount, spec, 'READY', nowIso()).run();
+  const customerKey = 'stb_' + (await sha256('customer:' + me.id)).slice(0, 40);
+  return json({ orderId, orderName, amount, supply, vat, rows, clientKey: tossClientKey(env), customerKey, customerName: me.name, customerEmail: me.email });
+}
 async function saveToss(env, orderId, t) {
   const va = t.virtualAccount ? JSON.stringify({ bank: BANKS[+t.virtualAccount.bankCode] || t.virtualAccount.bankCode, account: t.virtualAccount.accountNumber, holder: t.virtualAccount.customerName || '', due: t.virtualAccount.dueDate || '' }) : null;
   const canceled = Math.max(0, (t.totalAmount || 0) - (t.balanceAmount ?? t.totalAmount ?? 0));
@@ -1108,6 +1136,8 @@ async function notifyPaid(env, orderId) {
     if (o.kind === 'revise') { if (o.status === 'DONE') await applyRevise(env, o, s); return; }
     const lines = o.kind === 'store'
       ? ['도서: ' + s.title + ' / 저자 ' + s.author, '수량: ' + s.qty + '권 (1권 ' + Number(s.price).toLocaleString('ko-KR') + '원)', '서점: sellthebook.net/@' + s.slug, '받는 분: ' + s.ship.name, '연락처: ' + s.ship.tel, '주소: ' + s.ship.addr, s.ship.memo ? '요청 사항: ' + s.ship.memo : '']
+      : o.kind === 'service' && Array.isArray(s.items)
+      ? ['장바구니 주문 ' + s.items.length + '건', '연락처: ' + (s.phone || ''), ...s.items.map((it, i) => (i + 1) + '. ' + (SVC[it.svc] || it.svc) + ' · ' + it.title + (it.pages ? ' · ' + it.pages + '쪽' : '') + (it.due ? ' · 희망 완료일 ' + it.due : '') + (it.msg ? ' · 요청: ' + it.msg : ''))]
       : o.kind === 'service'
       ? ['작업: ' + (SVC[s.svc] || s.svc), '도서: ' + s.title, s.pages ? '원고 면수: ' + s.pages + '쪽' : '', s.due ? '희망 완료일: ' + s.due : '', s.msg ? '요청 사항: ' + s.msg : '']
       : ['도서: ' + s.title + ' / 저자 ' + s.author, '사양: ' + (s.color === 'color' ? '4도 컬러' : '1도 흑백') + ' · ' + s.pages + '쪽 · ' + s.qty + '권', '휴먼터치: ' + (s.touch === 'edit' ? '편집기획(유료)' : '기본 검토'), '표지: ' + (s.cvMode === 'design' ? '디자인 맡김' : s.cvMode === 'up' ? '직접 제작' : '무료 템플릿·AI 시안'), '본문: ' + (s.msMode === 'layout' ? '내지 디자인 맡김' : s.msMode === 'auto' ? 'AI 자동 조판' : '본문 PDF'),
@@ -1135,8 +1165,9 @@ async function mailPaid(env, o, s) {
       '사양: ' + (s.color === 'color' ? '4도 컬러' : '1도 흑백') + ' · ' + s.pages + '쪽 · ' + s.qty + '권', '',
       '앞으로 이렇게 진행합니다.', '1. 셀더북 에디터가 원고를 읽고 기본 검토를 합니다.', '2. 편집팀이 인쇄용 표지·본문 파일을 만들어 올리면 컨펌을 요청하는 메일을 보내 드립니다.', '3. 파일을 컨펌하시면 인쇄를 시작하고, 판매가 시작되면 다시 알려 드립니다.'];
   } else if (o.kind === 'service') {
-    subject = wait ? '[셀더북] 입금 계좌를 안내해 드립니다 · ' + (SVC[s.svc] || '편집 의뢰') : '[셀더북] 의뢰가 접수되었습니다 · ' + (SVC[s.svc] || '편집 의뢰');
-    lines = [wait ? '기한 안에 입금하시면 결제가 끝나고 의뢰가 접수됩니다.' : (SVC[s.svc] || '편집') + ' 의뢰가 접수되었습니다. 편집팀이 이 메일 주소로 연락드려 원고를 받은 뒤 일정을 안내해 드립니다.', '', ...pay];
+    const sn = Array.isArray(s.items) ? (SVC[s.items[0].svc] || '편집') + (s.items.length > 1 ? ' 외 ' + (s.items.length - 1) + '건' : '') : (SVC[s.svc] || '편집 의뢰');
+    subject = wait ? '[셀더북] 입금 계좌를 안내해 드립니다 · ' + sn : '[셀더북] 의뢰가 접수되었습니다 · ' + sn;
+    lines = [wait ? '기한 안에 입금하시면 결제가 끝나고 의뢰가 접수됩니다.' : sn + ' 의뢰가 접수되었습니다. 편집팀이 이 메일 주소로 연락드려 원고를 받은 뒤 일정을 안내해 드립니다.', '', ...pay];
   } else if (o.kind === 'store') {
     subject = wait ? '[셀더북] 입금 계좌를 안내해 드립니다 · 『' + s.title + '』 주문' : '[셀더북] 주문이 접수되었습니다 · 『' + s.title + '』';
     lines = [wait ? '기한 안에 입금하시면 결제가 끝나고 주문이 접수됩니다.' : '『' + s.title + '』 ' + s.qty + '권 주문이 접수되었습니다. 인쇄해 받는 주소로 보내 드립니다.', '', ...pay];

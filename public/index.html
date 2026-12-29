@@ -53,7 +53,7 @@ table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:10px 8px
 .top .wrap{display:flex;align-items:center;gap:20px;padding:10px max(5vw,16px);flex-wrap:wrap}
 .logo{display:inline-flex;align-items:center;text-decoration:none;min-height:44px}.logo svg{flex:none;display:block}.lgH{height:30px;width:auto;color:#fff}.lgF{height:48px;width:auto;color:var(--ink)}
 .gnb{display:flex;gap:2px;overflow-x:auto;flex:1}.gnb a{flex:none;text-decoration:none;font-weight:600;padding:10px 11px;border-radius:8px;min-height:44px;display:flex;align-items:center}.gnb a:hover{background:#262626}.gnb a.on{color:#3fa9e0}
-.acct{display:flex;gap:8px;align-items:center}.acct .who{font-size:14px;font-weight:600;max-width:9em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.acct .btn:not(.p){background:transparent;color:#fff;border-color:#444}
+.cartbtn{position:relative;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:10px;color:inherit;text-decoration:none;flex:none}.cartbtn:hover{background:var(--soft)}.cartbtn svg{width:23px;height:23px}.cartn{position:absolute;top:3px;right:1px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--key);color:#fff;font-size:11px;font-weight:700;line-height:18px;text-align:center}.cartwrap{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:32px;align-items:start}.cartsum{border:1px solid var(--line);border-radius:14px;padding:20px}.carttbl td{vertical-align:top}.ckagree{display:flex;gap:8px;align-items:flex-start;font-size:14px;line-height:1.6;margin:14px 0 4px}.ckagree input[type=checkbox]{width:18px;height:18px;min-height:0;flex:none;margin:3px 0 0;padding:0}@media(max-width:900px){.cartwrap{grid-template-columns:1fr}}.acct{display:flex;gap:8px;align-items:center}.acct .who{font-size:14px;font-weight:600;max-width:9em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.acct .btn:not(.p){background:transparent;color:#fff;border-color:#444}
 @media(max-width:900px){.gnb{order:3;flex-basis:100%;margin:0 -8px}.acct .btn{padding:0 12px}}
 </style>
 <header class="top"><div class="wrap">
@@ -66,7 +66,7 @@ table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:10px 8px
     <a href="#org" data-g="org">기관 출판</a>
     <a href="#help" data-g="help">도움말</a>
   </nav>
-  <div class="acct" id="acct"><button class="btn" data-open="login">로그인</button><button class="btn p" data-open="join">회원가입</button></div>
+  <a class="cartbtn" href="#cart" aria-label="장바구니"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h2.2l2.1 10.2a1.6 1.6 0 0 0 1.6 1.3h8.4a1.6 1.6 0 0 0 1.6-1.2L20.5 8H6.1"/><circle cx="9.5" cy="19.5" r="1.3"/><circle cx="17" cy="19.5" r="1.3"/></svg><span class="cartn" data-cartn hidden>0</span></a><div class="acct" id="acct"><button class="btn" data-open="login">로그인</button><button class="btn p" data-open="join">회원가입</button></div>
 </div></header>
 
 <main>
@@ -739,6 +739,14 @@ body:has(#ov:not([hidden])) .qfab,body:has(#ov:not([hidden])) .cb-fab{display:no
     <div class="stores"><figure><img data-pubsrc="eb-kyobo.jpg" alt="교보문고 eBook" width="112" height="112" loading="lazy"><figcaption>교보문고 eBook</figcaption></figure><figure><img data-pubsrc="eb-yes24.jpg" alt="예스24 eBook" width="112" height="112" loading="lazy"><figcaption>예스24 eBook</figcaption></figure><figure><img data-pubsrc="eb-aladin.jpg" alt="알라딘 eBook" width="112" height="112" loading="lazy"><figcaption>알라딘 eBook</figcaption></figure><figure><img data-pubsrc="eb-ridi.jpg" alt="리디" width="112" height="112" loading="lazy"><figcaption>리디</figcaption></figure><figure><img data-pubsrc="eb-millie.jpg" alt="밀리의서재" width="112" height="112" loading="lazy"><figcaption>밀리의서재</figcaption></figure><figure><img data-pubsrc="eb-series.jpg" alt="네이버 시리즈" width="112" height="112" loading="lazy"><figcaption>네이버 시리즈</figcaption></figure><figure><img data-pubsrc="eb-onestory.jpg" alt="원스토어" width="112" height="112" loading="lazy"><figcaption>원스토어</figcaption></figure><figure><img data-pubsrc="eb-bookcube.jpg" alt="북큐브" width="112" height="112" loading="lazy"><figcaption>북큐브</figcaption></figure><figure><img data-pubsrc="eb-mekia.jpg" alt="웅진메키아" width="112" height="112" loading="lazy"><figcaption>웅진메키아</figcaption></figure><figure><img data-pubsrc="eb-readinglock.jpg" alt="리딩락(와이투북)" width="112" height="112" loading="lazy"><figcaption>리딩락(와이투북)</figcaption></figure><figure><img data-pubsrc="eb-bookers.jpg" alt="부커스" width="112" height="112" loading="lazy"><figcaption>부커스</figcaption></figure><figure><img data-pubsrc="eb-upaper.jpg" alt="유페이퍼" width="112" height="112" loading="lazy"><figcaption>유페이퍼</figcaption></figure></div></div></div></div>
 </section>
 <a class="qfab" href="#pricing" aria-label="견적 내기 바로가기"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="2.5" width="16" height="19" rx="2.5"/><rect x="7" y="5.5" width="10" height="4" rx="1"/><path d="M8 13h.01M12 13h.01M16 13h.01M8 17h.01M12 17h.01M16 17h.01"/></svg></i><span>견적 내기</span></a>
+<section class="view" id="v-cart" hidden>
+  <div class="band svhead"><div class="wrap"><h2 class="h1">장바구니</h2><p class="muted" style="max-width:40em">담아 둔 편집·디자인 서비스를 확인하고 한 번에 주문하세요.</p></div></div>
+  <div class="band"><div class="wrap cartwrap"><div id="cartList"></div><aside class="cartsum" id="cartSum" hidden></aside></div></div>
+</section>
+<section class="view" id="v-checkout" hidden>
+  <div class="band svhead"><div class="wrap"><h2 class="h1">주문서</h2><p class="muted" style="max-width:40em">주문 상품과 주문자 정보를 확인한 뒤 결제해 주세요.</p></div></div>
+  <div class="band"><div class="wrap cartwrap"><div id="ckMain"></div><aside class="cartsum" id="ckSum" hidden></aside></div></div>
+</section>
 </main>
 
 <style>
@@ -966,7 +974,7 @@ document.addEventListener('click',async e=>{
 /* ---- 라우팅 ---- */
 const STUDIO=['studio','drafts','new-paper','progress','mystore','books','sales','settle','calc','requests','account'];
 const HELP=['help','guide','knowhow','ask'];
-const SIMPLE={home:'v-home',intro:'v-intro',humantouch:'v-humantouch',design:'v-design',pricing:'v-pricing',published:'v-published',org:'v-org',quote:'v-org',store:'v-store',terms:'v-terms',privacy:'v-privacy'};
+const SIMPLE={home:'v-home',intro:'v-intro',humantouch:'v-humantouch',design:'v-design',pricing:'v-pricing',published:'v-published',org:'v-org',quote:'v-org',store:'v-store',terms:'v-terms',privacy:'v-privacy',cart:'v-cart',checkout:'v-checkout'};
 let faqC='전체';
 function route(){
   const h=location.hash?location.hash.slice(1):(PUBSLUG?'store':'home');let view='v-home',g='',pane=null;if(h==='pubinfo'||h==='lounge'){location.replace('#ask');return}if(h==='notice'){location.replace('#knowhow');return}
@@ -976,7 +984,7 @@ function route(){
   $$('.gnb a').forEach(a=>a.classList.toggle('on',a.dataset.g===g));
   if(pane){const sec=$('#'+view);sec.querySelectorAll('.pane').forEach(p=>p.hidden=p.id!=='p-'+pane);sec.querySelectorAll('.side a').forEach(a=>a.classList.toggle('on',a.dataset.p===pane))}
   if(h==='quote')$('#quote').scrollIntoView();else window.scrollTo(0,0);
-  const r={account:renderAccount,store:renderStore,mystore:renderMyStore,drafts:renderTemp,progress:renderRev,requests:renderOrd,books:renderBooks,published:renderPublished,calc:drawSpec,knowhow:()=>loadKnow().then(()=>{renderKnowList();renderBoard('column')}),home:()=>colPreview($('#homeNotice')),help:renderHelp,guide:renderFaq,ask:()=>{renderPinned();renderBoard('pubinfo')},'new-paper':()=>{wzRender();resumeBar();docRestore()},pricing:est}[pane||h];
+  const r={cart:renderCart,checkout:renderCheckout,account:renderAccount,store:renderStore,mystore:renderMyStore,drafts:renderTemp,progress:renderRev,requests:renderOrd,books:renderBooks,published:renderPublished,calc:drawSpec,knowhow:()=>loadKnow().then(()=>{renderKnowList();renderBoard('column')}),home:()=>colPreview($('#homeNotice')),help:renderHelp,guide:renderFaq,ask:()=>{renderPinned();renderBoard('pubinfo')},'new-paper':()=>{wzRender();resumeBar();docRestore()},pricing:est}[pane||h];
   if(r)r();counts();
 }
 addEventListener('hashchange',route);
@@ -1010,7 +1018,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-req]');if(
     $('#oGo').disabled=true;api('inquiries',{category:'기타',title:t+' 견적 문의 · '+bk.slice(0,40),body:'도서 제목·분량: '+bk+'\n희망 완료일: '+(due||'미정')+'\n요청 사항: '+(msg||'없음')}).then(done).catch(x=>{er.textContent=x.message;$('#oGo').disabled=false})})});
 /* 편집·디자인 단독 의뢰: 면수로 금액을 계산하고 바로 결제한다 (표지 디자인은 정액) */
 function svcOpen(k,t){const cover=k==='cover';
-  modal('<h2 id="mdT">'+esc(t)+'</h2><p class="muted" style="margin:0">OHK 편집팀 · '+(cover?'앞·뒤표지·책등 정액':'250쪽 기준가를 원고 면수에 비례해 계산')+'</p><form onsubmit="return false"><label class="f" for="oTitle">도서 제목</label><input id="oTitle" maxlength="80" placeholder="예: 나의 첫 번째 책">'+(cover?'':'<label class="f" for="oPages">원고 면수 <small class="note">책으로 만들었을 때의 예상 쪽수</small></label><input id="oPages" type="number" min="24" max="800" step="1" inputmode="numeric" placeholder="예: 220">')+'<label class="f" for="oDue">희망 완료일</label><input id="oDue" type="date"><label class="f" for="oMsg">요청 사항</label><textarea id="oMsg" rows="3"></textarea><dl class="paysum" id="oSum"></dl><p class="err" id="oErr" role="alert"></p><button class="btn p" type="button" id="oGo" style="width:100%">'+(API?'결제하고 신청':'신청하기')+'</button><p class="note" style="margin-bottom:0">'+(cover?'':'실제 원고 분량이 입력한 면수와 크게 다르면 편집팀이 차액을 안내합니다. ')+'결제 후 편집팀이 가입하신 이메일로 연락드려 원고를 받은 뒤 편집일정을 별도로 안내해드립니다.</p></form>');
+  modal('<h2 id="mdT">'+esc(t)+'</h2><p class="muted" style="margin:0">OHK 편집팀 · '+(cover?'앞·뒤표지·책등 정액':'250쪽 기준가를 원고 면수에 비례해 계산')+'</p><form onsubmit="return false"><label class="f" for="oTitle">도서 제목</label><input id="oTitle" maxlength="80" placeholder="예: 나의 첫 번째 책">'+(cover?'':'<label class="f" for="oPages">원고 면수 <small class="note">책으로 만들었을 때의 예상 쪽수</small></label><input id="oPages" type="number" min="24" max="800" step="1" inputmode="numeric" placeholder="예: 220">')+'<label class="f" for="oDue">희망 완료일</label><input id="oDue" type="date"><label class="f" for="oMsg">요청 사항</label><textarea id="oMsg" rows="3"></textarea><dl class="paysum" id="oSum"></dl><p class="err" id="oErr" role="alert"></p><div style="display:flex;gap:8px"><button class="btn" type="button" id="oCart" style="flex:1">장바구니 담기</button><button class="btn p" type="button" id="oGo" style="flex:1">'+(API?'바로 결제하고 신청':'신청하기')+'</button></div><p class="note" style="margin-bottom:0">'+(cover?'':'실제 원고 분량이 입력한 면수와 크게 다르면 편집팀이 차액을 안내합니다. ')+'결제 후 편집팀이 가입하신 이메일로 연락드려 원고를 받은 뒤 편집일정을 별도로 안내해드립니다.</p></form>');
   const pg=()=>cover?0:Math.round(+($('#oPages').value||0)),ok=()=>cover||(pg()>=24&&pg()<=800);
   const sum=()=>{const el=$('#oSum');if(!ok()){el.innerHTML='<dt>결제 금액</dt><dd>면수를 입력하면 계산됩니다</dd>';return}const s=optOf(k,pg()),v=Math.round(s*.1);el.innerHTML='<dt>'+esc(t)+(cover?'':' ('+pg()+'쪽)')+'</dt><dd>'+won(s)+'</dd><dt>부가세 (10%)</dt><dd>'+won(v)+'</dd><dt class="tot">결제 금액</dt><dd class="tot">'+won(s+v)+'</dd>'};sum();
   if(!cover)$('#oPages').addEventListener('input',sum);
@@ -1022,7 +1030,48 @@ function svcOpen(k,t){const cover=k==='cover';
     if(!getMember()){askJoin('결제하고 신청하려면 셀더북 회원가입이 필요합니다. 가입을 마치면 지금 쓰신 내용 그대로 이어서 결제할 수 있습니다.',{type:'svc',hash:location.hash,req});return}
     const b=$('#oGo');b.disabled=true;let o;
     try{o=await api('pay/order',{spec:{kind:'service',svc:k,title,pages:req.pages,due:req.due,msg:req.msg}})}catch(x){er.textContent=x.message;b.disabled=false;return}
-    payOpen(o,{kind:'service',req})})}
+    payOpen(o,{kind:'service',req})});
+  $('#oCart').addEventListener('click',()=>{const er=$('#oErr'),title=$('#oTitle').value.trim();er.textContent='';
+    if(!title){er.textContent='도서 제목을 입력해 주세요.';return}
+    if(!ok()){er.textContent='원고 면수를 24쪽에서 800쪽 사이로 입력해 주세요.';return}
+    const c=cartGet();if(c.length>=CART_MAX){er.textContent='장바구니에는 '+CART_MAX+'건까지 담을 수 있습니다.';return}
+    c.push({id:Date.now(),k,t,title,pages:pg(),due:$('#oDue').value,msg:$('#oMsg').value.trim()});cartSet(c);
+    modal('<h2 id="mdT">장바구니에 담았습니다</h2><p>'+esc(t)+' · '+esc(title)+'</p><p class="note">장바구니에 '+c.length+'건이 있습니다. 다른 서비스도 함께 담아 한 번에 주문할 수 있습니다.</p><div style="display:flex;gap:8px"><button class="btn" type="button" data-close style="flex:1">계속 둘러보기</button><a class="btn p" href="#cart" data-close style="flex:1;text-align:center">장바구니 보기</a></div>')})}
+
+/* ---- 장바구니 (2026-12-29) ----
+   편집·디자인 서비스를 담아 두었다가 주문서에서 한 번에 결제한다. 이 브라우저에 저장하고, 금액은 서버가 다시 계산한다 */
+const CART_MAX=10;
+function cartGet(){const c=S.get('cart',[]);return Array.isArray(c)?c:[]}
+function cartSet(c){S.set('cart',c);cartBadge()}
+function cartBadge(){const n=cartGet().length;$$('[data-cartn]').forEach(e=>{e.textContent=n;e.hidden=!n})}
+const cartPrice=it=>optOf(it.k,it.k==='cover'?0:it.pages);
+function cartSumHtml(c,tail){const sp=c.reduce((a,it)=>a+cartPrice(it),0),v=Math.round(sp*.1);
+  return '<h3 style="margin:0 0 12px">결제 예정 금액</h3><dl class="paysum"><dt>상품 '+c.length+'건</dt><dd>'+won(sp)+'</dd><dt>부가세 (10%)</dt><dd>'+won(v)+'</dd><dt class="tot">합계</dt><dd class="tot">'+won(sp+v)+'</dd></dl>'+tail}
+function cartRowInfo(it){return esc(it.title)+(it.k==='cover'?' · 정액':' · '+it.pages+'쪽')+(it.due?'<br><small class="note">희망 완료일 '+esc(it.due)+'</small>':'')}
+function renderCart(){const c=cartGet(),L=$('#cartList'),Sm=$('#cartSum');if(!L)return;
+  if(!c.length){Sm.hidden=true;L.innerHTML='<div class="empty">장바구니가 비어 있습니다.<br><br><a class="btn p" href="#design">편집·디자인 서비스 보기</a> <a class="btn" href="#pricing">견적 내기</a></div>';return}
+  Sm.hidden=false;
+  L.innerHTML='<table class="stack carttbl"><thead><tr><th>상품</th><th>도서 · 분량</th><th style="text-align:right">금액</th><th style="text-align:right">관리</th></tr></thead><tbody>'+c.map((it,i)=>'<tr><td><b>'+esc(it.t)+'</b><br><small class="note">OHK 편집팀</small></td><td>'+cartRowInfo(it)+'</td><td class="n">'+won(cartPrice(it))+'</td><td class="n"><button class="btn" type="button" data-cartdel="'+i+'" style="padding:6px 12px;font-size:13px" aria-label="'+esc(it.t)+' 삭제">삭제</button></td></tr>').join('')+'</tbody></table><p class="note">금액은 부가세 별도입니다. 실제 원고 분량이 입력한 면수와 크게 다르면 편집팀이 차액을 안내합니다. <a href="#design">다른 서비스 더 담기</a></p>';
+  Sm.innerHTML=cartSumHtml(c,'<button class="btn p" type="button" id="cartGo" style="width:100%">주문하기</button><button class="btn" type="button" id="cartClear" style="width:100%;margin-top:8px">장바구니 비우기</button>');
+  L.querySelectorAll('[data-cartdel]').forEach(b=>b.addEventListener('click',()=>{const c2=cartGet();c2.splice(+b.dataset.cartdel,1);cartSet(c2);renderCart()}));
+  $('#cartClear').addEventListener('click',()=>{cartSet([]);renderCart()});
+  $('#cartGo').addEventListener('click',()=>{if(API&&!getMember()){askJoin('주문하려면 셀더북 회원 로그인이 필요합니다. 로그인하면 장바구니 그대로 주문서로 이어집니다.',{type:'cart'});return}location.hash='checkout'})}
+function renderCheckout(){const c=cartGet(),M=$('#ckMain'),Sm=$('#ckSum');if(!M)return;
+  if(!c.length){location.replace('#cart');return}
+  if(API&&!getMember()){Sm.hidden=true;M.innerHTML='<div class="empty">주문서를 작성하려면 로그인해 주세요.<br><br><button class="btn p" type="button" data-open="login">로그인</button> <button class="btn" type="button" data-open="join">회원가입</button></div>';return}
+  const me=getMember()||{};Sm.hidden=false;
+  M.innerHTML='<h3 style="margin-top:0">주문 상품</h3><table class="stack carttbl"><thead><tr><th>상품</th><th>도서 · 분량</th><th style="text-align:right">금액</th></tr></thead><tbody>'+c.map(it=>'<tr><td><b>'+esc(it.t)+'</b></td><td>'+cartRowInfo(it)+'</td><td class="n">'+won(cartPrice(it))+'</td></tr>').join('')+'</tbody></table><p class="note"><a href="#cart">장바구니로 돌아가 고치기</a></p>'
+   +'<h3 style="margin-top:28px">주문자 정보</h3><form onsubmit="return false"><label class="f" for="ckName">이름</label><input id="ckName" value="'+esc(me.name||'')+'" readonly><label class="f" for="ckMail">이메일 <small class="note">작업 안내와 결제 영수증을 받는 주소</small></label><input id="ckMail" value="'+esc(me.email||'')+'" readonly><label class="f" for="ckTel">연락처</label><input id="ckTel" type="tel" inputmode="tel" maxlength="20" autocomplete="tel" placeholder="010-0000-0000"></form>'
+   +'<h3 style="margin-top:28px">진행 안내</h3><p class="note" style="margin:0">결제 후 편집팀이 이메일로 연락드려 원고를 받고 일정을 안내합니다. 작업 착수 전에 취소하면 전액 환불하며, 착수 뒤에는 이용약관 제14조에 따라 이미 제공한 작업 분량을 공제하고 환불합니다.</p>';
+  Sm.innerHTML=cartSumHtml(c,'<label class="ckagree"><input type="checkbox" id="ckAgree"><span>주문 내용과 <a href="#terms" target="_blank" rel="noopener">이용약관의 취소·환불 규정</a>을 확인했으며 결제에 동의합니다.</span></label><p class="err" id="ckErr" role="alert"></p><button class="btn p" type="button" id="ckGo" style="width:100%">결제하기</button>');
+  $('#ckGo').addEventListener('click',async()=>{const er=$('#ckErr'),tel=$('#ckTel').value.trim();er.textContent='';
+    if(!/^0\d{1,2}-?\d{3,4}-?\d{4}$/.test(tel)){er.textContent='연락처를 정확히 입력해 주세요.';$('#ckTel').focus();return}
+    if(!$('#ckAgree').checked){er.textContent='주문 내용과 취소·환불 규정 확인에 동의해 주세요.';return}
+    if(!API){er.textContent='지금은 결제를 진행할 수 없습니다. 대표전화 1800-9386으로 문의해 주세요.';return}
+    const b=$('#ckGo');b.disabled=true;let o;
+    try{o=await api('pay/order',{spec:{kind:'cart',phone:tel,items:cartGet().map(it=>({svc:it.k,title:it.title,pages:it.k==='cover'?0:it.pages,due:it.due||'',msg:it.msg||''}))}})}catch(x){er.textContent=x.message;b.disabled=false;return}
+    payOpen(o,{kind:'service',cart:true,n:c.length})})}
+addEventListener('storage',e=>{if(e.key==='stb_cart')cartBadge()});cartBadge();
 
 /* ---- 요금 계산 ---- */
 function est(){let p=Math.min(800,Math.max(C.minPages,Math.round(+$('#xPages').value||250)));if(p%2)p++;const q=Math.max(C.minQty,Math.round(+$('#xQty').value||C.minQty));
@@ -1401,15 +1450,15 @@ function payReturn(q){
   const pend=S.get('pay_pending',null),svc=pend&&pend.kind==='service',sto=pend&&pend.kind==='store',rev=pend&&pend.kind==='revise';
   if(q.pay==='fail'&&rev){S.set('pay_pending',null);location.hash='books';modal('<h2 id="mdT">수정 요청이 접수되지 않았습니다</h2><p>'+esc(q.code==='PAY_PROCESS_CANCELED'||q.code==='USER_CANCEL'?'결제를 취소하셨습니다.':q.message||'결제 중 문제가 생겼습니다.')+'</p><p class="note">수정 작업비가 결제되지 않아 요청이 편집팀에 전달되지 않았습니다. 출간 도서의 컨펌 화면에서 다시 요청할 수 있습니다.</p>');return}
   if(q.pay==='fail'&&sto){S.set('pay_pending',null);modal('<h2 id="mdT">결제가 완료되지 않았습니다</h2><p>'+esc(q.code==='PAY_PROCESS_CANCELED'||q.code==='USER_CANCEL'?'결제를 취소하셨습니다.':q.message||'결제 중 문제가 생겼습니다.')+'</p><p class="note">주문은 접수되지 않았습니다. 다시 주문하시려면 책의 주문하기를 눌러 주세요.</p>');return}
-  if(q.pay==='fail'&&svc){location.hash='design';modal('<h2 id="mdT">결제가 완료되지 않았습니다</h2><p>'+esc(q.code==='PAY_PROCESS_CANCELED'||q.code==='USER_CANCEL'?'결제를 취소하셨습니다.':q.message||'결제 중 문제가 생겼습니다.')+'</p><p class="note">의뢰는 접수되지 않았습니다. 준비되면 편집·디자인 페이지에서 다시 신청해 주세요.</p>');return}
+  if(q.pay==='fail'&&svc){location.hash=pend.cart?'cart':'design';modal('<h2 id="mdT">결제가 완료되지 않았습니다</h2><p>'+esc(q.code==='PAY_PROCESS_CANCELED'||q.code==='USER_CANCEL'?'결제를 취소하셨습니다.':q.message||'결제 중 문제가 생겼습니다.')+'</p><p class="note">'+(pend.cart?'주문은 접수되지 않았습니다. 장바구니는 그대로 남아 있으니 주문서에서 다시 결제하시면 됩니다.':'의뢰는 접수되지 않았습니다. 준비되면 편집·디자인 페이지에서 다시 신청해 주세요.')+'</p>');return}
   if(q.pay==='fail'){const back=payRestore();location.hash=back?'new-paper':'progress';
     modal('<h2 id="mdT">결제가 완료되지 않았습니다</h2><p>'+esc(q.code==='PAY_PROCESS_CANCELED'||q.code==='USER_CANCEL'?'결제를 취소하셨습니다.':q.message||'결제 중 문제가 생겼습니다.')+'</p><p class="note">'+(back?'작성하신 신청 내용은 그대로 남아 있습니다. 마지막 단계에서 확인 항목에 다시 동의하고 결제하시면 됩니다.':'출판 신청을 처음부터 다시 진행해 주세요.')+'</p>');return}
   if(!sto)location.hash=rev?'books':svc?'requests':'progress';modal('<h2 id="mdT">결제를 확인하고 있습니다</h2><p class="note">창을 닫지 말고 잠시 기다려 주세요.</p>');
   api('pay/confirm',{paymentKey:q.paymentKey,orderId:q.orderId,amount:+q.amount}).then(j=>{const o=j.order,p=S.get('pay_pending',null);
-    if(p&&p.orderId===o.orderId){if(p.kind==='store'||p.kind==='revise'){}else if(p.kind==='service'){const od=S.get('orders',[]);od.unshift({t:p.req.t+' · '+p.req.title,s:'OHK 편집팀',d:today(),pay:{id:o.orderId,amount:o.amount,status:o.status}});S.set('orders',od)}else applyDone(p.w,o);S.set('pay_pending',null);route()}
+    if(p&&p.orderId===o.orderId){if(p.kind==='store'||p.kind==='revise'){}else if(p.kind==='service'&&p.cart){cartSet([])}else if(p.kind==='service'){const od=S.get('orders',[]);od.unshift({t:p.req.t+' · '+p.req.title,s:'OHK 편집팀',d:today(),pay:{id:o.orderId,amount:o.amount,status:o.status}});S.set('orders',od)}else applyDone(p.w,o);S.set('pay_pending',null);route()}
     const wait=o.status==='WAITING_FOR_DEPOSIT',va=o.vbank;
     modal('<h2 id="mdT">'+(wait?'입금 계좌를 안내해 드립니다':'결제가 끝났습니다')+'</h2><dl class="paysum"><dt>주문번호</dt><dd>'+esc(o.orderId)+'</dd><dt>'+(wait?'입금할 금액':'결제 금액')+'</dt><dd>'+won(o.amount)+'</dd>'+(o.method?'<dt>결제 수단</dt><dd>'+esc(o.method)+'</dd>':'')+(wait&&va?'<dt>입금 계좌</dt><dd>'+esc(va.bank)+' '+esc(va.account)+'</dd>'+(va.due?'<dt>입금 기한</dt><dd>'+esc(va.due.slice(0,16).replace('T',' '))+'</dd>':''):'')+'</dl><p>'+(rev?(wait?'기한 안에 입금하시면 결제가 끝나고 수정 요청이 접수됩니다.':'수정 작업비 결제가 끝나 수정 요청이 편집팀에 접수되었습니다. 고친 파일을 다음 차수 컨펌 파일로 올리면 이메일로 알려 드립니다.'):sto?(wait?'기한 안에 입금하시면 결제가 끝나고 주문이 접수됩니다.':'주문이 접수되었습니다. 셀더북이 인쇄해 받는 주소로 보내 드립니다. 진행 상황은 연락처로 안내합니다.'):svc?(wait?'기한 안에 입금하시면 결제가 끝나고 의뢰가 접수됩니다.':'의뢰가 성공적으로 접수되었습니다. 편집팀이 가입하신 이메일로 연락드려 원고를 받은 뒤 편집일정을 별도로 안내해드릴 예정입니다. 감사합니다.'):wait?'기한 안에 입금하시면 결제가 끝나고 기본 검토를 시작합니다.':'출판 신청이 접수되었습니다. 에디터의 기본 검토가 시작되면 이메일과 내 출판 현황으로 알려 드립니다.')+'</p>'+(o.receipt?'<p class="note"><a href="'+esc(o.receipt)+'" target="_blank" rel="noopener">결제 영수증 보기</a></p>':'')+'<button class="btn p" type="button" style="width:100%" data-close>확인</button>')})
-  .catch(x=>{const back=!svc&&!sto&&!rev&&payRestore();if(back)location.hash='new-paper';else if(svc)location.hash='design';
+  .catch(x=>{const back=!svc&&!sto&&!rev&&payRestore();if(back)location.hash='new-paper';else if(svc)location.hash=pend&&pend.cart?'cart':'design';
     modal('<h2 id="mdT">결제를 승인하지 못했습니다</h2><p>'+esc(x.message)+'</p><p class="note">승인되지 않은 결제는 청구되지 않습니다. 카드사 문자로 결제 알림을 받으셨다면 대표전화 1800-9386으로 알려 주세요.</p>')})}
 $('#bPrev').addEventListener('click',()=>{if(W.step>1){W.step--;wzRender()}});
 $('#bSave').addEventListener('click',()=>{autoSave(true,true);const b=$('#bSave');b.textContent='저장됨';setTimeout(()=>b.textContent='저장',1500)});
@@ -1761,6 +1810,7 @@ function askJoin(msg,resume){try{sessionStorage.setItem('stb_resume',JSON.string
 function resumeAfterAuth(){let r=null;try{r=JSON.parse(sessionStorage.getItem('stb_resume')||'null');sessionStorage.removeItem('stb_resume')}catch(e){}
   if(!r||!getMember())return;
   if(r.type==='check'){const box=PENDCK;PENDCK=null;if(box&&box.isConnected&&box.querySelector('.ck-in').value.trim())runCheck(box);return}
+  if(r.type==='cart'){location.hash='checkout';return}
   if(r.type==='svc'&&r.req){const q=r.req,go=()=>{svcOpen(q.k,q.t);$('#oTitle').value=q.title||'';if($('#oPages'))$('#oPages').value=q.pages||'';$('#oDue').value=q.due||'';$('#oMsg').value=q.msg||'';const pi=$('#oPages');if(pi)pi.dispatchEvent(new Event('input'))};
     if(r.hash&&location.hash!==r.hash){location.hash=r.hash;setTimeout(go,300)}else go();return}
   if(r.type==='buy'){if(r.path&&location.pathname!==r.path)return;let n=0;const tryOpen=()=>{const b=document.querySelector('[data-buy="'+r.id+'"]');if(b){b.click();return}if(++n<20)setTimeout(tryOpen,250)};

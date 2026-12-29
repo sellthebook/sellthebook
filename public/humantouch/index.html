@@ -29,7 +29,7 @@ table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:10px 8px
 .top .wrap{display:flex;align-items:center;gap:20px;padding:10px max(5vw,16px);flex-wrap:wrap}
 .logo{display:inline-flex;align-items:center;text-decoration:none;min-height:44px}.logo svg{flex:none;display:block}.lgH{height:30px;width:auto;color:#fff}.lgF{height:48px;width:auto;color:var(--ink)}
 .gnb{display:flex;gap:2px;overflow-x:auto;flex:1}.gnb a{flex:none;text-decoration:none;font-weight:600;padding:10px 11px;border-radius:8px;min-height:44px;display:flex;align-items:center}.gnb a:hover{background:#262626}.gnb a.on{color:#3fa9e0}
-.acct{display:flex;gap:8px;align-items:center}.acct .who{font-size:14px;font-weight:600;max-width:9em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.acct .btn:not(.p){background:transparent;color:#fff;border-color:#444}
+.cartbtn{position:relative;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:10px;color:inherit;text-decoration:none;flex:none}.cartbtn:hover{background:var(--soft)}.cartbtn svg{width:23px;height:23px}.cartn{position:absolute;top:3px;right:1px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--key);color:#fff;font-size:11px;font-weight:700;line-height:18px;text-align:center}.cartwrap{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:32px;align-items:start}.cartsum{border:1px solid var(--line);border-radius:14px;padding:20px}.carttbl td{vertical-align:top}.ckagree{display:flex;gap:8px;align-items:flex-start;font-size:14px;line-height:1.6;margin:14px 0 4px}.ckagree input[type=checkbox]{width:18px;height:18px;min-height:0;flex:none;margin:3px 0 0;padding:0}@media(max-width:900px){.cartwrap{grid-template-columns:1fr}}.acct{display:flex;gap:8px;align-items:center}.acct .who{font-size:14px;font-weight:600;max-width:9em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.acct .btn:not(.p){background:transparent;color:#fff;border-color:#444}
 @media(max-width:900px){.gnb{order:3;flex-basis:100%;margin:0 -8px}.acct .btn{padding:0 12px}}
 
 
@@ -231,7 +231,7 @@ footer{background:var(--soft);border-top:1px solid var(--line);font-size:14px;co
     <a href="/#org">기관 출판</a>
     <a href="/faq/">도움말</a>
   </nav>
-  <div class="acct" id="acct"><a class="btn" href="/#login">로그인</a><a class="btn p" href="/#join">회원가입</a></div>
+  <a class="cartbtn" href="/#cart" aria-label="장바구니"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h2.2l2.1 10.2a1.6 1.6 0 0 0 1.6 1.3h8.4a1.6 1.6 0 0 0 1.6-1.2L20.5 8H6.1"></path><circle cx="9.5" cy="19.5" r="1.3"></circle><circle cx="17" cy="19.5" r="1.3"></circle></svg><span class="cartn" data-cartn="" hidden="">0</span></a><div class="acct" id="acct"><a class="btn" href="/#login">로그인</a><a class="btn p" href="/#join">회원가입</a></div>
 </div></header><main><section class="view">
   <div class="band hth"><div class="wrap"><span class="chip">휴먼터치</span><h1 class="h1" style="margin-top:14px">원고의 마지막은<br>사람이 다듬습니다</h1><p>AI가 세상의 모든 글을 써내는 시대에도 잘 읽히고 잘 팔리는 책에는 편집자의 손길이 필요합니다. 셀더북은 출판하는 모든 원고를 점검하고, 원하면 에디터가 출판용 도서로 기획합니다.</p></div></div>
   <div class="band"><div class="wrap">
