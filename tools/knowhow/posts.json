@@ -750,5 +750,69 @@
    "library-book-request-2.jpg": "책상 위 책을 두 손으로 집어 드는 그림",
    "library-book-request-3.jpg": "책이 서점을 거쳐 도서관으로 이어지는 페이퍼아트"
   }
+ },
+ {
+  "slug": "pod-meaning",
+  "md": "tools/knowhow/src/49_POD.md",
+  "date": "2026-12-29",
+  "desc": "POD는 주문이 들어온 뒤 책을 찍는 출판 방식입니다. 재고가 없다는 뜻, 디지털 인쇄, 배송까지의 순서와 맞는 책을 정리했습니다.",
+  "thumb": "pod-meaning-1.jpg",
+  "imgs": [
+   "pod-meaning-2.jpg",
+   "pod-meaning-3.jpg"
+  ],
+  "alt": {
+   "pod-meaning-1.jpg": "디지털 인쇄기에서 나온 책을 바라보는 여성 그림",
+   "pod-meaning-2.jpg": "구름 속 원고 파일이 인쇄기를 거쳐 책이 되어 집으로 가는 그림",
+   "pod-meaning-3.jpg": "택배 상자에서 책을 꺼내 드는 두 손 그림"
+  }
+ },
+ {
+  "slug": "book-table-of-contents",
+  "md": "tools/knowhow/src/50_책의목차.md",
+  "date": "2026-12-29",
+  "desc": "책의 목차를 시간순·주제별·문제 해결형·질문형으로 짜는 법, 머리말·부록 표기, 쪽 번호 확인 시점을 정리했습니다.",
+  "thumb": "book-table-of-contents-1.jpg",
+  "imgs": [
+   "book-table-of-contents-2.jpg",
+   "book-table-of-contents-3.jpg"
+  ],
+  "alt": {
+   "book-table-of-contents-1.jpg": "작업실 보드에 색색의 카드를 붙이며 목차를 짜는 남성 그림",
+   "book-table-of-contents-2.jpg": "펼친 책 위에 색깔별 건물이 계단으로 이어진 그림",
+   "book-table-of-contents-3.jpg": "책 옆에 색색의 카드를 차례로 늘어놓는 두 손 그림"
+  }
+ },
+ {
+  "slug": "how-to-make-an-autobiography",
+  "md": "tools/knowhow/src/51_자서전.md",
+  "date": "2026-12-29",
+  "desc": "자서전, 직접 쓰기·인터뷰 정리·대필 가운데 고르는 기준과 방식별 준비물·기간, 책으로 내는 과정과 비용을 정리했습니다.",
+  "thumb": "how-to-make-an-autobiography-1.jpg",
+  "imgs": [
+   "how-to-make-an-autobiography-2.jpg",
+   "how-to-make-an-autobiography-3.jpg"
+  ],
+  "alt": {
+   "how-to-make-an-autobiography-1.jpg": "사진첩을 펼쳐 놓고 이야기하는 아버지와 딸 그림",
+   "how-to-make-an-autobiography-2.jpg": "산수화 속 물길이 펼친 책으로 이어지는 그림",
+   "how-to-make-an-autobiography-3.jpg": "사진첩과 원고 위로 손을 맞잡은 두 사람 그림"
+  }
+ },
+ {
+  "slug": "manuscript-polishing",
+  "md": "tools/knowhow/src/52_윤문.md",
+  "date": "2026-12-29",
+  "desc": "윤문 뜻과 교정·교열과의 차이, 윤문에서 고치는 것, 맡기기 전 정할 범위와 저자 확인 방식을 정리했습니다.",
+  "thumb": "manuscript-polishing-1.jpg",
+  "imgs": [
+   "manuscript-polishing-2.jpg",
+   "manuscript-polishing-3.jpg"
+  ],
+  "alt": {
+   "manuscript-polishing-1.jpg": "밤 서재에서 원고를 고치는 여성 판화풍 그림",
+   "manuscript-polishing-2.jpg": "엉킨 실이 만년필을 지나 매끈한 리본이 되는 그림",
+   "manuscript-polishing-3.jpg": "돋보기 옆에서 만년필로 원고를 고쳐 쓰는 손 그림"
+  }
  }
 ]
