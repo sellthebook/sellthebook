@@ -6,3 +6,5 @@ Disallow: /typeset/
 Sitemap: https://sellthebook.net/sitemap.xml
 
 Sitemap: https://sellthebook.net/sitemap-authors.xml
+
+#DaumWebMasterTool:1919d6912134d45b81925d1a0e1992832cc361c92e5e5c5a2a1e23fba212be6e:i3Hu0ijEVrd9Rc8kwQ372g==

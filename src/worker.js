@@ -1477,17 +1477,21 @@ async function rateGuard(req, env, url) {
 }
 
 // ── IndexNow (2026-12-29) ────────────────────────────────────────────────
-// 사이트맵에서 새로 생기거나 lastmod가 바뀐 주소만 골라 IndexNow로 알린다.
+// 사이트맵(본 사이트맵 + 저자 연재 사이트맵)에서 새로 생기거나 lastmod가 바뀐 주소만 골라 IndexNow로 알린다.
+// 새 글은 tools/indexnow.py가 배포 직후 먼저 보내고, 이 크론은 그 밖의 변경(안내 페이지 등)과 누락분을 3시간마다 챙긴다.
 // api.indexnow.org에 보내면 참여 검색엔진(Bing·Yandex 등)이 공유하고, 네이버는 전용 주소로 따로 보낸다.
 // 키 파일: public/<키>.txt (내용 = 키). 크론: wrangler.jsonc triggers.crons
-const INDEXNOW_KEY = 'd4d85f3182fbf77b137ae9dee7dadd14';
+const INDEXNOW_KEY = '216407c69aa78addee9872027bb808b9'; // tools/indexnow.py(GitHub Actions, 새 글 즉시 전송)와 같은 키
 const INDEXNOW_HOST = 'sellthebook.net';
 const INDEXNOW_ENDPOINTS = ['https://api.indexnow.org/indexnow', 'https://searchadvisor.naver.com/indexnow'];
 async function indexNowRun(env) {
   await ensureSchema(env.DB);
-  const sm = await env.ASSETS.fetch(new Request('https://' + INDEXNOW_HOST + '/sitemap.xml'));
-  if (!sm.ok) return { error: 'sitemap ' + sm.status };
-  const xml = await sm.text();
+  let xml = '';
+  for (const f of ['/sitemap.xml', '/sitemap-authors.xml']) {
+    const sm = await env.ASSETS.fetch(new Request('https://' + INDEXNOW_HOST + f));
+    if (sm.ok) xml += await sm.text();
+  }
+  if (!xml) return { error: 'no sitemap' };
   const items = [...xml.matchAll(/<url>\s*<loc>([^<]+)<\/loc>(?:\s*<lastmod>([^<]+)<\/lastmod>)?/g)].map(m => ({ url: m[1].trim(), lastmod: (m[2] || '').trim() || 'none' }));
   const known = new Map(((await env.DB.prepare('SELECT url, lastmod FROM indexnow').all()).results || []).map(r => [r.url, r.lastmod]));
   const todo = items.filter(x => x.url.startsWith('https://' + INDEXNOW_HOST + '/') && known.get(x.url) !== x.lastmod);
