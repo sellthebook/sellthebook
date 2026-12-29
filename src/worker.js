@@ -1557,7 +1557,14 @@ export default {
     if (blocked) return withSec(new Response(blocked === 403 ? 'Forbidden' : 'Request rejected', { status: blocked, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } }));
     // 공개 서점 sellthebook.net/@주소 는 같은 화면(index.html)을 내보내고 화면에서 서점을 그린다
     if (/^\/(?:@|%40)[a-z0-9-]{3,30}\/?$/i.test(url.pathname)) return withSec(await env.ASSETS.fetch(new Request(new URL('/', url), req)));
-    if (!url.pathname.startsWith('/api/')) return withSec(await env.ASSETS.fetch(req));
+    if (!url.pathname.startsWith('/api/')) {
+      // 없는 주소는 404 안내 페이지(noindex)를 404 상태로 보낸다. assets의 not_found_handling은 쓰지 않는다:
+      // 그 설정을 켜면 브라우저가 직접 여는 /api/·/@서점 주소까지 워커 실행 전에 404로 막힌다(2026-12-29 구글 로그인 장애)
+      const r = await env.ASSETS.fetch(req);
+      if (r.status !== 404) return withSec(r);
+      const nf = await env.ASSETS.fetch(new Request(new URL('/404', url), { headers: { accept: 'text/html' } }));
+      return withSec(new Response(nf.ok ? nf.body : 'Not found', { status: 404, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } }));
+    }
     try { await ensureSchema(env.DB); await rateGuard(req, env, url); return withSec(await handleApi(req, env, url)); }
     catch (e) {
       if (e instanceof HttpError) return withSec(json({ error: e.message }, e.status));
