@@ -208,6 +208,15 @@ def main():
 <div class="list">{lst}</div></main>{FOOTER}</body></html>""")
     json.dump([{"slug": p['slug'], "t": p['t'], "d": p['date'].replace('-', '.'), "desc": p['desc'], "thumb": p.get('thumb', '')} for p in built],
               open(os.path.join(PUB, 'knowhow', 'posts.json'), 'w', encoding='utf-8'), ensure_ascii=False)
+    # 메인 화면(index.html)의 '출판 노하우' 칸에 최신 3편 링크를 HTML로 직접 적어 둔다.
+    # 화면 스크립트가 같은 3편을 다시 그리지만, 스크립트를 실행하지 않는 검색 로봇(네이버 Yeti 등)도 홈에서 칼럼으로 갈 수 있게 한다.
+    idx = os.path.join(PUB, 'index.html')
+    if os.path.isfile(idx):
+        h = open(idx, encoding='utf-8').read()
+        latest = ''.join(f'<a href="/knowhow/{p["slug"]}/"><span>{e(p["t"])}</span><time>{p["date"].replace("-", ".")}</time></a>' for p in built[:3])
+        h2 = re.sub(r'(<div class="newslist" id="homeNotice">)(.*?)(</div>)', lambda m: m.group(1) + latest + m.group(3), h, count=1, flags=re.S)
+        if h2 != h:
+            open(idx, 'w', encoding='utf-8').write(h2)
     today = datetime.date.today().isoformat()
     urls = [(SITE + '/', '2026-12-08'), (SITE + '/knowhow/', max([p['date'] for p in built] + [today]))] + [(f'{SITE}/knowhow/{p["slug"]}/', p.get('updated', p['date'])) for p in built]
     # tools/static_pages.py가 만든 주요 화면 정적 페이지(있을 때만)
