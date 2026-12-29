@@ -40,6 +40,8 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS proposal_src(id TEXT NOT NULL, part INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY(id, part))`,
   `CREATE TABLE IF NOT EXISTS stores(member_id INTEGER PRIMARY KEY, slug TEXT UNIQUE NOT NULL, name TEXT NOT NULL, intro TEXT NOT NULL DEFAULT '', color INTEGER NOT NULL DEFAULT 0, shelf TEXT NOT NULL DEFAULT '[]', updated_at TEXT NOT NULL)`,
   // 2026-12-28 회원 탈퇴: 진행 중인 건이 있으면 요청만 받아 두고, 법정 보관 정보는 회원 정보와 분리해 보관한다
+  // 2026-12-29 IndexNow: 검색엔진(Bing·네이버 등)에 알린 주소와 그때의 lastmod
+  `CREATE TABLE IF NOT EXISTS indexnow(url TEXT PRIMARY KEY, lastmod TEXT NOT NULL, sent_at INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS withdrawals(member_id INTEGER PRIMARY KEY, status TEXT NOT NULL, reason TEXT NOT NULL DEFAULT '', blockers TEXT NOT NULL DEFAULT '[]', requested_at TEXT NOT NULL, done_at TEXT)`,
   `CREATE TABLE IF NOT EXISTS withdrawn_members(member_id INTEGER PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL, joined_at TEXT NOT NULL, withdrawn_at TEXT NOT NULL, retain_until TEXT NOT NULL)`,
 ];
@@ -1474,6 +1476,37 @@ async function rateGuard(req, env, url) {
   }
 }
 
+// ── IndexNow (2026-12-29) ────────────────────────────────────────────────
+// 사이트맵에서 새로 생기거나 lastmod가 바뀐 주소만 골라 IndexNow로 알린다.
+// api.indexnow.org에 보내면 참여 검색엔진(Bing·Yandex 등)이 공유하고, 네이버는 전용 주소로 따로 보낸다.
+// 키 파일: public/<키>.txt (내용 = 키). 크론: wrangler.jsonc triggers.crons
+const INDEXNOW_KEY = 'd4d85f3182fbf77b137ae9dee7dadd14';
+const INDEXNOW_HOST = 'sellthebook.net';
+const INDEXNOW_ENDPOINTS = ['https://api.indexnow.org/indexnow', 'https://searchadvisor.naver.com/indexnow'];
+async function indexNowRun(env) {
+  await ensureSchema(env.DB);
+  const sm = await env.ASSETS.fetch(new Request('https://' + INDEXNOW_HOST + '/sitemap.xml'));
+  if (!sm.ok) return { error: 'sitemap ' + sm.status };
+  const xml = await sm.text();
+  const items = [...xml.matchAll(/<url>\s*<loc>([^<]+)<\/loc>(?:\s*<lastmod>([^<]+)<\/lastmod>)?/g)].map(m => ({ url: m[1].trim(), lastmod: (m[2] || '').trim() || 'none' }));
+  const known = new Map(((await env.DB.prepare('SELECT url, lastmod FROM indexnow').all()).results || []).map(r => [r.url, r.lastmod]));
+  const todo = items.filter(x => x.url.startsWith('https://' + INDEXNOW_HOST + '/') && known.get(x.url) !== x.lastmod);
+  if (!todo.length) return { sent: 0 };
+  const body = JSON.stringify({ host: INDEXNOW_HOST, key: INDEXNOW_KEY, keyLocation: 'https://' + INDEXNOW_HOST + '/' + INDEXNOW_KEY + '.txt', urlList: todo.slice(0, 10000).map(x => x.url) });
+  const res = {};
+  for (const ep of INDEXNOW_ENDPOINTS) {
+    try { const r = await fetch(ep, { method: 'POST', headers: { 'content-type': 'application/json; charset=utf-8' }, body }); res[ep] = r.status; }
+    catch (e) { res[ep] = 'ERR ' + e.message; }
+  }
+  // 한 곳이라도 받아 주면(200/202) 기록해 다음 실행 때 다시 보내지 않는다
+  if (Object.values(res).some(v => v === 200 || v === 202)) {
+    const now = Date.now();
+    await env.DB.batch(todo.map(x => env.DB.prepare('INSERT INTO indexnow(url, lastmod, sent_at) VALUES(?,?,?) ON CONFLICT(url) DO UPDATE SET lastmod=excluded.lastmod, sent_at=excluded.sent_at').bind(x.url, x.lastmod, now)));
+  }
+  console.log('indexnow', todo.length, JSON.stringify(res));
+  return { sent: todo.length, res };
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
@@ -1488,5 +1521,8 @@ export default {
       console.error(e);
       return withSec(json({ error: '요청을 처리하지 못했습니다. 잠시 뒤 다시 시도해 주세요.' }, 500));
     }
+  },
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(indexNowRun(env).catch(e => console.error('indexnow', e)));
   }
 };
