@@ -1794,13 +1794,16 @@ async function mailPaid(env, o, s) {
   const svcLines = its => its.flatMap(it => ['· ' + (SVC[it.svc] || '편집') + ' · 『' + (it.title || s.title || '') + '』' + (it.pages ? ' · ' + it.pages + '쪽' : ''), ...((it.files || []).length ? ['· 첨부 원고: ' + it.files.map(f => f.name).join(', ')] : [])]);
   const refundPub = ['## 취소·환불', '제작 착수 전에는 전액 환불됩니다. 착수 뒤 인쇄를 시작하기 전에 취소하시면 검토·제작 준비 작업비 20,000원을 공제하고 환불합니다(이용약관 제13조).'];
   const refundSvc = ['## 취소·환불', '작업 착수 전에는 전액 환불됩니다. 착수 후에는 이용약관 제14조에 따라 진행한 만큼 공제한 뒤 환불합니다.'];
+  // 가상계좌: 입금 기한을 문장에 넣고, 기한이 지나면 주문이 자동으로 취소된다는 점을 알린다(2026-12-30)
+  const dueTxt = va && va.due ? String(va.due).slice(0, 16).replace('T', ' ').replace(/-/g, '.') : '';
+  const dueLine = after => (dueTxt ? dueTxt + '까지 입금하시면 ' : '입금 기한 안에 입금하시면 ') + after + ' 기한이 지나면 입금 계좌가 닫히고 주문은 자동으로 취소됩니다. 다시 신청하시면 새 계좌를 받으실 수 있습니다.';
   const touchNote = '· 휴먼터치 편집기획은 원고를 받은 다음 영업일부터 약 5~7영업일이 걸립니다.';
   let subject, hello, lines, link = null, label = '진행 상황 보기';
   if (o.kind === 'publish') {
     subject = wait ? '[셀더북] 『' + s.title + '』 입금 계좌를 안내해 드립니다' : '[셀더북] 『' + s.title + '』 결제가 완료되었습니다';
     hello = wait ? '{name}님, 『' + s.title + '』 출판 신청의 입금 계좌를 안내해 드립니다.' : '{name}님, 결제가 완료되어 신청이 접수되었습니다.';
     const opts = [s.touch === 'edit' ? '휴먼터치 편집기획' : '', s.cvMode === 'design' ? '표지 디자인' : '', s.msMode === 'layout' ? '내지 디자인' : ''].filter(Boolean);
-    lines = [...(wait ? ['기한 안에 입금하시면 결제가 끝나고 에디터 기본 검토를 시작합니다.'] : []), ...pay,
+    lines = [...(wait ? [dueLine('결제가 끝나고 에디터 기본 검토를 시작합니다.')] : []), ...pay,
       '## 신청 내용', '· 도서: 『' + s.title + '』 · ' + (s.author || ''), '· 사양: ' + (s.color === 'color' ? '4도 컬러' : '1도 흑백') + ' · ' + s.pages + '쪽 · ' + s.qty + '권', ...(opts.length ? ['· 맡긴 작업: ' + opts.join(', ')] : []),
       '## 향후 진행 절차', '· 결제 → 기본 검토 → 파일 컨펌 → 인쇄 → 판매 시작 순으로 진행하며, 단계가 바뀔 때마다 진행 상황 화면과 메일로 알려 드립니다.', ...(s.touch === 'edit' ? [touchNote] : []), ...refundPub];
     link = '/#progress';
@@ -1809,17 +1812,17 @@ async function mailPaid(env, o, s) {
     const sn = (SVC[its[0].svc] || '편집') + (its.length > 1 ? ' 외 ' + (its.length - 1) + '건' : '');
     subject = wait ? '[셀더북] 입금 계좌를 안내해 드립니다 · ' + sn : '[셀더북] 결제가 완료되었습니다 · ' + sn;
     hello = wait ? '{name}님, ' + sn + ' 의뢰의 입금 계좌를 안내해 드립니다.' : '{name}님, 결제가 완료되어 신청이 접수되었습니다.';
-    lines = [...(wait ? ['기한 안에 입금하시면 결제가 끝나고 의뢰가 접수됩니다.'] : []), ...pay, '## 신청 내용', ...svcLines(its),
+    lines = [...(wait ? [dueLine('결제가 끝나고 의뢰가 접수됩니다.')] : []), ...pay, '## 신청 내용', ...svcLines(its),
       '## 향후 진행 절차', '· 결제 완료 → 원고 확인 → 작업 진행 중 → 결과물 확인 → 완료 순으로 진행합니다. 단계와 주고받는 파일은 진행 상황 화면에서 확인하실 수 있습니다.', ...(its.some(it => it.svc === 'edit') ? [touchNote] : []), ...refundSvc];
     link = '/#requests';
   } else if (o.kind === 'store') {
     subject = wait ? '[셀더북] 『' + s.title + '』 주문 입금 계좌를 안내해 드립니다' : '[셀더북] 『' + s.title + '』 주문 결제가 완료되었습니다';
     hello = wait ? '{name}님, 『' + s.title + '』 주문의 입금 계좌를 안내해 드립니다.' : '{name}님, 결제가 완료되어 주문이 접수되었습니다.';
-    lines = [...(wait ? ['기한 안에 입금하시면 결제가 끝나고 주문이 접수됩니다.'] : []), ...pay, '## 주문 내용', '· 도서: 『' + s.title + '』 ' + s.qty + '권', '· 셀더북이 인쇄해 받는 주소로 보내 드립니다.', ...refundPub];
+    lines = [...(wait ? [dueLine('결제가 끝나고 주문이 접수됩니다.')] : []), ...pay, '## 주문 내용', '· 도서: 『' + s.title + '』 ' + s.qty + '권', '· 셀더북이 인쇄해 받는 주소로 보내 드립니다.', ...refundPub];
   } else if (o.kind === 'extra') {
     subject = wait ? '[셀더북] 『' + s.title + '』 추가 결제 입금 계좌를 안내해 드립니다' : '[셀더북] 『' + s.title + '』 추가 결제가 완료되었습니다';
     hello = wait ? '{name}님, 추가 결제의 입금 계좌를 안내해 드립니다.' : '{name}님, 추가 결제가 완료되었습니다.';
-    lines = [wait ? '기한 안에 입금하시면 추가 결제가 끝나고 작업을 이어 갑니다.' : '『' + s.title + '』 추가 결제(' + s.from + '쪽 → ' + s.to + '쪽)가 끝났습니다. 편집팀이 작업을 이어 갑니다.', ...pay];
+    lines = [wait ? dueLine('추가 결제가 끝나고 작업을 이어 갑니다.') : '『' + s.title + '』 추가 결제(' + s.from + '쪽 → ' + s.to + '쪽)가 끝났습니다. 편집팀이 작업을 이어 갑니다.', ...pay];
     link = s.src_kind === 'publish' ? '/#progress' : '/#requests';
   } else return;
   await mailMember(env, o.member_id, subject, lines, link, { hello, label });
