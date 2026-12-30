@@ -41,6 +41,8 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS stores(member_id INTEGER PRIMARY KEY, slug TEXT UNIQUE NOT NULL, name TEXT NOT NULL, intro TEXT NOT NULL DEFAULT '', color INTEGER NOT NULL DEFAULT 0, shelf TEXT NOT NULL DEFAULT '[]', updated_at TEXT NOT NULL)`,
   // 2026-12-28 회원 탈퇴: 진행 중인 건이 있으면 요청만 받아 두고, 법정 보관 정보는 회원 정보와 분리해 보관한다
   // 2026-12-29 IndexNow: 검색엔진(Bing·네이버 등)에 알린 주소와 그때의 lastmod
+  // 2026-12-30 원고·자료 첨부: 편집·디자인 신청, 기관 견적 문의에 붙인 파일(R2 uploads/<token>). ref가 비어 있는 채 3일이 지나면 크론이 지운다
+  `CREATE TABLE IF NOT EXISTS uploads(token TEXT PRIMARY KEY, name TEXT NOT NULL, size INTEGER NOT NULL, type TEXT NOT NULL, member_id INTEGER, ip TEXT NOT NULL DEFAULT '', ref TEXT, created_at INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS indexnow(url TEXT PRIMARY KEY, lastmod TEXT NOT NULL, sent_at INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS withdrawals(member_id INTEGER PRIMARY KEY, status TEXT NOT NULL, reason TEXT NOT NULL DEFAULT '', blockers TEXT NOT NULL DEFAULT '[]', requested_at TEXT NOT NULL, done_at TEXT)`,
   `CREATE TABLE IF NOT EXISTS withdrawn_members(member_id INTEGER PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL, joined_at TEXT NOT NULL, withdrawn_at TEXT NOT NULL, retain_until TEXT NOT NULL)`,
@@ -745,6 +747,79 @@ async function cfAttach(req, env, me, id) {
   await env.DB.prepare('UPDATE confirms SET attach_key = ?, attach_name = ? WHERE id = ?').bind(key, name, c.id).run();
   return json({ ok: true });
 }
+/* ---------- 원고·자료 첨부 (2026-12-30) ----------
+   편집·디자인 신청과 기관 견적 문의에 파일을 최대 2개까지 붙인다. 파일은 고를 때 바로 올리고(비회원도 가능, IP당 횟수 제한),
+   신청·문의가 접수되면 ref에 연결한다. 편집팀은 /api/admin/uploads/<token>으로 내려받는다. */
+const UP_MAX = 50 * 1024 * 1024, UP_PER = 2, UP_KEEP = 3 * 86400e3;
+const UP_EXT = /\.(pdf|jpe?g|png|docx?|hwpx?|zip|xlsx?|pptx?|txt)$/i, UP_TOKEN = /^u[0-9a-f]{24}$/;
+const UP_TYPES = /^(application\/pdf|image\/(jpeg|png)|application\/zip|text\/plain|application\/msword|application\/vnd\.(openxmlformats-officedocument\.[a-z.]+|ms-excel|ms-powerpoint)|application\/(haansofthwpx?|x-hwp|vnd\.hancom\.hwpx?))$/;
+async function uploadFile(req, env, me) {
+  needFiles(env);
+  const name = clean(decodeURIComponent(new URL(req.url).searchParams.get('name') || ''), 120).replace(/[\\/:*?"<>|]/g, '_');
+  if (!name || !UP_EXT.test(name)) throw new HttpError(400, 'PDF, 워드, 한글, 이미지, 엑셀, 파워포인트, ZIP 파일만 첨부할 수 있습니다.');
+  const len = +(req.headers.get('content-length') || 0);
+  if (!len) throw new HttpError(400, '파일이 비어 있습니다.');
+  if (len > UP_MAX) throw new HttpError(413, '파일 하나는 50MB까지 올릴 수 있습니다.');
+  const t = (req.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+  const type = UP_TYPES.test(t) ? t : 'application/octet-stream';
+  const token = 'u' + hex(crypto.getRandomValues(new Uint8Array(12)));
+  const obj = await env.FILES.put('uploads/' + token, req.body, { httpMetadata: { contentType: type } });
+  const size = obj ? obj.size : len;
+  await env.DB.prepare('INSERT INTO uploads(token, name, size, type, member_id, ip, ref, created_at) VALUES (?, ?, ?, ?, ?, ?, NULL, ?)')
+    .bind(token, name, size, type, me ? me.id : null, req.headers.get('cf-connecting-ip') || '', Date.now()).run();
+  return json({ token, name, size });
+}
+// 신청·문의에 붙인 파일 토큰을 확인하고 ref에 연결한다. 반환값은 주문·문의 기록에 남길 {token, name, size}
+async function claimUploads(env, list, ref) {
+  const toks = [...new Set((Array.isArray(list) ? list : []).map(x => String(x && x.token || x)))].filter(x => UP_TOKEN.test(x));
+  if (toks.length > UP_PER) throw new HttpError(400, '첨부 파일은 ' + UP_PER + '개까지 올릴 수 있습니다.');
+  const out = [];
+  for (const t of toks) {
+    const r = await env.DB.prepare('SELECT token, name, size FROM uploads WHERE token = ?').bind(t).first();
+    if (!r) throw new HttpError(400, '첨부 파일을 찾지 못했습니다. 파일을 다시 올려 주세요.');
+    out.push({ token: r.token, name: r.name, size: r.size });
+  }
+  for (const f of out) await env.DB.prepare('UPDATE uploads SET ref = ? WHERE token = ?').bind(ref, f.token).run();
+  return out;
+}
+const upSize = n => n >= 1048576 ? (Math.round(n / 104857.6) / 10) + 'MB' : Math.max(1, Math.round(n / 1024)) + 'KB';
+const upLines = (files, pre = '') => (files || []).map(f => pre + '첨부: ' + f.name + ' (' + upSize(f.size) + ') ' + SITE + '/api/admin/uploads/' + f.token);
+async function adminUpload(env, me, token) {
+  if (!me) throw new HttpError(401, '편집팀 계정으로 로그인한 브라우저에서 열어 주세요.');
+  if (!isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 내려받을 수 있습니다.');
+  needFiles(env);
+  if (!UP_TOKEN.test(token)) throw new HttpError(404, '파일을 찾을 수 없습니다.');
+  const r = await env.DB.prepare('SELECT name, type FROM uploads WHERE token = ?').bind(token).first();
+  const obj = r && await env.FILES.get('uploads/' + token);
+  if (!obj) throw new HttpError(404, '파일을 찾을 수 없습니다.');
+  return new Response(obj.body, { headers: { 'content-type': r.type || 'application/octet-stream', 'content-disposition': "attachment; filename*=UTF-8''" + encodeURIComponent(r.name), 'cache-control': 'private, no-store' } });
+}
+async function uploadsCleanup(env) {
+  await ensureSchema(env.DB);
+  if (!env.FILES) return;
+  const old = (await env.DB.prepare('SELECT token FROM uploads WHERE ref IS NULL AND created_at < ? LIMIT 500').bind(Date.now() - UP_KEEP).all()).results || [];
+  if (!old.length) return;
+  await env.FILES.delete(old.map(r => 'uploads/' + r.token));
+  for (const r of old) await env.DB.prepare('DELETE FROM uploads WHERE token = ?').bind(r.token).run();
+}
+// 기관 출판 견적 문의: 편집팀 메일로 보내고 문의 기록에 남긴다
+async function orgQuote(req, env, me) {
+  const b = await readBody(req), v = k => clean(b[k], k === 'memo' ? 2000 : 120);
+  if (!v('org') || !v('name') || !v('tel')) throw new HttpError(400, '기관·회사명, 담당자, 연락처를 입력해 주세요.');
+  if (!/^[0-9+()\-\s]{8,20}$/.test(v('tel'))) throw new HttpError(400, '연락처를 정확히 입력해 주세요.');
+  const email = v('email').toLowerCase();
+  if (email && !MAILRE.test(email)) throw new HttpError(400, '이메일 주소를 확인해 주세요.');
+  if (v('qty') && +v('qty') < 10) throw new HttpError(400, '인쇄는 10권부터 가능합니다.');
+  if (b.agree !== true) throw new HttpError(400, '개인정보 수집·이용에 동의해 주세요.');
+  const lines = ['기관·회사명: ' + v('org'), '담당자: ' + v('name'), '연락처: ' + v('tel'), '이메일: ' + (email || '-'), '도서 종류: ' + (v('kind') || '-'), '판형: ' + (v('size') || '-'),
+    '예상 면수: ' + (v('pages') ? v('pages') + '쪽' : '-'), '부수: ' + (v('qty') ? v('qty') + '부' : '-'), '희망 납품일: ' + (v('date') || '-'), 'ISBN: ' + (v('isbn') || '-'), '필요한 작업: ' + (v('work') || '미선택'), '요청 사항: ' + (v('memo') || '-')];
+  const row = await env.DB.prepare('INSERT INTO inquiries(member_id, name, email, category, title, body, created_at) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id')
+    .bind(me ? me.id : null, v('name'), email || (me ? me.email : '-'), '기관 출판', (v('org') + ' 견적 문의').slice(0, 80), lines.join('\n'), nowIso()).first();
+  const files = await claimUploads(env, b.files, 'inq:' + row.id);
+  if (files.length) await env.DB.prepare('UPDATE inquiries SET body = ? WHERE id = ?').bind([...lines, ...files.map(f => '첨부: ' + f.name + ' (' + upSize(f.size) + ')')].join('\n'), row.id).run();
+  await mailAdmins(env, '[셀더북 기관 견적] ' + v('org') + ' · ' + (v('kind') || '문의'), ['기관 출판 견적 문의가 들어왔습니다.', '', ...lines, ...(files.length ? ['', ...upLines(files), '(첨부 파일은 편집팀 계정으로 로그인한 브라우저에서 열립니다)'] : [])]);
+  return json({ ok: true, files: files.length });
+}
 async function cfDecide(req, env, me, id) {
   if (!me) throw new HttpError(401, '로그인이 필요합니다.');
   const c = await cfRow(env, me, id), b = await readBody(req);
@@ -1087,7 +1162,8 @@ async function payOrder(req, env, me) {
   const d = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10).replace(/-/g, '');
   const orderId = 'STB' + d + '-' + hex(crypto.getRandomValues(new Uint8Array(6)));
   const orderName = ((service ? '셀더북 ' + q.name : '셀더북 출판') + ' · ' + title).slice(0, 100);
-  const spec = JSON.stringify(service ? { kind: 'service', svc: s.svc, title, pages: s.svc === 'cover' ? 0 : Math.round(+s.pages), due: clean(s.due, 20), msg: clean(s.msg, 2000) } : { ...s, title, author }).slice(0, 20000);
+  const files = service ? await claimUploads(env, s.files, 'order:' + orderId) : [];
+  const spec = JSON.stringify(service ? { kind: 'service', svc: s.svc, title, pages: s.svc === 'cover' ? 0 : Math.round(+s.pages), due: clean(s.due, 20), msg: clean(s.msg, 2000), files } : { ...s, title, author }).slice(0, 20000);
   await env.DB.prepare('INSERT INTO pay_orders(order_id, member_id, kind, order_name, supply, vat, amount, spec, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
     .bind(orderId, me.id, service ? 'service' : 'publish', orderName, q.supply, q.vat, q.amount, spec, 'READY', nowIso()).run();
   if (prop) await env.DB.prepare('UPDATE proposals SET order_id = ?, updated_at = ? WHERE id = ?').bind(orderId, Date.now(), prop.id).run();
@@ -1103,17 +1179,18 @@ async function cartOrder(env, me, s) {
   if (items.length > CART_MAX) throw new HttpError(400, '한 번에 ' + CART_MAX + '건까지 주문할 수 있습니다.');
   const phone = clean(s.phone, 20);
   if (!/^0\d{1,2}-?\d{3,4}-?\d{4}$/.test(phone)) throw new HttpError(400, '연락처를 정확히 입력해 주세요.');
+  const d = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10).replace(/-/g, '');
+  const orderId = 'STB' + d + '-' + hex(crypto.getRandomValues(new Uint8Array(6)));
   const rows = [], list = [];
   for (const it of items) {
     const title = clean(it && it.title, 80);
     if (!title) throw new HttpError(400, '장바구니 항목의 도서 제목을 확인해 주세요.');
     const q = serviceQuote({ svc: it.svc, pages: it.pages });
     rows.push([q.rows[0][0] + ' · ' + title, q.supply]);
-    list.push({ svc: it.svc, title, pages: it.svc === 'cover' ? 0 : Math.round(+it.pages), due: clean(it.due, 20), msg: clean(it.msg, 1000) });
+    const files = await claimUploads(env, it.files, 'order:' + orderId);
+    list.push({ svc: it.svc, title, pages: it.svc === 'cover' ? 0 : Math.round(+it.pages), due: clean(it.due, 20), msg: clean(it.msg, 1000), files });
   }
   const supply = rows.reduce((a, r) => a + r[1], 0), vat = Math.round(supply * 0.1), amount = supply + vat;
-  const d = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10).replace(/-/g, '');
-  const orderId = 'STB' + d + '-' + hex(crypto.getRandomValues(new Uint8Array(6)));
   const orderName = ('셀더북 ' + SVC[list[0].svc] + (list.length > 1 ? ' 외 ' + (list.length - 1) + '건' : '') + ' · ' + list[0].title).slice(0, 100);
   const spec = JSON.stringify({ kind: 'service', cart: true, svc: list.length === 1 ? list[0].svc : 'cart', title: list[0].title, items: list, phone }).slice(0, 20000);
   await env.DB.prepare('INSERT INTO pay_orders(order_id, member_id, kind, order_name, supply, vat, amount, spec, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
@@ -1137,9 +1214,9 @@ async function notifyPaid(env, orderId) {
     const lines = o.kind === 'store'
       ? ['도서: ' + s.title + ' / 저자 ' + s.author, '수량: ' + s.qty + '권 (1권 ' + Number(s.price).toLocaleString('ko-KR') + '원)', '서점: sellthebook.net/@' + s.slug, '받는 분: ' + s.ship.name, '연락처: ' + s.ship.tel, '주소: ' + s.ship.addr, s.ship.memo ? '요청 사항: ' + s.ship.memo : '']
       : o.kind === 'service' && Array.isArray(s.items)
-      ? ['장바구니 주문 ' + s.items.length + '건', '연락처: ' + (s.phone || ''), ...s.items.map((it, i) => (i + 1) + '. ' + (SVC[it.svc] || it.svc) + ' · ' + it.title + (it.pages ? ' · ' + it.pages + '쪽' : '') + (it.due ? ' · 희망 완료일 ' + it.due : '') + (it.msg ? ' · 요청: ' + it.msg : ''))]
+      ? ['장바구니 주문 ' + s.items.length + '건', '연락처: ' + (s.phone || ''), ...s.items.flatMap((it, i) => [(i + 1) + '. ' + (SVC[it.svc] || it.svc) + ' · ' + it.title + (it.pages ? ' · ' + it.pages + '쪽' : '') + (it.due ? ' · 희망 완료일 ' + it.due : '') + (it.msg ? ' · 요청: ' + it.msg : ''), ...upLines(it.files, '   ')]), ...(s.items.some(it => it.files && it.files.length) ? ['(첨부 파일은 편집팀 계정으로 로그인한 브라우저에서 열립니다)'] : [])]
       : o.kind === 'service'
-      ? ['작업: ' + (SVC[s.svc] || s.svc), '도서: ' + s.title, s.pages ? '원고 면수: ' + s.pages + '쪽' : '', s.due ? '희망 완료일: ' + s.due : '', s.msg ? '요청 사항: ' + s.msg : '']
+      ? ['작업: ' + (SVC[s.svc] || s.svc), '도서: ' + s.title, s.pages ? '원고 면수: ' + s.pages + '쪽' : '', s.due ? '희망 완료일: ' + s.due : '', s.msg ? '요청 사항: ' + s.msg : '', ...upLines(s.files), s.files && s.files.length ? '(첨부 파일은 편집팀 계정으로 로그인한 브라우저에서 열립니다)' : '']
       : ['도서: ' + s.title + ' / 저자 ' + s.author, '사양: ' + (s.color === 'color' ? '4도 컬러' : '1도 흑백') + ' · ' + s.pages + '쪽 · ' + s.qty + '권', '휴먼터치: ' + (s.touch === 'edit' ? '편집기획(유료)' : '기본 검토'), '표지: ' + (s.cvMode === 'design' ? '디자인 맡김' : s.cvMode === 'up' ? '직접 제작' : '무료 템플릿·AI 시안'), '본문: ' + (s.msMode === 'layout' ? '내지 디자인 맡김' : s.msMode === 'auto' ? 'AI 자동 조판' : '본문 PDF'),
           s.proposalId ? '조판안·표지 시안: ' + SITE + '/api/admin/proposal/' + s.proposalId + ' (편집팀 계정으로 로그인한 브라우저에서 열기)' : '',
           s.proposalId && s.msMode === 'auto' ? '내지 조판본 PDF(RGB, 입고 전 CMYK·K100 변환): ' + SITE + '/api/admin/proposal/' + s.proposalId + '/pdf' : ''];
@@ -1382,7 +1459,7 @@ async function handleApi(req, env, url) {
     const origin = req.headers.get('origin');
     if (origin && new URL(origin).host !== url.host) throw new HttpError(403, '허용되지 않은 요청입니다.');
     /* 파일 업로드(컨펌 파일·수정 첨부)는 본문이 파일 그 자체라 JSON 대신 사용자 정의 헤더로 같은 사이트 요청임을 확인한다 */
-    const upload = p === '/api/admin/confirms/upload' || /^\/api\/confirms\/\d+\/attach$/.test(p);
+    const upload = p === '/api/admin/confirms/upload' || p === '/api/uploads' || /^\/api\/confirms\/\d+\/attach$/.test(p);
     if (upload ? req.headers.get('x-stb-upload') !== '1' : !(req.headers.get('content-type') || '').startsWith('application/json')) throw new HttpError(415, '요청 형식이 올바르지 않습니다.');
   }
   await ensureSchema(env.DB);
@@ -1441,6 +1518,9 @@ async function handleApi(req, env, url) {
   if (p === '/api/typeset/cover' && method === 'POST') return proposalCover(req, env, me);
   { const m = p.match(/^\/api\/typeset\/(P[a-f0-9]{20})$/); if (m && method === 'GET') return typesetGet(env, me, m[1]); }
   { const m = p.match(/^\/api\/admin\/proposal\/(P[a-f0-9]{20})(\/pdf)?$/); if (m && method === 'GET') return m[2] ? adminProposalPdf(req, env, me, m[1]) : adminProposal(env, me, m[1]); }
+  if (p === '/api/uploads' && method === 'POST') return uploadFile(req, env, me);
+  if ((m = p.match(/^\/api\/admin\/uploads\/(u[0-9a-f]{24})$/)) && method === 'GET') return adminUpload(env, me, m[1]);
+  if (p === '/api/org-quote' && method === 'POST') return orgQuote(req, env, me);
   if (p === '/api/inquiries') {
     if (method === 'GET') return listInquiries(env, me);
     if (method === 'POST') return createInquiry(req, env, me);
@@ -1474,7 +1554,7 @@ function waf(req, url) {
   try { raw = decodeURIComponent(raw); } catch (e) { }
   if (WAF_PATH.test(path) || WAF_ANY.test(raw)) return 403;
   const len = +(req.headers.get('content-length') || 0);
-  const upload = /^\/api\/(?:admin\/confirms\/upload|confirms\/\d+\/attach)$/.test(path);
+  const upload = /^\/api\/(?:admin\/confirms\/upload|uploads|confirms\/\d+\/attach)$/.test(path);
   if (len > (upload ? 100 : 12) * 1024 * 1024) return 413;
   return 0;
 }
@@ -1491,6 +1571,7 @@ const RL_RULES = [
   ['/api/auth/signup', 'ip', 10, 3600e3], ['/api/auth/forgot', 'ip', 10, 3600e3], ['/api/auth/reset', 'ip', 20, 3600e3],
   ['/api/auth/google/complete', 'ip', 20, 600e3], ['/api/auth/withdraw', 'ip', 10, 600e3], ['/api/pay/order', 'ip', 40, 3600e3], ['/api/typeset', 'ip', 60, 3600e3],
   ['/api/typeset/cover', 'ip', 30, 3600e3], ['/api/cover/design', 'ip', 30, 3600e3], ['/api/my/drafts/doc', 'ip', 60, 3600e3],
+  ['/api/uploads', 'ip', 30, 3600e3], ['/api/org-quote', 'ip', 10, 3600e3],
 ];
 async function rateGuard(req, env, url) {
   if (req.method !== 'POST' || url.pathname === '/api/pay/webhook' || url.pathname.startsWith('/api/gx/')) return;
@@ -1574,5 +1655,6 @@ export default {
   },
   async scheduled(event, env, ctx) {
     ctx.waitUntil(indexNowRun(env).catch(e => console.error('indexnow', e)));
+    ctx.waitUntil(uploadsCleanup(env).catch(e => console.error('uploads cleanup', e)));
   }
 };
