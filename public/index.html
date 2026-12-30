@@ -76,6 +76,9 @@ table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:10px 8px
 .hero p.lead{font-size:18px;color:#c9c9c9;max-width:34em}.hero .btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:24px}.hero .btn{border-color:transparent}
 .hero svg{width:100%;height:auto;max-height:420px}
 .trio{grid-template-columns:repeat(3,minmax(0,1fr))}.quad{grid-template-columns:repeat(4,minmax(0,1fr))}
+.pcalc{border:1px solid var(--line);border-radius:16px;padding:28px}.pc-in{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:16px;margin-top:20px;align-items:end}.pc-in select,.pc-in input[type=file]{width:100%}
+.pc-res{margin-top:18px;padding:20px;border-radius:12px;background:var(--soft)}.pc-big{font-size:34px;font-weight:800;line-height:1.2}.pc-big small{font-size:16px;font-weight:600;color:var(--mute);margin-left:8px}.pc-alt{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 0}.pc-alt button{font-size:13px;padding:5px 10px;border:1px solid var(--line);border-radius:99px;background:var(--bg);cursor:pointer;min-height:0}.pc-alt button.on{border-color:var(--key);font-weight:700}.pc-cost{margin:14px 0 0}.pc-act{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:16px}
+@media(max-width:700px){.pc-in{grid-template-columns:1fr}.pcalc{padding:20px}.pc-big small{display:block;margin:4px 0 0}}
 .ready{display:flex;gap:20px;align-items:center;justify-content:space-between;flex-wrap:wrap;border:2px solid var(--key);border-radius:16px;padding:24px}.ready>div{flex:1 1 420px}
 .base .card b.big{display:block;font-size:26px;font-weight:800;margin:6px 0 2px}
 .why{counter-reset:w;list-style:none;padding:0;margin:24px 0 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 40px}.why li{counter-increment:w;padding-left:48px;position:relative}.why li::before{content:counter(w);position:absolute;left:0;top:0;width:34px;height:34px;border-radius:50%;background:var(--key);color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center}.why b{display:block;font-size:18px;margin-bottom:4px}.why p{margin:0;color:var(--mute)}
@@ -128,8 +131,18 @@ table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:10px 8px
       <li><b>저자의 목소리가 살아 있어야 합니다</b><p>평준화된 문체는 독자가 먼저 알아봅니다. 몇 쪽 만에 덮이는 책이 되지 않으려면 저자만의 목소리가 살아 있어야 합니다.</p></li>
       <li><b>AI는 도구로 쓸 때 더욱 빛납니다</b><p>초고를 정리하고 논리를 다듬는 데 AI는 큰 힘이 됩니다. 무엇을 말하고 어떻게 엮을지는 전문 편집자의 역량입니다.</p></li>
     </ol>
-    <p style="margin-top:28px"><a class="btn p" href="#humantouch">문체 점검 체험하기</a></p>
+    <p style="margin-top:28px"><a class="btn p" href="#humantouch">휴먼터치 체험하기</a></p>
   </div></div>
+
+  <div class="band" id="calcBand"><div class="wrap"><div class="pcalc">
+    <div class="pc-h"><span class="chip">원고 계산기</span><h2 style="margin:10px 0 6px">내 원고는 몇 쪽짜리 책이 될까요?</h2><p class="muted" style="margin:0">워드·한글 원고를 올리고 판형을 고르면 예상 면수와 인쇄비를 바로 계산합니다. 원고는 서버로 보내지 않고 이 화면에서만 읽습니다.</p></div>
+    <div class="pc-in">
+      <div><label class="f" for="pcFile" style="margin-top:0">원고 파일 <small class="note">.docx · .hwpx</small></label><input type="file" id="pcFile" accept=".docx,.hwpx,.doc,.hwp"></div>
+      <div><label class="f" for="pcSize" style="margin-top:0">판형</label><select id="pcSize"></select></div>
+    </div>
+    <p class="err" id="pcErr" role="alert"></p>
+    <div id="pcOut" aria-live="polite"></div>
+  </div></div></div>
 
   <div class="band opts"><div class="wrap">
     <h2>필요할 때, 필요한 만큼만 돈을 쓰세요!</h2>
@@ -1245,6 +1258,32 @@ document.addEventListener('click',async e=>{const pk=e.target.closest('[data-aip
   if(rc.status==='rejected')er.textContent=rc.reason.message;
   if(rt.status==='rejected'){const te=$('#tsErr');if(te)te.textContent=rt.reason.message}
   wzRender()});
+/* ---- 원고 계산기(홈): 조판 엔진(typeset/render.html)의 판형별 글자 크기·여백으로 행수와 한 줄 글자 수를 잡아 면수를 추정 ---- */
+const PCSPEC={'46':{font:10.0,m:[20,27,20,15]},'a5':{font:10.3,m:[22,29,21,16]},'sin':{font:10.5,m:[26,33,22,17]},'b5':{font:10.5,m:[27,34,24,19]},'a4':{font:11.0,m:[28,35,26,21]}};
+let PC={paras:null,name:'',size:'a5'};
+function pcWidth(t){let w=0;for(const ch of t){const c=ch.charCodeAt(0);w+=c===32?0.3:c>0x2e7f?1:0.55}return w}
+function pcPages(paras,id){const sz=sizeOf(id),sp=PCSPEC[id]||PCSPEC.sin,pt=0.3528,[mT,mB,mIn,mOut]=sp.m;
+  const lpp=Math.max(12,Math.round((sz.h-mT-mB)/(sp.font*2.2*pt))),cpl=(sz.w-mIn-mOut)/(sp.font*pt);
+  let lines=0,chap=0;const isChap=t=>/^(제\s*\d+\s*[장부]|\d+\s*[장부]\b|chapter\s*\d|part\s*\d|프롤로그|에필로그|들어가며|나가며|머리말|맺음말)/i.test(t);
+  for(const t of paras){if(t.length<=40&&!/[.?!。」』"]$/.test(t)){if(isChap(t)){chap++;lines+=6}else lines+=3;continue}lines+=Math.ceil((pcWidth(t)+1)/cpl)}
+  let p=Math.ceil(lines/lpp)+Math.round(chap*0.6)+6;p=Math.min(800,Math.max(C.minPages,p));if(p%2)p++;return p}
+function pcRender(){const out=$('#pcOut');if(!out)return;if(!PC.paras){out.innerHTML='';return}
+  const chars=PC.paras.join('').replace(/\s/g,'').length,p=pcPages(PC.paras,PC.size),sz=sizeOf(PC.size);
+  out.innerHTML='<div class="pc-res"><div class="pc-big">약 '+p+'쪽<small>'+esc(sz.name)+' '+sz.w+'×'+sz.h+'mm 기준</small></div>'+
+   '<p class="note" style="margin:6px 0 0">'+esc(PC.name)+' · 본문 약 '+(chars>=10000?(Math.round(chars/1000)/10).toLocaleString('ko-KR')+'만':chars.toLocaleString('ko-KR'))+' 자(공백 제외) · 문단 '+PC.paras.length.toLocaleString('ko-KR')+'개</p>'+
+   '<div class="pc-alt" role="group" aria-label="다른 판형으로 계산">'+C.sizes.map(s=>'<button type="button" data-pcs="'+s.id+'" class="'+(s.id===PC.size?'on':'')+'" aria-pressed="'+(s.id===PC.size)+'">'+esc(s.name)+' 약 '+pcPages(PC.paras,s.id)+'쪽</button>').join('')+'</div>'+
+   '<p class="pc-cost">1권 인쇄비 <b>흑백 '+won(unitOf('bw',p))+'</b> · 컬러 '+won(unitOf('color',p))+' <span class="note">(최소 '+C.minQty+'권, 흑백 '+C.minQty+'권 '+won(unitOf('bw',p)*C.minQty)+')</span></p>'+
+   '<div class="pc-act"><a class="btn p" href="#new-paper" data-pcgo="'+p+'">이 면수로 출판 시작</a><a href="#pricing" data-pcest="'+p+'">견적 내기에서 자세히 계산 →</a></div>'+
+   '<p class="note" style="margin:12px 0 0">본문 글자 수로 낸 추정치입니다. 그림·표가 많으면 늘어나며, 출판하기에서 AI 자동 조판을 하면 실제 면수가 나옵니다.</p></div>'}
+document.addEventListener('change',async e=>{const t=e.target;
+  if(t.id==='pcSize'){PC.size=t.value;pcRender();return}
+  if(t.id!=='pcFile')return;const f=t.files[0],er=$('#pcErr');er.textContent='';PC.paras=null;pcRender();if(!f)return;
+  if(/\.(doc|hwp)$/i.test(f.name)){er.textContent='.doc·.hwp 파일은 읽을 수 없습니다. 워드는 .docx로, 한글은 .hwpx로 다른 이름으로 저장해 올려 주세요.';return}
+  try{const ps=await readDoc(f);if(!ps||!ps.length)throw 0;PC.paras=ps;PC.name=f.name;pcRender()}catch(x){er.textContent='원고에서 본문을 읽지 못했습니다. 워드(.docx)나 한글(.hwpx) 파일인지 확인해 주세요.'}});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-pcs]');if(b){PC.size=b.dataset.pcs;const s=$('#pcSize');if(s)s.value=PC.size;pcRender();return}
+  const g=e.target.closest('[data-pcgo]');if(g&&W.step===1&&!W.title&&!W.id){W.size=PC.size;W.pages=+g.dataset.pcgo}
+  const q=e.target.closest('[data-pcest]');if(q){setTimeout(()=>{const x=$('#xPages');if(x){x.value=q.dataset.pcest;x.dispatchEvent(new Event('input',{bubbles:true}))}const sz=$('#xSize');if(sz&&[...sz.options].some(o=>o.value===PC.size)){sz.value=PC.size;sz.dispatchEvent(new Event('change',{bubbles:true}))}},60)}});
+(()=>{const s=$('#pcSize');if(s){s.innerHTML=C.sizes.map(z=>'<option value="'+z.id+'"'+(z.id===PC.size?' selected':'')+'>'+esc(z.name)+' · '+z.w+'×'+z.h+'mm · '+esc(z.use)+'</option>').join('')}})();
 /* ---- 원고 파일 읽기: .docx·.hwpx(압축 XML)는 브라우저에서 바로 본문을 뽑아 원고 점검에 쓴다. .doc·.hwp는 직접 붙여 넣기 ---- */
 let DOC={name:'',chunks:[],i:0,blocks:null};
 async function zipEntries(buf){const v=new DataView(buf),u8=new Uint8Array(buf);let e=-1;for(let i=buf.byteLength-22;i>=Math.max(0,buf.byteLength-66000);i--)if(v.getUint32(i,true)===0x06054b50){e=i;break}
