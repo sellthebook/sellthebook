@@ -826,6 +826,7 @@ async function mailMember(env, memberId, subject, lines, link, opt = {}) {
     const text = [hello, '', ...plain, '', ...(url ? [label + ': ' + url, ''] : []), '셀더북 · OHK 편집팀', '대표전화 1800-9386'].join('\n');
     // 당분간 회원 안내 메일은 편집팀 주소(env.MAIL_CC)를 참조로 함께 받는다. 인증번호·비밀번호 재설정 메일은 넣지 않는다
     const cc = String(env.MAIL_CC || '').split(',').map(x => x.trim()).filter(x => x && x.toLowerCase() !== String(m.email).toLowerCase());
+    if (env.__pfx) subject = env.__pfx() + subject;
     await env.EMAIL.send({ to: m.email, ...(cc.length ? { cc } : {}), from: MAIL_FROM, replyTo: REPLY_TO, subject, text, html: mailHtml(hello, lines, url, label) });
   } catch (e) { console.error('mailMember', e); }
 }
@@ -1445,6 +1446,37 @@ async function adminJobUpdate(req, env, me, id) {
     (SVC[j.svc] || '작업') + ' 작업이 「' + JOB_STEPS[step - 1] + '」 단계로 넘어갔습니다.', ...(note ? ['', '편집팀 안내: ' + note] : []), '',
     '## 진행 단계', '· ' + JOB_STEPS.map((x, i) => i + 1 === step ? '[' + x + ']' : x).join(' → '), '', '편집 의뢰 내역에서 진행 상황과 파일을 확인하실 수 있습니다.'], '/#requests', { label: '진행 상황 보기' });
   return json({ ok: true });
+}
+// 편집팀 확인용: 회원에게 가는 안내 메일을 경우마다 한 통씩 관리자 본인에게 보낸다(실제 회원에게는 가지 않음)
+async function adminMailSamples(env, me) {
+  if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 보낼 수 있습니다.');
+  let n = 0; const T = 18;
+  const E = Object.create(env); E.__pfx = () => '[샘플 ' + (++n) + '/' + T + '] ';
+  const won = x => x.toLocaleString('ko-KR') + '원', id = me.id, now = new Date().toISOString();
+  const base = { member_id: id, method: '카드', approved_at: now, receipt_url: 'https://dashboard.tosspayments.com/receipt/sample' };
+  await mailWelcome(E, id);
+  await mailPaid(E, { ...base, kind: 'publish', status: 'DONE', order_id: 'STB20261230-sample000001', order_name: '셀더북 출판 · 바다의 시간', supply: 1030000, vat: 103000, amount: 1133000 }, { title: '바다의 시간', author: '오혜교', color: 'bw', pages: 220, qty: 10, touch: 'edit', cvMode: 'design' });
+  await mailPaid(E, { ...base, kind: 'service', status: 'DONE', order_id: 'STB20261230-sample000002', order_name: '셀더북 휴먼터치 편집기획 외 1건 · 병원의 온도', supply: 580000, vat: 58000, amount: 638000 }, { cart: true, items: [{ svc: 'edit', title: '병원의 온도', pages: 250, files: [{ name: '병원의온도_원고.docx' }] }, { svc: 'cover', title: '병원의 온도' }] });
+  await mailPaid(E, { ...base, kind: 'publish', status: 'WAITING_FOR_DEPOSIT', method: '가상계좌', approved_at: null, receipt_url: null, vbank: JSON.stringify({ bank: '신한', account: '56211234567890', due: '2027-01-02T23:59:59' }), order_id: 'STB20261230-sample000003', order_name: '셀더북 출판 · 바다의 시간', supply: 70000, vat: 7000, amount: 77000 }, { title: '바다의 시간', author: '오혜교', color: 'bw', pages: 220, qty: 10 });
+  await mailPaid(E, { ...base, kind: 'store', status: 'DONE', order_id: 'STB20261230-sample000004', order_name: '셀더북 주문 · 바다의 시간 10권', supply: 150000, vat: 0, amount: 150000 }, { title: '바다의 시간', qty: 10 });
+  const xc = { title: '바다의 시간', from: 220, to: 288, rows: [['인쇄비 차액 (1권 6,200원 → 8,100원, 10권)', 19000], ['휴먼터치 편집기획 차액', 73000]], vat: 9200, amount: 101200 };
+  await mailMember(E, id, '[셀더북] 추가 결제 안내 · 『' + xc.title + '』', ['『' + xc.title + '』 작업과 관련해 추가 결제를 안내해 드립니다.', '', '신청 때 면수는 ' + xc.from + '쪽이었으나, 편집팀이 원고를 판형에 맞춰 확인한 실제 면수는 ' + xc.to + '쪽입니다.', '늘어난 면수만큼의 차액만 안내해 드립니다.', '', ...xc.rows.map(x => '· ' + x[0] + ': ' + won(x[1])), '· 부가세: ' + won(xc.vat), '추가 결제 금액: ' + won(xc.amount) + ' (부가세 포함)', '', '편집팀 메모: 판형에 맞춰 조판한 결과 본문이 288쪽이 되었습니다.', '', '로그인한 뒤 아래 화면의 추가 결제 안내에서 내역을 확인하고 결제해 주세요. 결제가 확인되면 작업을 이어 갑니다.', '궁금한 점은 대표전화 1800-9386으로 문의해 주세요.'], '/#progress');
+  await mailPaid(E, { ...base, kind: 'extra', status: 'DONE', order_id: 'STB20261230-sample000005', order_name: '셀더북 추가 결제 · 바다의 시간 (220→288쪽)', supply: 92000, vat: 9200, amount: 101200 }, { title: '바다의 시간', from: 220, to: 288, src_kind: 'publish' });
+  const jt = '병원의 온도', sv = '휴먼터치 편집기획';
+  await mailMember(E, id, '[셀더북] 『' + jt + '』 원고 파일을 보내 주세요', [sv + ' 의뢰가 접수되었지만 작업에 필요한 원고 파일이 아직 도착하지 않았습니다.', '', '편집팀 안내: 전자책 PDF가 아니라 워드나 한글 원고 원본이 필요합니다.', '', '로그인한 뒤 편집 의뢰 내역에서 [파일 추가로 보내기]로 원고를 올려 주세요. 파일이 확인되면 작업을 시작하고 다시 알려 드립니다.', '파일은 하나에 50MB까지, 여러 개라면 ZIP으로 묶어 보내셔도 됩니다.'], '/#requests', { label: '원고 보내기' });
+  await mailMember(E, id, '[셀더북] 『' + jt + '』 진행 단계: ' + JOB_STEPS[2], [sv + ' 작업이 「' + JOB_STEPS[2] + '」 단계로 넘어갔습니다.', '', '편집팀 안내: 예상 완료 1월 9일 전후', '', '## 진행 단계', '· ' + JOB_STEPS.map((x, i) => i === 2 ? '[' + x + ']' : x).join(' → '), '', '편집 의뢰 내역에서 진행 상황과 파일을 확인하실 수 있습니다.'], '/#requests', { label: '진행 상황 보기' });
+  await mailMember(E, id, '[셀더북] 『' + jt + '』 편집팀이 파일을 보냈습니다', [sv + ' 작업과 관련해 편집팀이 파일을 보냈습니다.', '', '· 병원의온도_편집기획안.pdf', '', '편집 의뢰 내역에서 파일을 내려받아 확인해 주세요.'], '/#requests', { label: '파일 확인하기' });
+  await mailMember(E, id, '[셀더북] 『바다의 시간』 기본 검토를 시작했습니다', ['결제와 원고 확인을 마치고 에디터가 기본 검토를 시작했습니다.', '', '## 진행 단계', '· 결제 → [기본 검토] → 파일 컨펌 → 인쇄 → 판매 시작', '', '표지·본문 컨펌 파일이 준비되면 다시 알려 드립니다.'], '/#progress', { label: '진행 상황 보기' });
+  await mailMember(E, id, '[셀더북] 『바다의 시간』 표지 1차 컨펌 요청', ['『바다의 시간』의 표지 1차 컨펌 파일이 올라왔습니다.', '편집팀 메모: 앞표지 제목 서체를 두 가지로 준비했습니다.', '셀더북에 로그인한 뒤 출간 도서 화면에서 파일을 확인하시고 [컨펌합니다] 또는 [수정 요청]을 눌러 주세요.', '컨펌하신 뒤에는 파일, 제작 사양, 배송지를 바꿀 수 없고 주문을 취소할 수 없습니다. 표지와 본문 중 하나만 컨펌하셔도 같습니다.', '수정 요청은 ' + REVISE_FREE_ROUNDS + '차 컨펌 파일까지 무료이며, ' + (REVISE_FREE_ROUNDS + 1) + '차 컨펌 파일부터는 요청 1회마다 수정 작업비 ' + REVISE_FEE.toLocaleString('ko-KR') + '원(부가세 포함)이 듭니다.']);
+  const ct = '표지 디자인 · 『병원의 온도』', oid = 'STB20261230-sample000002';
+  await mailMember(E, id, '[셀더북] 결제가 취소되었습니다 · ' + ct, ['접수 단계에서 요청하신 결제 취소가 완료되었습니다.', '', '· 취소한 신청: ' + ct, '· 주문번호: ' + oid, '· 환불 금액: ' + won(110000), '', '카드 결제는 카드사에 따라 영업일 기준 3~7일 안에 취소가 반영됩니다.'], '/#requests', { label: '진행 상황 보기' });
+  const ct2 = sv + ' · 『병원의 온도』';
+  await mailMember(E, id, '[셀더북] 취소 요청을 받았습니다 · ' + ct2, ['편집팀이 작업 진행 정도를 확인한 뒤 승인 여부와 환불 금액을 메일로 알려 드립니다.', '', '· 신청: ' + ct2, '· 주문번호: ' + oid, '· 요청 사유: 일정이 바뀌어 출간을 미루게 되었습니다.', '', '작업 착수 뒤 취소는 이용약관 제14조에 따라 이미 진행한 작업 분량을 공제하고 환불합니다.'], '/#requests', { hello: '{name}님, 취소 요청을 받았습니다.', label: '진행 상황 보기' });
+  await mailMember(E, id, '[셀더북] 취소 요청이 승인되었습니다 · ' + ct2, ['요청하신 취소를 승인하고 환불을 진행했습니다.', '', '· 신청: ' + ct2, '· 결제 금액 중 환불 가능액: ' + won(528000), '· 환불 금액: ' + won(428000), '· 공제 금액: ' + won(100000) + ' (원고 진단과 편집기획안 작성까지 진행)', '', '카드 결제는 카드사에 따라 영업일 기준 3~7일 안에 취소가 반영됩니다.'], '/#requests', { label: '진행 상황 보기' });
+  await mailMember(E, id, '[셀더북] 취소 요청 검토 결과 · ' + ct2, ['요청하신 취소는 진행이 어렵다는 안내를 드립니다.', '', '· 신청: ' + ct2, '· 편집팀 안내: 결과물을 최종 승인하신 뒤라 이용약관 제14조에 따라 취소할 수 없습니다.', '', '궁금한 점은 대표전화 1800-9386으로 문의해 주세요.'], '/#requests', { label: '진행 상황 보기' });
+  await mailMember(E, id, '[셀더북] 회원 탈퇴 요청을 확인했습니다', ['아래 진행 중인 건을 마무리한 뒤 탈퇴를 완료하고 다시 메일로 알려 드리겠습니다.', '', '· 출판 진행 중: 『바다의 시간』', '', '마음이 바뀌시면 회원 정보 화면에서 요청을 취소하실 수 있습니다.'], '/#account', { hello: '{name}님, 회원 탈퇴 요청을 확인했습니다.', label: '회원 정보 보기' });
+  await mailMember(E, id, '[셀더북] 회원 탈퇴가 완료되었습니다', ['## 삭제한 정보', '· 회원 정보(이름·이메일·로그인 정보)', '· 작성 중인 책과 원고 파일, 내 서점, 문의 게시글', '## 따로 보관하는 정보', '· 결제·공급·계약 기록 5년, 소비자 불만·분쟁 처리 기록 3년, 인세 지급 장부 5년', '· 관계 법령에 따라 회원 정보와 분리해 보관한 뒤 파기합니다.', '## 연결된 소셜 계정', '· 네이버 연결도 해제했습니다.', '', '같은 이메일로는 탈퇴일로부터 ' + REJOIN_DAYS + '일이 지난 뒤 다시 가입하실 수 있습니다.'], null, { hello: '{name}님, 셀더북 회원 탈퇴가 완료되었습니다. 그동안 이용해 주셔서 감사합니다.' });
+  return json({ sent: n, to: me.email });
 }
 /* ---------- 결제 취소 (2026-12-30) ----------
    접수 단계(편집·디자인은 '결제 완료', 출판은 편집팀이 기본 검토를 시작하기 전)에는 회원이 누르면 바로 토스 결제를 취소한다.
@@ -2114,6 +2146,7 @@ async function handleApi(req, env, url) {
   if (p === '/api/admin/extra/cancel' && method === 'POST') return adminExtraCancel(req, env, me);
   if (p === '/api/extras' && method === 'GET') return myExtras(env, me);
   if (p === '/api/cancel' && method === 'POST') return memberCancel(req, env, me);
+  if (p === '/api/admin/mail-samples' && method === 'POST') return adminMailSamples(env, me);
   if (p === '/api/admin/mail-test' && method === 'POST') {
     if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 보낼 수 있습니다.');
     try { await env.EMAIL.send({ to: me.email, from: MAIL_FROM, replyTo: REPLY_TO, subject: '[셀더북] 발신 주소 점검 메일', text: '보내는 사람이 셀더북 <manage@sellthebook.net>로 보이는지 확인하는 점검 메일입니다.' }); return json({ ok: true }); }
