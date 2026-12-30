@@ -510,7 +510,7 @@ const CHAT_SYS = `너는 셀더북(sellthebook.net) 웹사이트의 상담 도�
 ${KB}`;
 /* 금액은 모델이 계산하지 않도록, 대화에서 면수·부수·색을 읽어 서버가 계산해 넣는다 (사이트 계산기와 같은 식) */
 const PRICE = { base: 250, print: { bw: 7000, color: 9000 }, edit: 480000, cover: 100000, layout: 250000, minQty: 10 };
-const wonK = n => n.toLocaleString('ko-KR') + '원';
+const wonK = n => n.toLocaleString('en-US') + '원';
 function priceHint(msgs) {
   let pages = 0, qty = 0, color = '';
   for (const m of msgs.filter(m => m.role === 'user')) {
@@ -896,7 +896,7 @@ async function cfUpload(req, env, me, url) {
     `『${b.title}』의 ${CF_KIND[kind]} ${round}차 컨펌 파일이 올라왔습니다.`, note ? '편집팀 메모: ' + note : '',
     '셀더북에 로그인한 뒤 출간 도서 화면에서 파일을 확인하시고 [컨펌합니다] 또는 [수정 요청]을 눌러 주세요.',
     '컨펌하신 뒤에는 파일, 제작 사양, 배송지를 바꿀 수 없고 주문을 취소할 수 없습니다. 표지와 본문 중 하나만 컨펌하셔도 같습니다.',
-    `수정 요청은 ${REVISE_FREE_ROUNDS}차 컨펌 파일까지 무료이며, ${REVISE_FREE_ROUNDS + 1}차 컨펌 파일부터는 요청 1회마다 수정 작업비 ${REVISE_FEE.toLocaleString('ko-KR')}원(부가세 포함)이 듭니다.`].filter(Boolean));
+    `수정 요청은 ${REVISE_FREE_ROUNDS}차 컨펌 파일까지 무료이며, ${REVISE_FREE_ROUNDS + 1}차 컨펌 파일부터는 요청 1회마다 수정 작업비 ${REVISE_FEE.toLocaleString('en-US')}원(부가세 포함)이 듭니다.`].filter(Boolean));
   return json({ id: r.meta.last_row_id, round });
 }
 async function cfFile(env, me, id, which) {
@@ -1292,7 +1292,7 @@ function quoteOf(s) {
   const unit = Math.ceil(PAY_PRICE.print[color] * pages / PAY_PRICE.basePages / 100) * 100;
   // 편집기획·내지 디자인: 250쪽까지는 기준가, 넘는 쪽만 비례해 더한다(2026-12-30). 인쇄비는 면수에 비례
   const opt = k => k === 'cover' ? PAY_PRICE.opt.cover : optPrice(k, pages);
-  const rows = [['인쇄 ' + qty + '권 (1권 ' + unit.toLocaleString('ko-KR') + '원)', unit * qty]];
+  const rows = [['인쇄 ' + qty + '권 (1권 ' + unit.toLocaleString('en-US') + '원)', unit * qty]];
   if (s.touch === 'edit') rows.push(['휴먼터치 편집기획', opt('edit')]);
   if (s.cvMode === 'design') rows.push(['표지 디자인', opt('cover')]);
   if (s.msMode === 'layout') rows.push(['내지 디자인', opt('layout')]);
@@ -1448,11 +1448,12 @@ async function adminJobUpdate(req, env, me, id) {
   return json({ ok: true });
 }
 // 편집팀 확인용: 회원에게 가는 안내 메일을 경우마다 한 통씩 관리자 본인에게 보낸다(실제 회원에게는 가지 않음)
-async function adminMailSamples(env, me) {
+async function adminMailSamples(env, me, b) {
   if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 보낼 수 있습니다.');
-  let n = 0; const T = 18;
+  let n = 0; const T = 18, only = Array.isArray(b && b.only) ? b.only.map(Number) : null;
   const E = Object.create(env); E.__pfx = () => '[샘플 ' + (++n) + '/' + T + '] ';
-  const won = x => x.toLocaleString('ko-KR') + '원', id = me.id, now = new Date().toISOString();
+  if (only) { const real = env.EMAIL; E.EMAIL = { send: m => only.includes(n) ? real.send(m) : Promise.resolve() }; }
+  const won = x => x.toLocaleString('en-US') + '원', id = me.id, now = new Date().toISOString();
   const base = { member_id: id, method: '카드', approved_at: now, receipt_url: 'https://dashboard.tosspayments.com/receipt/sample' };
   await mailWelcome(E, id);
   await mailPaid(E, { ...base, kind: 'publish', status: 'DONE', order_id: 'STB20261230-sample000001', order_name: '셀더북 출판 · 바다의 시간', supply: 1030000, vat: 103000, amount: 1133000 }, { title: '바다의 시간', author: '오혜교', color: 'bw', pages: 220, qty: 10, touch: 'edit', cvMode: 'design' });
@@ -1467,7 +1468,7 @@ async function adminMailSamples(env, me) {
   await mailMember(E, id, '[셀더북] 『' + jt + '』 진행 단계: ' + JOB_STEPS[2], [sv + ' 작업이 「' + JOB_STEPS[2] + '」 단계로 넘어갔습니다.', '', '편집팀 안내: 예상 완료 1월 9일 전후', '', '## 진행 단계', '· ' + JOB_STEPS.map((x, i) => i === 2 ? '[' + x + ']' : x).join(' → '), '', '편집 의뢰 내역에서 진행 상황과 파일을 확인하실 수 있습니다.'], '/#requests', { label: '진행 상황 보기' });
   await mailMember(E, id, '[셀더북] 『' + jt + '』 편집팀이 파일을 보냈습니다', [sv + ' 작업과 관련해 편집팀이 파일을 보냈습니다.', '', '· 병원의온도_편집기획안.pdf', '', '편집 의뢰 내역에서 파일을 내려받아 확인해 주세요.'], '/#requests', { label: '파일 확인하기' });
   await mailMember(E, id, '[셀더북] 『바다의 시간』 기본 검토를 시작했습니다', ['결제와 원고 확인을 마치고 에디터가 기본 검토를 시작했습니다.', '', '## 진행 단계', '· 결제 → [기본 검토] → 파일 컨펌 → 인쇄 → 판매 시작', '', '표지·본문 컨펌 파일이 준비되면 다시 알려 드립니다.'], '/#progress', { label: '진행 상황 보기' });
-  await mailMember(E, id, '[셀더북] 『바다의 시간』 표지 1차 컨펌 요청', ['『바다의 시간』의 표지 1차 컨펌 파일이 올라왔습니다.', '편집팀 메모: 앞표지 제목 서체를 두 가지로 준비했습니다.', '셀더북에 로그인한 뒤 출간 도서 화면에서 파일을 확인하시고 [컨펌합니다] 또는 [수정 요청]을 눌러 주세요.', '컨펌하신 뒤에는 파일, 제작 사양, 배송지를 바꿀 수 없고 주문을 취소할 수 없습니다. 표지와 본문 중 하나만 컨펌하셔도 같습니다.', '수정 요청은 ' + REVISE_FREE_ROUNDS + '차 컨펌 파일까지 무료이며, ' + (REVISE_FREE_ROUNDS + 1) + '차 컨펌 파일부터는 요청 1회마다 수정 작업비 ' + REVISE_FEE.toLocaleString('ko-KR') + '원(부가세 포함)이 듭니다.']);
+  await mailMember(E, id, '[셀더북] 『바다의 시간』 표지 1차 컨펌 요청', ['『바다의 시간』의 표지 1차 컨펌 파일이 올라왔습니다.', '편집팀 메모: 앞표지 제목 서체를 두 가지로 준비했습니다.', '셀더북에 로그인한 뒤 출간 도서 화면에서 파일을 확인하시고 [컨펌합니다] 또는 [수정 요청]을 눌러 주세요.', '컨펌하신 뒤에는 파일, 제작 사양, 배송지를 바꿀 수 없고 주문을 취소할 수 없습니다. 표지와 본문 중 하나만 컨펌하셔도 같습니다.', '수정 요청은 ' + REVISE_FREE_ROUNDS + '차 컨펌 파일까지 무료이며, ' + (REVISE_FREE_ROUNDS + 1) + '차 컨펌 파일부터는 요청 1회마다 수정 작업비 ' + REVISE_FEE.toLocaleString('en-US') + '원(부가세 포함)이 듭니다.']);
   const ct = '표지 디자인 · 『병원의 온도』', oid = 'STB20261230-sample000002';
   await mailMember(E, id, '[셀더북] 결제가 취소되었습니다 · ' + ct, ['접수 단계에서 요청하신 결제 취소가 완료되었습니다.', '', '· 취소한 신청: ' + ct, '· 주문번호: ' + oid, '· 환불 금액: ' + won(110000), '', '카드 결제는 카드사에 따라 영업일 기준 3~7일 안에 취소가 반영됩니다.'], '/#requests', { label: '진행 상황 보기' });
   const ct2 = sv + ' · 『병원의 온도』';
@@ -1535,7 +1536,7 @@ async function memberCancel(req, env, me) {
   if (!t.o || (t.o.status !== 'DONE' && t.o.status !== 'PARTIAL_CANCELED')) throw new HttpError(400, '결제 완료된 주문만 취소할 수 있습니다.');
   const pend = await env.DB.prepare("SELECT id FROM cancels WHERE " + (t.type === 'job' ? 'job_id = ?' : 'book_id = ?') + " AND status = 'PENDING'").bind(t.type === 'job' ? t.j.id : t.bk.id).first();
   if (pend) throw new HttpError(409, '이미 취소 요청을 보냈습니다. 편집팀이 검토한 뒤 메일로 알려 드립니다.');
-  const id = 'c' + hex(crypto.getRandomValues(new Uint8Array(8))), now = nowIso(), won = n => n.toLocaleString('ko-KR') + '원';
+  const id = 'c' + hex(crypto.getRandomValues(new Uint8Array(8))), now = nowIso(), won = n => n.toLocaleString('en-US') + '원';
   const vbank = /가상계좌/.test(t.o.method || '');
   if (t.early && !vbank) {
     await tossCancel(env, t.o, t.amount, '접수 단계 고객 취소');
@@ -1558,7 +1559,7 @@ async function adminCancelDecide(req, env, me, id) {
   if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 처리할 수 있습니다.');
   const c = /^c[0-9a-f]{16}$/.test(id) ? await env.DB.prepare('SELECT * FROM cancels WHERE id = ?').bind(id).first() : null;
   if (!c || c.status !== 'PENDING') throw new HttpError(409, '이미 처리한 요청입니다.');
-  const b = await readBody(req), note = clean(b.note, 500), now = nowIso(), won = n => n.toLocaleString('ko-KR') + '원';
+  const b = await readBody(req), note = clean(b.note, 500), now = nowIso(), won = n => n.toLocaleString('en-US') + '원';
   const link = c.job_id ? '/#requests' : '/#progress';
   if (b.action === 'reject') {
     if (!note) throw new HttpError(400, '반려 사유를 적어 주세요. 회원에게 그대로 전달됩니다.');
@@ -1596,7 +1597,7 @@ async function adminBookReview(env, me, id) {
 const EXTRA_ID = /^x[0-9a-f]{16}$/;
 function extraCalc(kind, s, item, to) {
   to = Math.round(+to);
-  const won = n => n.toLocaleString('ko-KR') + '원';
+  const won = n => n.toLocaleString('en-US') + '원';
   const rows = [];
   let from, title = s.title || '';
   if (kind === 'publish') {
@@ -1634,7 +1635,7 @@ async function adminExtra(req, env, me) {
   const id = 'x' + hex(crypto.getRandomValues(new Uint8Array(8)));
   await env.DB.prepare('INSERT INTO extras(id, src_order, item, member_id, kind, title, pages_from, pages_to, rows, supply, vat, amount, note, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
     .bind(id, o.order_id, item, o.member_id, o.kind, c.title, c.from, c.to, JSON.stringify(c.rows), c.supply, c.vat, c.amount, note || null, 'PENDING', nowIso()).run();
-  const won = n => n.toLocaleString('ko-KR') + '원';
+  const won = n => n.toLocaleString('en-US') + '원';
   await mailMember(env, o.member_id, '[셀더북] 추가 결제 안내 · 『' + c.title + '』', [
     '『' + c.title + '』 작업과 관련해 추가 결제를 안내해 드립니다.', '',
     '신청 때 면수는 ' + c.from + '쪽이었으나, 편집팀이 원고를 판형에 맞춰 확인한 실제 면수는 ' + c.to + '쪽입니다.', '늘어난 면수만큼의 차액만 안내해 드립니다.', '',
@@ -1754,7 +1755,7 @@ async function notifyPaid(env, orderId) {
     const lines = o.kind === 'extra'
       ? ['추가 결제: 『' + s.title + '』 ' + s.from + '쪽 → ' + s.to + '쪽', '원 주문번호: ' + s.src]
       : o.kind === 'store'
-      ? ['도서: ' + s.title + ' / 저자 ' + s.author, '수량: ' + s.qty + '권 (1권 ' + Number(s.price).toLocaleString('ko-KR') + '원)', '서점: sellthebook.net/@' + s.slug, '받는 분: ' + s.ship.name, '연락처: ' + s.ship.tel, '주소: ' + s.ship.addr, s.ship.memo ? '요청 사항: ' + s.ship.memo : '']
+      ? ['도서: ' + s.title + ' / 저자 ' + s.author, '수량: ' + s.qty + '권 (1권 ' + Number(s.price).toLocaleString('en-US') + '원)', '서점: sellthebook.net/@' + s.slug, '받는 분: ' + s.ship.name, '연락처: ' + s.ship.tel, '주소: ' + s.ship.addr, s.ship.memo ? '요청 사항: ' + s.ship.memo : '']
       : o.kind === 'service' && Array.isArray(s.items)
       ? ['장바구니 주문 ' + s.items.length + '건', '연락처: ' + (s.phone || ''), ...s.items.flatMap((it, i) => [(i + 1) + '. ' + (SVC[it.svc] || it.svc) + ' · ' + it.title + (it.pages ? ' · ' + it.pages + '쪽' : '') + (it.due ? ' · 희망 완료일 ' + it.due : '') + (it.msg ? ' · 요청: ' + it.msg : ''), ...upLines(it.files, '   ')]), ...(s.items.some(it => it.files && it.files.length) ? ['(첨부 파일은 편집팀 계정으로 로그인한 브라우저에서 열립니다)'] : [])]
       : o.kind === 'service'
@@ -1763,17 +1764,17 @@ async function notifyPaid(env, orderId) {
           s.proposalId ? '조판안·표지 시안: ' + SITE + '/api/admin/proposal/' + s.proposalId + ' (편집팀 계정으로 로그인한 브라우저에서 열기)' : '',
           s.proposalId && s.msMode === 'auto' ? '내지 조판본 PDF(RGB, 입고 전 CMYK·K100 변환): ' + SITE + '/api/admin/proposal/' + s.proposalId + '/pdf' : ''];
     const head = o.kind === 'store' ? (o.status === 'DONE' ? '내 서점에 독자 주문이 들어왔습니다. 결제가 완료되었습니다.' : '내 서점 독자 주문의 가상계좌가 발급되었습니다. 입금되면 결제가 완료됩니다.') : o.status === 'DONE' ? '결제가 완료되었습니다.' : '가상계좌가 발급되었습니다. 입금되면 결제가 완료됩니다.';
-    const text = [head, '', '주문번호: ' + o.order_id, '주문명: ' + o.order_name, '금액: ' + o.amount.toLocaleString('ko-KR') + '원' + (o.vat ? ' (부가세 포함)' : ''), '결제 수단: ' + (o.method || ''), '회원: ' + o.m_name + ' <' + o.m_email + '>', '', ...lines.filter(Boolean)].join('\n');
+    const text = [head, '', '주문번호: ' + o.order_id, '주문명: ' + o.order_name, '금액: ' + o.amount.toLocaleString('en-US') + '원' + (o.vat ? ' (부가세 포함)' : ''), '결제 수단: ' + (o.method || ''), '회원: ' + o.m_name + ' <' + o.m_email + '>', '', ...lines.filter(Boolean)].join('\n');
     const html = '<pre style="font-family:Apple SD Gothic Neo,Malgun Gothic,sans-serif;font-size:14px;line-height:1.7;white-space:pre-wrap">' + text.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])) + '</pre>';
     if (s.proposalId && PROP_ID.test(s.proposalId)) await env.DB.prepare("UPDATE proposals SET status = 'ORDERED', order_id = ?, updated_at = ? WHERE id = ?").bind(o.order_id, Date.now(), s.proposalId).run();
-    for (const to of adminSet(env)) await env.EMAIL.send({ to, from: MAIL_FROM, subject: '[셀더북 결제] ' + o.order_name + ' · ' + o.amount.toLocaleString('ko-KR') + '원', text, html });
+    for (const to of adminSet(env)) await env.EMAIL.send({ to, from: MAIL_FROM, subject: '[셀더북 결제] ' + o.order_name + ' · ' + o.amount.toLocaleString('en-US') + '원', text, html });
     if (o.kind === 'service' && o.status === 'DONE') await syncJobs(env, o.member_id);
     await mailPaid(env, o, s);
   } catch (e) { console.error('notifyPaid', e); }
 }
 // 결제한 회원에게 보내는 접수·입금 안내 메일
 async function mailPaid(env, o, s) {
-  const won = n => Number(n || 0).toLocaleString('ko-KR') + '원';
+  const won = n => Number(n || 0).toLocaleString('en-US') + '원';
   const kst = iso => { if (!iso) return ''; const d = new Date(new Date(iso).getTime() + 9 * 3600e3).toISOString(); return d.slice(0, 10).replace(/-/g, '.') + ' ' + d.slice(11, 16); };
   let va = null; try { va = o.vbank ? JSON.parse(o.vbank) : null; } catch (e) { }
   const wait = o.status === 'WAITING_FOR_DEPOSIT';
@@ -1941,7 +1942,7 @@ async function storeOrder(env, me, s) {
   await env.DB.prepare('INSERT INTO pay_orders(order_id, member_id, kind, order_name, supply, vat, amount, spec, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
     .bind(orderId, me.id, 'store', orderName, supply, vat, amount, spec, 'READY', nowIso()).run();
   const customerKey = 'stb_' + (await sha256('customer:' + me.id)).slice(0, 40);
-  return json({ orderId, orderName, amount, supply, vat, vatIncluded: true, rows: [[book.title + ' (1권 ' + book.price.toLocaleString('ko-KR') + '원 × ' + qty + '권)', amount]], clientKey: tossClientKey(env), customerKey, customerName: me.name, customerEmail: me.email });
+  return json({ orderId, orderName, amount, supply, vat, vatIncluded: true, rows: [[book.title + ' (1권 ' + book.price.toLocaleString('en-US') + '원 × ' + qty + '권)', amount]], clientKey: tossClientKey(env), customerKey, customerName: me.name, customerEmail: me.email });
 }
 // 저자가 보는 내 서점 주문 (구매자 개인정보는 넣지 않는다)
 async function myStoreOrders(env, me) {
@@ -2146,7 +2147,7 @@ async function handleApi(req, env, url) {
   if (p === '/api/admin/extra/cancel' && method === 'POST') return adminExtraCancel(req, env, me);
   if (p === '/api/extras' && method === 'GET') return myExtras(env, me);
   if (p === '/api/cancel' && method === 'POST') return memberCancel(req, env, me);
-  if (p === '/api/admin/mail-samples' && method === 'POST') return adminMailSamples(env, me);
+  if (p === '/api/admin/mail-samples' && method === 'POST') return adminMailSamples(env, me, await readBody(req));
   if (p === '/api/admin/mail-test' && method === 'POST') {
     if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 보낼 수 있습니다.');
     try { await env.EMAIL.send({ to: me.email, from: MAIL_FROM, replyTo: REPLY_TO, subject: '[셀더북] 발신 주소 점검 메일', text: '보내는 사람이 셀더북 <manage@sellthebook.net>로 보이는지 확인하는 점검 메일입니다.' }); return json({ ok: true }); }
