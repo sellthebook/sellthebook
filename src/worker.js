@@ -43,6 +43,9 @@ const SCHEMA = [
   // 2026-12-29 IndexNow: 검색엔진(Bing·네이버 등)에 알린 주소와 그때의 lastmod
   // 2026-12-30 원고·자료 첨부: 편집·디자인 신청, 기관 견적 문의에 붙인 파일(R2 uploads/<token>). ref가 비어 있는 채 3일이 지나면 크론이 지운다
   `CREATE TABLE IF NOT EXISTS uploads(token TEXT PRIMARY KEY, name TEXT NOT NULL, size INTEGER NOT NULL, type TEXT NOT NULL, member_id INTEGER, ip TEXT NOT NULL DEFAULT '', ref TEXT, created_at INTEGER NOT NULL)`,
+  // 2026-12-30 네이버·카카오(다음)·페이스북 로그인: 소셜 계정 고유번호 ↔ 회원
+  `CREATE TABLE IF NOT EXISTS social_links(provider TEXT NOT NULL, sub TEXT NOT NULL, member_id INTEGER NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY(provider, sub))`,
+  `CREATE INDEX IF NOT EXISTS social_member ON social_links(member_id)`,
   `CREATE TABLE IF NOT EXISTS indexnow(url TEXT PRIMARY KEY, lastmod TEXT NOT NULL, sent_at INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS withdrawals(member_id INTEGER PRIMARY KEY, status TEXT NOT NULL, reason TEXT NOT NULL DEFAULT '', blockers TEXT NOT NULL DEFAULT '[]', requested_at TEXT NOT NULL, done_at TEXT)`,
   `CREATE TABLE IF NOT EXISTS withdrawn_members(member_id INTEGER PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL, joined_at TEXT NOT NULL, withdrawn_at TEXT NOT NULL, retain_until TEXT NOT NULL)`,
@@ -226,12 +229,87 @@ async function googleCallback(req, env, url) {
     .bind(await sha256(token), c.sub, email, clean(c.name || email.split('@')[0], 20), Date.now() + 15 * 60e3).run();
   return redirect('/?gjoin=' + token + next, [clear]);
 }
+/* ---------- 네이버·카카오(다음)·페이스북 로그인 (2026-12-30) ----------
+   /api/auth/social/<provider> → 각 회사 동의 화면 → /api/auth/social/<provider>/callback
+   구글 로그인과 같은 흐름이다. 이미 연결된 계정·같은 이메일의 회원은 바로 로그인하고, 처음 오는 사람은 약관 동의 화면(?gjoin=)을 거쳐 가입한다.
+   다음(Daum) 계정은 카카오 계정으로 통합되어 카카오 로그인으로 들어온다. 키가 등록된 곳만 화면에 버튼이 보인다(/api/me의 social). */
+const SOCIAL = {
+  naver: {
+    on: e => !!(e.NAVER_CLIENT_ID && e.NAVER_CLIENT_SECRET),
+    auth: (e, redir, state) => 'https://nid.naver.com/oauth2.0/authorize?' + new URLSearchParams({ response_type: 'code', client_id: e.NAVER_CLIENT_ID, redirect_uri: redir, state }),
+    token: async (e, code, redir, state) => (await fetch('https://nid.naver.com/oauth2.0/token?' + new URLSearchParams({ grant_type: 'authorization_code', client_id: e.NAVER_CLIENT_ID, client_secret: e.NAVER_CLIENT_SECRET, code, state }))).json(),
+    me: async t => { const j = await (await fetch('https://openapi.naver.com/v1/nid/me', { headers: { authorization: 'Bearer ' + t } })).json(); const r = j.response || {}; return { sub: r.id, email: r.email, verified: !!r.email, name: r.name || r.nickname }; }
+  },
+  kakao: {
+    on: e => !!e.KAKAO_REST_KEY,
+    auth: (e, redir, state) => 'https://kauth.kakao.com/oauth/authorize?' + new URLSearchParams({ response_type: 'code', client_id: e.KAKAO_REST_KEY, redirect_uri: redir, state, scope: 'account_email profile_nickname' }),
+    token: async (e, code, redir) => (await fetch('https://kauth.kakao.com/oauth/token', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded;charset=utf-8' },
+      body: new URLSearchParams({ grant_type: 'authorization_code', client_id: e.KAKAO_REST_KEY, redirect_uri: redir, code, ...(e.KAKAO_CLIENT_SECRET ? { client_secret: e.KAKAO_CLIENT_SECRET } : {}) }) })).json(),
+    me: async t => { const j = await (await fetch('https://kapi.kakao.com/v2/user/me', { headers: { authorization: 'Bearer ' + t } })).json(); const a = j.kakao_account || {}; return { sub: j.id ? String(j.id) : '', email: a.email, verified: !!(a.is_email_valid && a.is_email_verified), name: (a.profile && a.profile.nickname) || (j.properties && j.properties.nickname) }; }
+  },
+  facebook: {
+    on: e => !!(e.FACEBOOK_APP_ID && e.FACEBOOK_APP_SECRET),
+    auth: (e, redir, state) => 'https://www.facebook.com/v19.0/dialog/oauth?' + new URLSearchParams({ response_type: 'code', client_id: e.FACEBOOK_APP_ID, redirect_uri: redir, state, scope: 'email,public_profile' }),
+    token: async (e, code, redir) => (await fetch('https://graph.facebook.com/v19.0/oauth/access_token?' + new URLSearchParams({ client_id: e.FACEBOOK_APP_ID, client_secret: e.FACEBOOK_APP_SECRET, redirect_uri: redir, code }))).json(),
+    me: async t => { const j = await (await fetch('https://graph.facebook.com/v19.0/me?' + new URLSearchParams({ fields: 'id,name,email', access_token: t }))).json(); return { sub: j.id, email: j.email, verified: !!j.email, name: j.name }; }
+  }
+};
+const socialOn = env => Object.keys(SOCIAL).filter(k => SOCIAL[k].on(env));
+const sCookie = (k, v, maxAge) => `${k}=${v}; Path=/api/auth/social; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
+function socialStart(env, url, pv) {
+  const P = SOCIAL[pv], next = safeNext(url.searchParams.get('next'));
+  if (!P.on(env)) return redirect('/?gerr=setup&gp=' + pv + next);
+  const state = hex(crypto.getRandomValues(new Uint8Array(24)));
+  const cookies = [sCookie('s_state', pv + '.' + state + '.' + encodeURIComponent(next), 600)];
+  if (url.searchParams.get('purpose') === 'withdraw') cookies.push(sCookie('s_purpose', 'withdraw', 600));
+  return redirect(P.auth(env, url.origin + '/api/auth/social/' + pv + '/callback', state), cookies);
+}
+async function socialCallback(req, env, url, pv) {
+  const P = SOCIAL[pv], parts = (cookieOf(req, 's_state') || '').split('.');
+  const next = safeNext(decodeURIComponent(parts[2] || '')), clear = sCookie('s_state', '', 0);
+  const fail = code => redirect('/?gerr=' + code + '&gp=' + pv + next, [clear]);
+  if (url.searchParams.get('error')) return fail('denied');
+  const state = url.searchParams.get('state') || '', code = url.searchParams.get('code') || '';
+  if (parts[0] !== pv || !parts[1] || !safeEq(state, parts[1]) || !code) return fail('state');
+  if (!P.on(env)) return fail('setup');
+  const redir = url.origin + '/api/auth/social/' + pv + '/callback';
+  let prof;
+  try {
+    const tj = await P.token(env, code, redir, state);
+    if (!tj || !tj.access_token) { console.error('social token', pv, JSON.stringify(tj).slice(0, 300)); return fail('fail'); }
+    prof = await P.me(tj.access_token);
+  } catch (e) { console.error('social', pv, e); return fail('fail'); }
+  if (!prof || !prof.sub) return fail('fail');
+  const sub = String(prof.sub), email = String(prof.email || '').toLowerCase();
+  const link = await env.DB.prepare('SELECT member_id FROM social_links WHERE provider = ? AND sub = ?').bind(pv, sub).first();
+  /* 회원 탈퇴 전 본인 확인: 지금 로그인한 회원에게 연결된 소셜 계정이면 재인증 시각을 남긴다 */
+  if (cookieOf(req, 's_purpose') === 'withdraw') {
+    const done = sCookie('s_purpose', '', 0), me = await currentMember(req, env);
+    if (!me || !link || link.member_id !== me.id) return redirect('/?wdx=1#account', [clear, done]);
+    await env.DB.prepare('UPDATE sessions SET reauth_at = ? WHERE token_hash = ?').bind(Date.now(), await sha256(cookieOf(req, 'sid'))).run();
+    return redirect('/#account', [clear, done]);
+  }
+  let mid = link ? link.member_id : 0;
+  if (mid && !(await env.DB.prepare('SELECT id FROM members WHERE id = ? AND withdrawn_at IS NULL').bind(mid).first())) { await env.DB.prepare('DELETE FROM social_links WHERE provider = ? AND sub = ?').bind(pv, sub).run(); mid = 0; }
+  if (!mid && email && prof.verified) {
+    const m = await env.DB.prepare('SELECT id FROM members WHERE email = ? AND withdrawn_at IS NULL').bind(email).first();
+    if (m) { mid = m.id; await env.DB.prepare('INSERT OR IGNORE INTO social_links(provider, sub, member_id, created_at) VALUES (?, ?, ?, ?)').bind(pv, sub, mid, nowIso()).run(); }
+  }
+  if (mid) return redirect('/' + next, [clear, await startSession(env, mid)]);
+  if (!email || !prof.verified) return fail('noemail');
+  const token = hex(crypto.getRandomValues(new Uint8Array(32)));
+  await env.DB.prepare('DELETE FROM g_pending WHERE expires_at < ?').bind(Date.now()).run();
+  await env.DB.prepare('INSERT INTO g_pending(token_hash, sub, email, name, expires_at) VALUES (?, ?, ?, ?, ?)')
+    .bind(await sha256(token), pv + ':' + sub, email, clean(prof.name || email.split('@')[0], 20), Date.now() + 15 * 60e3).run();
+  return redirect('/?gjoin=' + token + '&gp=' + pv + next, [clear]);
+}
 async function googlePending(env, url) {
   const t = url.searchParams.get('t') || '';
   if (!/^[a-f0-9]{64}$/.test(t)) throw new HttpError(400, '잘못된 요청입니다.');
-  const r = await env.DB.prepare('SELECT email, name FROM g_pending WHERE token_hash = ? AND expires_at > ?').bind(await sha256(t), Date.now()).first();
-  if (!r) throw new HttpError(410, '가입 시간이 지났습니다. 구글로 다시 시작해 주세요.');
-  return json({ email: r.email, name: r.name });
+  const r = await env.DB.prepare('SELECT sub, email, name FROM g_pending WHERE token_hash = ? AND expires_at > ?').bind(await sha256(t), Date.now()).first();
+  if (!r) throw new HttpError(410, '가입 시간이 지났습니다. 처음부터 다시 시작해 주세요.');
+  const i = r.sub.indexOf(':');
+  return json({ email: r.email, name: r.name, provider: i > 0 ? r.sub.slice(0, i) : 'google' });
 }
 async function googleComplete(req, env) {
   const b = await readBody(req), t = String(b.token || '');
@@ -239,17 +317,25 @@ async function googleComplete(req, env) {
   if (b.agree !== true) throw new HttpError(400, '필수 약관에 동의해 주세요.');
   const th = await sha256(t);
   const r = await env.DB.prepare('SELECT sub, email, name FROM g_pending WHERE token_hash = ? AND expires_at > ?').bind(th, Date.now()).first();
-  if (!r) throw new HttpError(410, '가입 시간이 지났습니다. 구글로 다시 시작해 주세요.');
+  if (!r) throw new HttpError(410, '가입 시간이 지났습니다. 처음부터 다시 시작해 주세요.');
   const name = clean(b.name, 20) || r.name;
   await env.DB.prepare('DELETE FROM g_pending WHERE token_hash = ?').bind(th).run();
-  let m = await env.DB.prepare('SELECT id, name, email FROM members WHERE google_sub = ? OR email = ?').bind(r.sub, r.email).first();
-  if (m) await env.DB.prepare('UPDATE members SET google_sub = ? WHERE id = ?').bind(r.sub, m.id).run();
-  else {
+  const ci = r.sub.indexOf(':'), pv = ci > 0 ? r.sub.slice(0, ci) : '', psub = ci > 0 ? r.sub.slice(ci + 1) : '';
+  let m;
+  if (pv) {
+    const l = await env.DB.prepare('SELECT m.id, m.name, m.email FROM social_links s JOIN members m ON m.id = s.member_id WHERE s.provider = ? AND s.sub = ? AND m.withdrawn_at IS NULL').bind(pv, psub).first();
+    m = l || await env.DB.prepare('SELECT id, name, email FROM members WHERE email = ? AND withdrawn_at IS NULL').bind(r.email).first();
+  } else {
+    m = await env.DB.prepare('SELECT id, name, email FROM members WHERE google_sub = ? OR email = ?').bind(r.sub, r.email).first();
+    if (m) await env.DB.prepare('UPDATE members SET google_sub = ? WHERE id = ?').bind(r.sub, m.id).run();
+  }
+  if (!m) {
     const now = nowIso();
     const ins = await env.DB.prepare("INSERT INTO members(email, name, pw_hash, pw_salt, marketing, agreed_at, created_at, google_sub) VALUES (?, ?, '', '', ?, ?, ?, ?)")
-      .bind(r.email, name, b.marketing === true ? 1 : 0, now, now, r.sub).run();
+      .bind(r.email, name, b.marketing === true ? 1 : 0, now, now, pv ? null : r.sub).run();
     m = { id: ins.meta.last_row_id, name, email: r.email };
   }
+  if (pv) await env.DB.prepare('INSERT OR IGNORE INTO social_links(provider, sub, member_id, created_at) VALUES (?, ?, ?, ?)').bind(pv, psub, m.id, nowIso()).run();
   return json({ member: memberOut(env, m) }, 200, { 'set-cookie': await startSession(env, m.id) });
 }
 
@@ -283,7 +369,8 @@ async function myAccount(req, env, me) {
   const s = tok ? await env.DB.prepare('SELECT reauth_at FROM sessions WHERE token_hash = ?').bind(await sha256(tok)).first() : null;
   const w = await env.DB.prepare("SELECT status, requested_at, blockers FROM withdrawals WHERE member_id = ? AND status = 'WAITING'").bind(me.id).first();
   let wb = []; try { wb = w ? JSON.parse(w.blockers) : []; } catch (e) { }
-  return json({ account: { name: m.name, email: m.email, joined: m.created_at, password: !!m.pw_hash, google: !!m.google_sub,
+  const soc = ((await env.DB.prepare('SELECT provider FROM social_links WHERE member_id = ?').bind(me.id).all()).results || []).map(x => x.provider);
+  return json({ account: { name: m.name, email: m.email, joined: m.created_at, password: !!m.pw_hash, google: !!m.google_sub, social: soc,
     reauth: !!(s && s.reauth_at && Date.now() - s.reauth_at < REAUTH_MS), blockers: await withdrawBlockers(env, me.id),
     request: w ? { requestedAt: w.requested_at, blockers: wb } : null } });
 }
@@ -299,6 +386,7 @@ async function finishWithdraw(env, id) {
   const posts = "SELECT id FROM posts WHERE member_id = ?", replies = "SELECT id FROM replies WHERE member_id = ? OR post_id IN (SELECT id FROM posts WHERE member_id = ?)";
   const st = [
     ['INSERT OR REPLACE INTO withdrawn_members(member_id, name, email, joined_at, withdrawn_at, retain_until) VALUES (?, ?, ?, ?, ?, ?)', id, m.name, m.email, m.created_at, now, keep],
+    ['DELETE FROM social_links WHERE member_id = ?', id],
     [`DELETE FROM images WHERE (owner_type = 'post' AND owner_id IN (${posts})) OR (owner_type = 'reply' AND owner_id IN (${replies}))`, id, id, id],
     [`DELETE FROM replies WHERE member_id = ? OR post_id IN (${posts})`, id, id],
     ['DELETE FROM posts WHERE member_id = ?', id],
@@ -329,7 +417,7 @@ async function withdraw(req, env, me) {
     if (!safeEq(hash, m.pw_hash)) throw new HttpError(403, '비밀번호가 맞지 않습니다.');
   } else {
     const s = await env.DB.prepare('SELECT reauth_at FROM sessions WHERE token_hash = ?').bind(await sha256(cookieOf(req, 'sid') || '')).first();
-    if (!s || !s.reauth_at || Date.now() - s.reauth_at > REAUTH_MS) throw new HttpError(403, '본인 확인을 위해 Google로 다시 인증해 주세요.');
+    if (!s || !s.reauth_at || Date.now() - s.reauth_at > REAUTH_MS) throw new HttpError(403, '본인 확인을 위해 가입한 계정(Google·네이버·카카오·Facebook)으로 다시 인증해 주세요.');
   }
   const blockers = await withdrawBlockers(env, me.id), reason = clean(b.reason, 300);
   if (blockers.length) {
@@ -1465,7 +1553,9 @@ async function handleApi(req, env, url) {
   await ensureSchema(env.DB);
   const me = await currentMember(req, env);
   let m;
-  if (p === '/api/me' && method === 'GET') return json({ member: memberOut(env, me) });
+  if (p === '/api/me' && method === 'GET') return json({ member: memberOut(env, me), social: socialOn(env) });
+  if ((m = p.match(/^\/api\/auth\/social\/(naver|kakao|facebook)$/)) && method === 'GET') return socialStart(env, url, m[1]);
+  if ((m = p.match(/^\/api\/auth\/social\/(naver|kakao|facebook)\/callback$/)) && method === 'GET') return socialCallback(req, env, url, m[1]);
   if (p === '/api/auth/signup' && method === 'POST') return signup(req, env);
   if (p === '/api/auth/login' && method === 'POST') return login(req, env);
   if (p === '/api/auth/logout' && method === 'POST') return logout(req, env);
