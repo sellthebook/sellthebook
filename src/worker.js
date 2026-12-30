@@ -79,6 +79,7 @@ async function ensureSchema(db) {
   try { await db.prepare('ALTER TABLE members ADD COLUMN withdrawn_at TEXT').run(); } catch (e) { /* duplicate column */ }
   try { await db.prepare('ALTER TABLE jobs ADD COLUMN canceled INTEGER NOT NULL DEFAULT 0').run(); } catch (e) { /* duplicate column */ }
   try { await db.prepare('ALTER TABLE books ADD COLUMN review_at INTEGER').run(); } catch (e) { /* duplicate column */ }
+  try { await db.prepare("ALTER TABLE extras ADD COLUMN type TEXT NOT NULL DEFAULT 'extra'").run(); } catch (e) { /* duplicate column */ }
   ready = true;
 }
 
@@ -1599,6 +1600,59 @@ async function adminBookReview(env, me, id) {
   }
   return json({ ok: true });
 }
+/* ---------- 재결제 요청 (2026-12-30) ----------
+   실결제 전환 전(테스트 키) 들어와 청구되지 않은 주문을, 신청 내용·원고는 그대로 둔 채 같은 금액으로 다시 결제받는다.
+   편집팀이 대시보드에서 요청하면 사과·재결제 안내 메일이 가고, 회원 화면에 결제 버튼이 뜬다. 결제가 끝나면 새 결제 정보를 원 주문으로 옮겨
+   (결제키·영수증) 이후의 취소·환불·작업 진행을 원 주문 하나로 처리하고, 재결제 주문(kind='repay')은 매출에서 뺀다 */
+function repayMail(o, s, amount, note) {
+  const won = n => comma(n) + '원';
+  const d = new Date(new Date(o.created_at).getTime() + 9 * 3600e3), day = (d.getUTCMonth() + 1) + '월 ' + d.getUTCDate() + '일';
+  const what = o.kind === 'publish' ? '『' + s.title + '』 출판' : Array.isArray(s.items) ? '『' + (s.items[0].title || s.title) + '』 ' + s.items.map(it => SVC[it.svc] || '편집').join('·') : '『' + s.title + '』 ' + (SVC[s.svc] || '편집·디자인');
+  const lines = [
+    day + ' 셀더북에서 신청해 주신 ' + what + ' 결제와 관련해 사과 말씀과 함께 안내를 드립니다.', '',
+    '셀더북은 현재 베타 오픈 기간으로 결제 시스템을 점검하고 있습니다. 그 과정에서 결제가 실제 결제가 아닌 시험용 결제 환경에서 처리되었습니다. 결제 완료 화면과 안내 메일은 정상적으로 보였지만, 카드사에는 대금이 청구되지 않았습니다. 처음 맡겨 주신 신청에서 혼란을 드려 진심으로 죄송합니다.',
+    '## 카드 대금', '실제로 청구된 금액이 없으므로 카드 명세서에도 나타나지 않으며, 따로 결제를 취소하실 필요가 없습니다. 혹시 카드사 승인 문자를 받으셨다면 이 메일로 알려 주세요. 바로 확인해 드리겠습니다.',
+    '## 신청 내용', '작성하신 신청서와 보내 주신 원고는 그대로 보관하고 있어 다시 작성하실 필요가 없습니다.' + (note ? ' ' + note : ''),
+    '## 결제 금액', (amount === o.amount ? '처음 안내받으신 ' : '') + won(amount) + '(부가세 포함)' + (amount === o.amount ? '을 그대로 적용해 드리겠습니다.' : '입니다.'),
+    '## 다시 결제하는 방법', '아래 [결제하기]를 누르고 로그인하시면 화면 위쪽 \'재결제 안내\'에서 바로 결제하실 수 있습니다. 결제가 확인되면 ' + (o.kind === 'publish' ? '에디터 기본 검토를 시작하고, 진행 단계는 \'진행 상황\' 화면에서' : '작업을 시작하고, 진행 단계는 \'편집 의뢰 내역\'에서') + ' 확인하실 수 있습니다.',
+    '## 신청을 원치 않으시는 경우', '이 메일에 회신해 주시면 신청을 취소 처리하겠습니다. 청구된 금액이 없으므로 따로 환불 절차는 필요하지 않습니다.', '',
+    '셀더북을 믿고 원고를 맡겨 주셨는데 불편을 드려 거듭 죄송합니다. 더 꼼꼼히 준비해 좋은 책으로 보답하겠습니다.', '',
+    '한 해 마무리 잘하시고, 새해 복 많이 받으십시오.'];
+  return { subject: '[셀더북] 결제 건에 대한 사과와 재결제 안내 · 『' + (s.title || (Array.isArray(s.items) && s.items[0].title) || '') + '』', lines };
+}
+async function adminRepay(req, env, me) {
+  if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 요청할 수 있습니다.');
+  const b = await readBody(req);
+  const o = await env.DB.prepare('SELECT * FROM pay_orders WHERE order_id = ?').bind(String(b.orderId || '')).first();
+  if (!o || (o.status !== 'DONE' && o.status !== 'PARTIAL_CANCELED') || !/sandbox/.test(o.receipt_url || '')) throw new HttpError(400, '테스트 환경에서 처리된(청구되지 않은) 결제 완료 주문만 재결제를 요청할 수 있습니다.');
+  if (o.kind !== 'publish' && o.kind !== 'service') throw new HttpError(400, '출판·편집 주문만 재결제를 요청할 수 있습니다.');
+  let s = {}; try { s = JSON.parse(o.spec); } catch (e) { }
+  const amount = Math.round(+b.amount || o.amount);
+  if (!(amount >= 1000 && amount <= 50000000)) throw new HttpError(400, '재결제 금액을 확인해 주세요.');
+  const note = clean(b.note, 600);
+  const supply = amount === o.amount ? o.supply : Math.round(amount / 1.1), vat = amount - supply;
+  const m = repayMail(o, s, amount, note);
+  if (b.preview) { await mailMember(env, me.id, '[미리보기] ' + m.subject, m.lines, o.kind === 'publish' ? '/#progress' : '/#requests', { label: '결제하기' }); return json({ preview: true, to: me.email }); }
+  const dup = await env.DB.prepare("SELECT id FROM extras WHERE src_order = ? AND type = 'repay' AND status = 'PENDING'").bind(o.order_id).first();
+  if (dup) throw new HttpError(409, '이 주문에 아직 결제되지 않은 재결제 요청이 있습니다.');
+  const id = 'x' + hex(crypto.getRandomValues(new Uint8Array(8)));
+  const title = s.title || (Array.isArray(s.items) && s.items[0] && s.items[0].title) || '';
+  await env.DB.prepare("INSERT INTO extras(id, src_order, item, member_id, kind, title, pages_from, pages_to, rows, supply, vat, amount, note, status, created_at, type) VALUES (?, ?, -1, ?, ?, ?, 0, 0, ?, ?, ?, ?, ?, 'PENDING', ?, 'repay')")
+    .bind(id, o.order_id, o.member_id, o.kind, title, JSON.stringify([['재결제 · ' + o.order_name, supply]]), supply, vat, amount, note || null, nowIso()).run();
+  for (const j of ((await env.DB.prepare('SELECT id FROM jobs WHERE order_id = ?').bind(o.order_id).all()).results || [])) await env.DB.prepare('INSERT INTO job_log(job_id, text, by_staff, at) VALUES (?, ?, 1, ?)').bind(j.id, '편집팀이 재결제를 요청했습니다(시스템 점검 중 미청구분)', nowIso()).run();
+  await mailMember(env, o.member_id, m.subject, m.lines, o.kind === 'publish' ? '/#progress' : '/#requests', { label: '결제하기' });
+  return json({ id, amount });
+}
+async function applyRepay(env, n, s) {
+  const x = await env.DB.prepare("UPDATE extras SET status = 'PAID', pay_order = ?, paid_at = ? WHERE id = ? AND status = 'PENDING'").bind(n.order_id, nowIso(), s.id).run();
+  if (!x.meta.changes) { await mailAdmins(env, '[셀더북 확인 필요] 재결제 건', ['주문번호 ' + n.order_id + ' 재결제가 완료됐지만 요청이 이미 결제·취소된 상태입니다. 중복 결제인지 확인해 주세요.']); return; }
+  await env.DB.prepare('UPDATE pay_orders SET payment_key = ?, method = ?, approved_at = ?, receipt_url = ?, vbank = ?, status = ?, canceled_amount = 0, amount = ?, supply = ?, vat = ?, updated_at = ? WHERE order_id = ?')
+    .bind(n.payment_key, n.method, n.approved_at, n.receipt_url, n.vbank, 'DONE', n.amount, n.supply, n.vat, nowIso(), s.src).run();
+  const o = await env.DB.prepare('SELECT * FROM pay_orders WHERE order_id = ?').bind(s.src).first();
+  for (const j of ((await env.DB.prepare('SELECT id FROM jobs WHERE order_id = ?').bind(s.src).all()).results || [])) await env.DB.prepare('INSERT INTO job_log(job_id, text, by_staff, at) VALUES (?, ?, 0, ?)').bind(j.id, '재결제를 마쳤습니다', nowIso()).run();
+  let os = {}; try { os = JSON.parse(o.spec); } catch (e) { }
+  await mailPaid(env, o, os);
+}
 /* ---------- 추가 결제 (2026-12-30) ----------
    신청 때 면수보다 실제 조판·원고 면수가 늘면, 편집팀이 관리자 대시보드에서 실제 면수를 넣어 추가 결제를 요청한다.
    금액은 서버가 같은 요금식으로 다시 계산한 차액만(늘어난 몫) 받고, 회원에게는 결제 메일과 별도의 알림 메일을 보낸다 */
@@ -1660,7 +1714,7 @@ async function adminExtraCancel(req, env, me) {
   if (!r.meta.changes) throw new HttpError(409, '이미 결제되었거나 취소된 요청입니다.');
   return json({ ok: true });
 }
-const extraOut = x => { let rows = []; try { rows = JSON.parse(x.rows); } catch (e) { } return { id: x.id, src: x.src_order, kind: x.kind, title: x.title, from: x.pages_from, to: x.pages_to, rows, supply: x.supply, vat: x.vat, amount: x.amount, note: x.note || '', status: x.status, payOrder: x.pay_order || '', createdAt: x.created_at, paidAt: x.paid_at || '' }; };
+const extraOut = x => { let rows = []; try { rows = JSON.parse(x.rows); } catch (e) { } return { type: x.type || 'extra', id: x.id, src: x.src_order, kind: x.kind, title: x.title, from: x.pages_from, to: x.pages_to, rows, supply: x.supply, vat: x.vat, amount: x.amount, note: x.note || '', status: x.status, payOrder: x.pay_order || '', createdAt: x.created_at, paidAt: x.paid_at || '' }; };
 async function myExtras(env, me) {
   if (!me) throw new HttpError(401, '로그인이 필요합니다.');
   const r = (await env.DB.prepare("SELECT * FROM extras WHERE member_id = ? AND (status = 'PENDING' OR (status = 'PAID' AND paid_at > ?)) ORDER BY created_at DESC LIMIT 20").bind(me.id, new Date(Date.now() - 90 * 864e5).toISOString()).all()).results || [];
@@ -1672,10 +1726,11 @@ async function extraOrder(env, me, s) {
   if (x.status !== 'PENDING') throw new HttpError(409, x.status === 'PAID' ? '이미 결제한 요청입니다.' : '편집팀이 취소한 요청입니다.');
   const d = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10).replace(/-/g, '');
   const orderId = 'STB' + d + '-' + hex(crypto.getRandomValues(new Uint8Array(6)));
-  const orderName = ('셀더북 추가 결제 · ' + x.title + ' (' + x.pages_from + '→' + x.pages_to + '쪽)').slice(0, 100);
+  const repay = x.type === 'repay';
+  const orderName = (repay ? '셀더북 재결제 · ' + x.title : '셀더북 추가 결제 · ' + x.title + ' (' + x.pages_from + '→' + x.pages_to + '쪽)').slice(0, 100);
   const out = extraOut(x);
   await env.DB.prepare('INSERT INTO pay_orders(order_id, member_id, kind, order_name, supply, vat, amount, spec, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-    .bind(orderId, me.id, 'extra', orderName, x.supply, x.vat, x.amount, JSON.stringify({ kind: 'extra', id: x.id, src: x.src_order, src_kind: x.kind, title: x.title, from: x.pages_from, to: x.pages_to }), 'READY', nowIso()).run();
+    .bind(orderId, me.id, repay ? 'repay' : 'extra', orderName, x.supply, x.vat, x.amount, JSON.stringify({ kind: repay ? 'repay' : 'extra', repay, id: x.id, src: x.src_order, src_kind: x.kind, title: x.title, from: x.pages_from, to: x.pages_to }), 'READY', nowIso()).run();
   const customerKey = 'stb_' + (await sha256('customer:' + me.id)).slice(0, 40);
   return json({ orderId, orderName, amount: x.amount, supply: x.supply, vat: x.vat, rows: out.rows, clientKey: tossClientKey(env), customerKey, customerName: me.name, customerEmail: me.email });
 }
@@ -1693,7 +1748,7 @@ async function payOrder(req, env, me) {
   if (s.kind === 'store') return storeOrder(env, me, s);
   if (s.kind === 'revise') return reviseOrder(env, me, s);
   if (s.kind === 'cart') return cartOrder(env, me, s);
-  if (s.kind === 'extra') return extraOrder(env, me, s);
+  if (s.kind === 'extra' || s.kind === 'repay') return extraOrder(env, me, s);
   const service = s.kind === 'service';
   let prop = null;
   if (!service && (s.msMode === 'auto' || s.cvMode === 'free')) {
@@ -1760,7 +1815,10 @@ async function notifyPaid(env, orderId) {
     let s = {}; try { s = JSON.parse(o.spec); } catch (e) { }
     if (o.kind === 'revise') { if (o.status === 'DONE') await applyRevise(env, o, s); return; }
     if (o.kind === 'extra' && o.status === 'DONE') await applyExtra(env, o, s);
-    const lines = o.kind === 'extra'
+    if (o.kind === 'repay' && o.status === 'DONE') { await applyRepay(env, o, s); }
+    const lines = o.kind === 'repay'
+      ? ['재결제(시스템 점검 중 미청구분): 『' + s.title + '』', '원 주문번호: ' + s.src, '결제가 끝나 원 주문에 실결제 정보를 옮겼습니다.']
+      : o.kind === 'extra'
       ? ['추가 결제: 『' + s.title + '』 ' + s.from + '쪽 → ' + s.to + '쪽', '원 주문번호: ' + s.src]
       : o.kind === 'store'
       ? ['도서: ' + s.title + ' / 저자 ' + s.author, '수량: ' + s.qty + '권 (1권 ' + comma(Number(s.price)) + '원)', '서점: sellthebook.net/@' + s.slug, '받는 분: ' + s.ship.name, '연락처: ' + s.ship.tel, '주소: ' + s.ship.addr, s.ship.memo ? '요청 사항: ' + s.ship.memo : '']
@@ -1819,6 +1877,12 @@ async function mailPaid(env, o, s) {
     subject = wait ? '[셀더북] 『' + s.title + '』 주문 입금 계좌를 안내해 드립니다' : '[셀더북] 『' + s.title + '』 주문 결제가 완료되었습니다';
     hello = wait ? '{name}님, 『' + s.title + '』 주문의 입금 계좌를 안내해 드립니다.' : '{name}님, 결제가 완료되어 주문이 접수되었습니다.';
     lines = [...(wait ? [dueLine('결제가 끝나고 주문이 접수됩니다.')] : []), ...pay, '## 주문 내용', '· 도서: 『' + s.title + '』 ' + s.qty + '권', '· 셀더북이 인쇄해 받는 주소로 보내 드립니다.', ...refundPub];
+  } else if (o.kind === 'repay') {
+    if (!wait) return;
+    subject = '[셀더북] 『' + s.title + '』 재결제 입금 계좌를 안내해 드립니다';
+    hello = '{name}님, 재결제의 입금 계좌를 안내해 드립니다.';
+    lines = [dueLine('결제가 끝나고 작업을 시작합니다.'), ...pay];
+    link = s.src_kind === 'publish' ? '/#progress' : '/#requests';
   } else if (o.kind === 'extra') {
     subject = wait ? '[셀더북] 『' + s.title + '』 추가 결제 입금 계좌를 안내해 드립니다' : '[셀더북] 『' + s.title + '』 추가 결제가 완료되었습니다';
     hello = wait ? '{name}님, 추가 결제의 입금 계좌를 안내해 드립니다.' : '{name}님, 추가 결제가 완료되었습니다.';
@@ -1964,7 +2028,7 @@ async function myStoreOrders(env, me) {
 /* ---------- 관리자 대시보드 (2026-12-30) ----------
    매출(결제 완료·입금 대기·환불), 종류별 합계, 주문 목록, 회원·문의 현황을 기간별로 본다. 편집팀만 볼 수 있다.
    기간은 한국 시간 날짜(YYYY-MM-DD)로 받고, 저장된 UTC 시각과 비교한다. */
-const KIND_K = { publish: '출판(인쇄)', service: '편집·디자인', revise: '수정 인쇄', store: '내 서점 판매', extra: '추가 결제' };
+const KIND_K = { publish: '출판(인쇄)', service: '편집·디자인', revise: '수정 인쇄', store: '내 서점 판매', extra: '추가 결제', repay: '재결제' };
 const ST_K = { DONE: '결제 완료', PARTIAL_CANCELED: '부분 환불', CANCELED: '환불', WAITING_FOR_DEPOSIT: '입금 대기', READY: '결제 전', ABORTED: '결제 실패', EXPIRED: '기한 만료', FAILED: '결제 실패' };
 const kstDay = d => new Date(Date.now() + 9 * 3600e3 - (d || 0) * 864e5).toISOString().slice(0, 10);
 const kstStart = ymd => new Date(ymd + 'T00:00:00+09:00').toISOString();
@@ -1983,7 +2047,7 @@ async function adminDash(env, me, url, csv) {
     const files = s.cart ? (s.items || []).flatMap(it => it.files || []) : (s.files || []);
     const buyer = r.kind === 'store' ? clean((s.buyer && (s.buyer.name || s.buyer.email)) || s.name || '', 40) : '';
     return { orderId: r.order_id, kind: r.kind === 'service' && s.cart ? 'service' : r.kind, kindLabel: KIND_K[r.kind] || r.kind, name: r.order_name, supply: r.supply, vat: r.vat, amount: r.amount, canceled: r.canceled_amount || 0,
-      net: (r.status === 'DONE' || r.status === 'PARTIAL_CANCELED') ? r.amount - (r.canceled_amount || 0) : 0, status: r.status, statusLabel: ST_K[r.status] || r.status, method: r.method || '', paidAt: r.approved_at || '', createdAt: r.created_at,
+      test: /sandbox/.test(r.receipt_url || ''), net: (r.status === 'DONE' || r.status === 'PARTIAL_CANCELED') && !/sandbox/.test(r.receipt_url || '') && r.kind !== 'repay' ? r.amount - (r.canceled_amount || 0) : 0, status: r.status, statusLabel: ST_K[r.status] || r.status, method: r.method || '', paidAt: r.approved_at || '', createdAt: r.created_at,
       receipt: r.receipt_url || '', member: r.m_name ? r.m_name + ' <' + r.m_email + '>' : (buyer || '-'), files: files.map(f => ({ name: f.name, token: f.token })),
       xable: (r.status === 'DONE' || r.status === 'PARTIAL_CANCELED') && (r.kind === 'publish' || r.kind === 'service'),
       xitems: r.kind === 'publish' ? [{ i: -1, label: '출판 · ' + s.pages + '쪽', pages: +s.pages }] : r.kind === 'service' ? (Array.isArray(s.items) ? s.items.map((it, i) => ({ i, label: (SVC[it.svc] || it.svc) + ' · ' + it.title + (it.pages ? ' · ' + it.pages + '쪽' : ''), pages: +it.pages || 0, cover: it.svc === 'cover' })) : [{ i: -1, label: (SVC[s.svc] || s.svc) + (s.pages ? ' · ' + s.pages + '쪽' : ''), pages: +s.pages || 0, cover: s.svc === 'cover' }]) : [] };
@@ -2010,14 +2074,14 @@ async function adminDash(env, me, url, csv) {
   }
   // 요약: 기간·오늘·이번 달(결제 완료 기준 순매출)
   const sum = async (x, y) => {
-    const r = await env.DB.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(amount - canceled_amount), 0) AS net, COALESCE(SUM(supply), 0) AS supply FROM pay_orders WHERE status IN ('DONE', 'PARTIAL_CANCELED') AND created_at >= ? AND created_at < ?").bind(x, y).first();
+    const r = await env.DB.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(amount - canceled_amount), 0) AS net, COALESCE(SUM(supply), 0) AS supply FROM pay_orders WHERE status IN ('DONE', 'PARTIAL_CANCELED') AND COALESCE(receipt_url, '') NOT LIKE '%sandbox%' AND kind != 'repay' AND created_at >= ? AND created_at < ?").bind(x, y).first();
     return { count: r.n || 0, net: r.net || 0, supply: r.supply || 0 };
   };
   const end = new Date(Date.now() + 864e5).toISOString();
   const period = await sum(a, b), todayS = await sum(kstStart(today), end), monthS = await sum(kstStart(month), end);
-  const wait = await env.DB.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(amount), 0) AS amt FROM pay_orders WHERE status = 'WAITING_FOR_DEPOSIT'").first();
+  const wait = await env.DB.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(amount), 0) AS amt FROM pay_orders WHERE status = 'WAITING_FOR_DEPOSIT' AND kind != 'repay'").first();
   const canc = await env.DB.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(canceled_amount), 0) AS amt FROM pay_orders WHERE status IN ('CANCELED', 'PARTIAL_CANCELED') AND created_at >= ? AND created_at < ?").bind(a, b).first();
-  const byKind = ((await env.DB.prepare("SELECT kind, COUNT(*) AS n, COALESCE(SUM(amount - canceled_amount), 0) AS net FROM pay_orders WHERE status IN ('DONE', 'PARTIAL_CANCELED') AND created_at >= ? AND created_at < ? GROUP BY kind").bind(a, b).all()).results || [])
+  const byKind = ((await env.DB.prepare("SELECT kind, COUNT(*) AS n, COALESCE(SUM(amount - canceled_amount), 0) AS net FROM pay_orders WHERE status IN ('DONE', 'PARTIAL_CANCELED') AND COALESCE(receipt_url, '') NOT LIKE '%sandbox%' AND kind != 'repay' AND created_at >= ? AND created_at < ? GROUP BY kind").bind(a, b).all()).results || [])
     .map(r => ({ kind: r.kind, label: KIND_K[r.kind] || r.kind, count: r.n, net: r.net }));
   const mem = await env.DB.prepare("SELECT COUNT(*) AS total, SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS today, SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS month, SUM(CASE WHEN created_at >= ? AND created_at < ? THEN 1 ELSE 0 END) AS period FROM members WHERE withdrawn_at IS NULL")
     .bind(kstStart(today), kstStart(month), a, b).first();
@@ -2158,6 +2222,7 @@ async function handleApi(req, env, url) {
   if (p === '/api/admin/extra/cancel' && method === 'POST') return adminExtraCancel(req, env, me);
   if (p === '/api/extras' && method === 'GET') return myExtras(env, me);
   if (p === '/api/cancel' && method === 'POST') return memberCancel(req, env, me);
+  if (p === '/api/admin/repay' && method === 'POST') return adminRepay(req, env, me);
   if (p === '/api/admin/mail-samples' && method === 'POST') return adminMailSamples(env, me, await readBody(req));
   if (p === '/api/admin/mail-test' && method === 'POST') {
     if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 보낼 수 있습니다.');
