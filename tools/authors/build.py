@@ -3,6 +3,9 @@
   book.json    서지·저자 소개·차례·연재 시작일(start)·간격(interval_days). status가 active가 아니면 그 책의 페이지를 모두 내린다.
   episodes.md  연재 원고. '=== 제목' 아래에 '장:'·'설명:'을 적고 본문을 쓴다. 저자가 공개에 동의한 분량만 넣는다.
   cover.jpg    앞표지
+  photo.jpg    저자 사진(정사각형). 책 표지·날개에 실린 사진을 쓴다
+  card.jpg     공유 카드 1200×630. book.json이나 사진을 바꾸면 python3 tools/authors/card.py <주소>로 다시 만든다
+  저자 첫 화면은 셀더북 '내 서점'과 같은 얼개(머리띠·진열대)에 저자 소개와 연재를 붙인 '저자 서점'이다.
 
 사용: python3 tools/authors/build.py [--today 2026-12-28] [--out public]
 공개일이 된 회차만 public/authors/에 쓴다. .github/workflows/authors.yml이 날마다 실행한다.
@@ -32,7 +35,7 @@ def write(url, text):
     open(p, 'w', encoding='utf-8').write(text)
 
 
-def shell(title, desc, url, body, ld, image='/og-image.png', kind='article'):
+def shell(title, desc, url, body, ld, image='/og-image.png', kind='article', hero='', foot=''):
     data = json.dumps(ld, ensure_ascii=False).replace('</', '<\\/')
     return f'''<!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -41,9 +44,9 @@ def shell(title, desc, url, body, ld, image='/og-image.png', kind='article'):
 <meta property="og:type" content="{kind}"><meta property="og:site_name" content="셀더북"><meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc)}"><meta property="og:url" content="{SITE}{url}"><meta property="og:image" content="{SITE}{image}"><meta property="og:locale" content="ko_KR">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.css"><style>{CSS}</style>
 <script type="application/ld+json">{data}</script></head>
-<body><header><a href="/authors/">저자 연재</a><a href="/">셀더북</a></header>
-<main>{body}</main>
-<footer>OHK출판사 · 셀더북 | 글의 저작권은 저자에게 있습니다.</footer></body></html>
+<body{' class="shop"' if hero else ''}><header><a href="/authors/">저자 연재</a><a href="/">셀더북</a></header>
+{hero}<main>{body}</main>
+<footer>OHK출판사 · 셀더북 | 글의 저작권은 저자에게 있습니다.</footer>{foot}</body></html>
 '''
 
 
@@ -76,6 +79,20 @@ def prose(paras):
     return '\n'.join(out)
 
 
+SHARE = """<script>(()=>{const u=document.querySelector('link[rel=canonical]').href,$=i=>document.getElementById(i),t=document.title;
+const say=(b,m)=>{const o=b.dataset.t||(b.dataset.t=b.textContent);b.textContent=m;setTimeout(()=>b.textContent=o,1600)};
+const copy=async b=>{try{await navigator.clipboard.writeText(u);say(b,'복사했습니다')}catch(e){prompt('주소를 복사해 주세요',u)}};
+$('shCopy').onclick=e=>copy(e.currentTarget);
+$('shGo').onclick=e=>{const b=e.currentTarget;navigator.share?navigator.share({title:t,url:u}).catch(()=>{}):copy(b)}})()</script>"""
+
+
+def shelf(title, meta, price, cover, links, badge='', read=''):
+    """진열대의 책 한 권. 셀더북 '내 서점' 진열과 같은 차례(표지·제목·사양·정가·버튼)"""
+    btn = ''.join(f'<a class="btn" href="{e(u)}" target="_blank" rel="noopener">{e(n)}에서 보기</a>' for n, u in links)
+    return (f'<div class="bk"><div class="cv"><img src="{cover}" alt="{e(title)} 표지" width="300"></div>' + (f'<span class="badge">{e(badge)}</span>' if badge else '') +
+            f'<h3>{e(title)}</h3><p class="note">{e(meta)}</p><p class="won">{price:,}원</p>{btn}{read}</div>')
+
+
 def main():
     shutil.rmtree(os.path.join(A.out, 'authors'), ignore_errors=True)
     cards, urls, fresh = [], [], []
@@ -88,7 +105,8 @@ def main():
         url = f'/authors/{slug}/'
         T = f"『{b['title']}』"
         pid, bid = SITE + url + '#author', SITE + url + '#book'
-        person = {'@type': 'Person', '@id': pid, 'name': b['author'], 'jobTitle': b['author_role'], 'description': b['bio'][0], 'url': SITE + url}
+        person = {'@type': 'Person', '@id': pid, 'name': b['author'], 'jobTitle': b['author_role'], 'description': b['bio'][0], 'url': SITE + url,
+                  'image': f'{SITE}{url}photo.jpg', 'sameAs': [u for _, u in b['sns']]}
         book = {'@type': 'Book', '@id': bid, 'name': b['title'], 'author': {'@id': pid}, 'isbn': b['isbn'].replace('-', ''),
                 'numberOfPages': b['pages'], 'datePublished': b['published'], 'inLanguage': 'ko', 'genre': b['field'],
                 'publisher': {'@type': 'Organization', 'name': b['publisher']}, 'image': f'{SITE}{url}cover.jpg',
@@ -97,15 +115,23 @@ def main():
         rows = ''.join(f'<tr><td>{x["no"]}</td><td><a href="{at(x)}">{e(x["title"])}</a></td><td>{dot(x["date"])}</td></tr>' for x in reversed(live))
         toc = ''.join(f'<li class="sub">{e(t[2:])}</li>' if t.startswith('- ') else f'<li>{e(t)}</li>' for t in b['toc'])
         shops = ' · '.join(f'<a href="{e(u)}">{e(n)}</a>' for n, u in b['links'])
-        body = f'''<p class="crumb"><a href="/authors/">저자 연재</a></p><h1>{e(b['author'])}</h1><p class="lead">{e(b['author_role'])}</p>
-<section class="book"><img src="{url}cover.jpg" alt="{e(b['author'])} {e(T)} 표지" width="200"><div><h2>{e(b['title'])}</h2><p>{e(b['summary'])}</p>
-<dl><dt>발행</dt><dd>{dot(b['published'])} · {e(b['publisher'])}</dd><dt>분야</dt><dd>{e(b['field'])}</dd><dt>ISBN</dt><dd>{b['isbn']}</dd><dt>사양</dt><dd>{b['pages']}쪽 · {b['size']}</dd><dt>정가</dt><dd>{b['price']:,}원</dd><dt>서점</dt><dd>{shops}</dd></dl></div></section>
-<section><h2>연재</h2><table class="board"><thead><tr><th>회</th><th>제목</th><th>날짜</th></tr></thead><tbody>{rows}</tbody></table></section>
-<section><h2>저자 소개</h2>{''.join(f'<p>{e(t)}</p>' for t in b['bio'])}</section>
+        hero = f'''<div class="hero"><div class="in"><img src="{url}photo.jpg" alt="{e(b['author'])} 저자 사진" width="220" height="220"><div>
+<p class="url">sellthebook.net{url.rstrip('/')}</p><h1>{e(b['author'])}</h1><p class="role">{e(b['author_role'])}</p><p class="short">{e(b['short'])}</p>
+<div class="act"><button type="button" id="shGo">공유하기</button><button type="button" id="shCopy">주소 복사</button><a href="{url}card.jpg" download="{slug}-card.jpg">프로필 카드 저장</a>{''.join(f'<a href="{e(u)}" target="_blank" rel="noopener">{e(n)}</a>' for n, u in b['sns'])}</div></div><p class="tag">셀더북 저자 서점</p></div></div>'''
+        books = shelf(b['title'], f"{b['author']} · {b['publisher']} · {b['published'][:4]} · {b['pages']}쪽", b['price'], url + 'cover.jpg', b['links'], '신간', '<a class="btn line" href="#serial">본문 연재 읽기</a>')
+        books += ''.join(shelf(m['title'], f"{b['author']} · {m['publisher']} · {m['published'][:4]} · {m['pages']}쪽", m['price'], url + m['cover'], m['links'], m['badge']) for m in b['more'])
+        body = f'''<section><h2>저자의 책</h2><div class="shelf">{books}</div></section>
+<section><h2>저자 소개</h2><div class="who"><div>{''.join(f'<p>{e(t)}</p>' for t in b['bio'])}</div><div><h3>주요 이력</h3><ul>{''.join(f'<li>{e(c)}</li>' for c in b['career'])}</ul></div></div></section>
+<section id="serial"><h2>본문 연재</h2><p class="lead">{e(T)}의 본문 일부를 차례로 싣습니다.</p><table class="board"><thead><tr><th>회</th><th>제목</th><th>날짜</th></tr></thead><tbody>{rows}</tbody></table></section>
+<section><h2>신간 소개</h2><blockquote>{e(b['tagline'])}</blockquote><p>{e(b['summary'])}</p>
+<dl><dt>발행</dt><dd>{dot(b['published'])} · {e(b['publisher'])}</dd><dt>분야</dt><dd>{e(b['field'])}</dd><dt>ISBN</dt><dd>{b['isbn']}</dd><dt>사양</dt><dd>{b['pages']}쪽 · {b['size']}</dd><dt>정가</dt><dd>{b['price']:,}원</dd><dt>서점</dt><dd>{shops}</dd></dl></section>
 <section><h2>차례</h2><ol class="toc">{toc}</ol></section>'''
-        write(url, shell(f"{b['author']} {T} 저자 소개와 연재", f"{b['author']} {T} 책 소개, 저자 소개, 차례와 본문 연재.", url, body,
-                         {'@context': 'https://schema.org', '@graph': [person, book]}, url + 'cover.jpg', 'book'))
-        shutil.copy(os.path.join(HERE, 'books', slug, 'cover.jpg'), os.path.join(A.out, 'authors', slug, 'cover.jpg'))
+        old = [{'@type': 'Book', 'name': m['title'], 'author': {'@id': pid}, 'isbn': m['isbn'].replace('-', ''), 'numberOfPages': m['pages'], 'datePublished': m['published'],
+                'publisher': {'@type': 'Organization', 'name': m['publisher']}, 'image': SITE + url + m['cover'], 'sameAs': [u for _, u in m['links']]} for m in b['more']]
+        write(url, shell(f"{b['author']} {b['author_role']} 저자 서점 | 셀더북", f"{b['author']} {b['author_role']}의 저자 소개와 책. {T} 본문 연재를 읽을 수 있습니다.", url, body,
+                         {'@context': 'https://schema.org', '@graph': [{'@type': 'ProfilePage', 'url': SITE + url, 'mainEntity': {'@id': pid}}, person, book] + old}, url + 'card.jpg', 'profile', hero, SHARE))
+        for f in ['cover.jpg', 'photo.jpg', 'card.jpg'] + [m['cover'] for m in b['more']]:
+            shutil.copy(os.path.join(HERE, 'books', slug, f), os.path.join(A.out, 'authors', slug, f))
         urls.append((url, live[-1]['date']))
         for i, x in enumerate(live):
             u = at(x)
@@ -114,7 +140,7 @@ def main():
             body = f'''<p class="crumb"><a href="/authors/">저자 연재</a> / <a href="{url}">{e(b['author'])} {e(T)}</a></p>
 <article><p class="no">{x['no']}회</p><h1>{e(x['title'])}</h1><p class="meta">{e(b['author'])} 지음 · {e(x['chap'])} · {dot(x['date'])}</p>
 {prose(x['paras'])}</article>
-<aside><img src="{url}cover.jpg" alt="" width="84"><div><b>{e(T)}</b><p>이 글은 {e(b['author'])}의 {e(T)}({e(b['publisher'])}, {b['published'][:4]}) 「{e(x['chap'])}」에서 옮겼습니다.</p><a href="{url}">책 소개와 전체 연재 보기</a></div></aside>
+<aside><img src="{url}cover.jpg" alt="" width="84"><div><b>{e(T)}</b><p>이 글은 {e(b['author'])}의 {e(T)}({e(b['publisher'])}, {b['published'][:4]}) 「{e(x['chap'])}」에서 옮겼습니다.</p><a href="{url}">저자 서점과 전체 연재 보기</a></div></aside>
 <nav class="pn">{nav}</nav>'''
             crumbs = [('저자 연재', '/authors/'), (f"{b['author']} {T}", url), (x['title'], u)]
             ld = {'@context': 'https://schema.org', '@graph': [person, book,
