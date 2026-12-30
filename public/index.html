@@ -820,7 +820,7 @@ const PUBSLUG=(((()=>{try{return decodeURIComponent(location.pathname).toLowerCa
 try{const q=new URLSearchParams(location.search),rt=q.get('reset'),gj=q.get('gjoin'),ge=q.get('gerr');if(rt&&/^[a-f0-9]{64}$/.test(rt))RESET=rt;if(gj&&/^[a-f0-9]{64}$/.test(gj))GJOIN=gj;if(ge&&/^\w{1,12}$/.test(ge))GERRC=ge;const gp=q.get('gp');if(gp&&/^(naver|kakao|facebook)$/.test(gp))GP=gp;
   const py=q.get('pay');if(py==='ok'||py==='fail'){PAYQ={pay:py};['paymentKey','orderId','amount','code','message'].forEach(k=>{const v=q.get(k);if(v)PAYQ[k]=v.slice(0,300)})}
   if(rt||gj||ge||py)history.replaceState(null,'',location.pathname+location.hash)}catch(e){}
-async function api(path,body){const o=body===undefined?{credentials:'same-origin'}:{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify(body)};
+async function api(path,body){/* 편집팀 심사 캡처용: 이 브라우저에서 ?tosstest=1로 켜면 결제창을 토스 테스트 결제창으로 띄운다(관리자만, 서버에서 확인) */try{if(path==='pay/order'&&body&&localStorage.getItem('stb_toss_test')==='1')body={...body,tossTest:true}}catch(e){}const o=body===undefined?{credentials:'same-origin'}:{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify(body)};
   let r;try{r=await fetch('/api/'+String(path).replace(/^\//,''),o)}catch(e){throw new Error('서버에 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요.')}
   let j=null;try{j=await r.json()}catch(e){}if(r.status===401&&ME&&!/^\/auth\//.test(path))idleOut();if(!r.ok)throw new Error((j&&j.error)||'요청을 처리하지 못했습니다. 잠시 뒤 다시 시도해 주세요.');return j}
 /* 자동 로그아웃: 2시간 동안 아무 조작이 없으면 로그아웃한다(서버도 2시간·최대 24시간으로 세션을 끝낸다).
@@ -975,6 +975,7 @@ const CORE=[
 const ETC=[{t:'보도자료·보도기사',d:'책값, 쪽수, 발행일, 규격, 목차, 저자 소개를 갖춘 서점 배포용 보도자료를 쓰고, 언론에 내보낼 보도기사까지 도와드립니다.'},{t:'대필·기획 집필',d:'인터뷰를 바탕으로 원고를 기획·집필합니다. 분량과 일정에 따라 견적을 드립니다.'}];
 
 /* ---- 회원 정보 · 회원 탈퇴 (약관 제5조) ---- */
+try{const q=new URLSearchParams(location.search),t=q.get('tosstest');if(t==='1'||t==='0'){localStorage.setItem('stb_toss_test',t);q.delete('tosstest');history.replaceState(null,'',location.pathname+(q.toString()?'?'+q:'')+location.hash);setTimeout(()=>alert(t==='1'?'이 브라우저에서 결제창을 토스 테스트 결제창으로 띄웁니다(편집팀 계정만, 심사 캡처용). 끝나면 주소 뒤에 ?tosstest=0 을 붙여 끄세요.':'테스트 결제창을 껐습니다.'),800)}}catch(e){}
 let WDX=false;try{const q=new URLSearchParams(location.search);if(q.get('wdx')){WDX=true;q.delete('wdx');history.replaceState(null,'',location.pathname+(q.toString()?'?'+q:'')+location.hash)}}catch(e){}
 const ymdK=iso=>{const d=new Date(new Date(iso).getTime()+9*3600e3);return d.getUTCFullYear()+'.'+String(d.getUTCMonth()+1).padStart(2,'0')+'.'+String(d.getUTCDate()).padStart(2,'0')};
 async function renderAccount(){const box=$('#acctBox');if(!box||!getMember())return;if(!API){box.innerHTML='<p class="muted">회원 정보는 서버 연동 뒤에 볼 수 있습니다.</p>';return}

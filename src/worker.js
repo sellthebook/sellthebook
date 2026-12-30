@@ -2283,7 +2283,14 @@ async function handleApi(req, env, url) {
   { const jm = /^\/api\/jobs\/file\/(u[0-9a-f]{24})$/.exec(p); if (jm && method === 'GET') return jobFile(env, me, jm[1]); }
   if (p === '/api/admin/books' && method === 'GET') return adminBooks(env, me);
   if (p === '/api/admin/books/status' && method === 'POST') return adminBookStatus(req, env, me);
-  if (p === '/api/pay/order' && method === 'POST') return payOrder(req, env, me);
+  if (p === '/api/pay/order' && method === 'POST') {
+    // 편집팀 심사 캡처용 테스트 결제창: 관리자가 tossTest를 보내면 문서용 테스트 클라이언트 키로 결제창을 띄운다(승인은 하지 않음)
+    const tb = await req.clone().json().catch(() => ({}));
+    const res = await payOrder(req, env, me);
+    if (!(tb && tb.tossTest === true && me && isAdmin(env, me.email)) || !res.ok) return res;
+    const j = await res.json();
+    return json({ ...j, clientKey: TOSS_DOCS.ck, testMode: true });
+  }
   if (p === '/api/pay/confirm' && method === 'POST') return payConfirm(req, env, me);
   if (p === '/api/pay/webhook' && method === 'POST') return payWebhook(req, env);
   if (p === '/api/pay/orders' && method === 'GET') return payList(env, me, url);
