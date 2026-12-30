@@ -2491,13 +2491,47 @@ async function indexNowRun(env) {
   return { sent: todo.length, res };
 }
 
+/* 검색 노출 (2026-12-31): /api/ 응답은 검색 결과에 페이지로 나오지 않게 noindex를 붙인다.
+   robots.txt는 화면을 그리는 데 쓰는 공개 자료(칼럼·서점·게시판 이미지)만 구글이 가져가도록 열어 둔다 */
+function noIndex(r) {
+  if (!r || !r.headers) return r;
+  try { r.headers.set('x-robots-tag', 'noindex, nofollow'); return r; }
+  catch (e) { const n = new Response(r.body, r); n.headers.set('x-robots-tag', 'noindex, nofollow'); return n; }
+}
+const attrEsc = v => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+async function storeShell(req, env, url) {
+  const base = await env.ASSETS.fetch(new Request(new URL('/', url), req));
+  const slug = decodeURIComponent(url.pathname).replace(/^\/@/, '').replace(/\/$/, '').toLowerCase();
+  let st = null, books = [];
+  try { await ensureSchema(env.DB); st = await env.DB.prepare('SELECT * FROM stores WHERE slug = ?').bind(slug).first(); if (st) books = await storeBooks(env, st); } catch (e) { console.error('storeShell', e); }
+  const home = SITE + '/@' + slug;
+  if (!st) {
+    const r = new HTMLRewriter().on('head', { element(e) { e.append('<meta name="robots" content="noindex">', { html: true }); } }).transform(base);
+    return new Response(r.body, { status: 404, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+  }
+  const o = storeOut(st);
+  const title = (o.name || slug) + ' | 셀더북 저자 서점';
+  const titles = books.slice(0, 5).map(b => '『' + b.title + '』').join(', ');
+  const desc = ((o.intro || '').replace(/\s+/g, ' ').slice(0, 90) || (o.name || slug) + '의 책을 셀더북에서 10권부터 주문할 수 있습니다.') + (titles ? ' 판매 도서: ' + titles : '');
+  const set = (sel, attr, v) => ({ selector: sel, h: { element(e) { e.setAttribute(attr, v); } } });
+  const rules = [set('link[rel="canonical"]', 'href', home), set('meta[name="description"]', 'content', desc.slice(0, 160)),
+    set('meta[property="og:title"]', 'content', title), set('meta[property="og:description"]', 'content', desc.slice(0, 160)), set('meta[property="og:url"]', 'content', home)];
+  let rw = new HTMLRewriter().on('title', { element(e) { e.setInnerContent(title); } });
+  for (const r of rules) rw = rw.on(r.selector, r.h);
+  // 화면 스크립트가 돌지 않는 검색엔진도 서점 이름과 책 목록을 읽을 수 있게 짧은 요약을 noscript로 넣는다
+  rw = rw.on('body', { element(e) { e.append('<noscript><h1>' + attrEsc(o.name || slug) + '</h1><p>' + attrEsc(o.intro || '') + '</p><ul>' + books.map(b => '<li>' + attrEsc(b.title) + ' · ' + attrEsc(b.author || '') + '</li>').join('') + '</ul></noscript>', { html: true }); } });
+  const r = rw.transform(base);
+  return new Response(r.body, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     const blocked = waf(req, url);
     if (blocked) return withSec(new Response(blocked === 403 ? 'Forbidden' : 'Request rejected', { status: blocked, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } }));
-    // 공개 서점 sellthebook.net/@주소 는 같은 화면(index.html)을 내보내고 화면에서 서점을 그린다
-    if (/^\/(?:@|%40)[a-z0-9-]{3,30}\/?$/i.test(url.pathname)) return withSec(await env.ASSETS.fetch(new Request(new URL('/', url), req)));
+    // 공개 서점 sellthebook.net/@주소 는 같은 화면(index.html)을 내보내고 화면에서 서점을 그린다.
+    // 검색엔진이 서점마다 다른 페이지로 보도록 제목·설명·대표 주소를 서버에서 바꿔 넣고, 없는 서점은 404·noindex
+    if (/^\/(?:@|%40)[a-z0-9-]{3,30}\/?$/i.test(url.pathname)) return withSec(await storeShell(req, env, url));
     if (!url.pathname.startsWith('/api/')) {
       // 없는 주소는 404 안내 페이지(noindex)를 404 상태로 보낸다. assets의 not_found_handling은 쓰지 않는다:
       // 그 설정을 켜면 브라우저가 직접 여는 /api/·/@서점 주소까지 워커 실행 전에 404로 막힌다(2026-12-29 구글 로그인 장애)
@@ -2506,9 +2540,9 @@ export default {
       const nf = await env.ASSETS.fetch(new Request(new URL('/404', url), { headers: { accept: 'text/html' } }));
       return withSec(new Response(nf.ok ? nf.body : 'Not found', { status: 404, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } }));
     }
-    try { await ensureSchema(env.DB); await rateGuard(req, env, url); return withSec(await handleApi(req, env, url)); }
+    try { await ensureSchema(env.DB); await rateGuard(req, env, url); return withSec(noIndex(await handleApi(req, env, url))); }
     catch (e) {
-      if (e instanceof HttpError) return withSec(json({ error: e.message }, e.status));
+      if (e instanceof HttpError) return withSec(noIndex(json({ error: e.message }, e.status)));
       console.error(e);
       return withSec(json({ error: '요청을 처리하지 못했습니다. 잠시 뒤 다시 시도해 주세요.' }, 500));
     }

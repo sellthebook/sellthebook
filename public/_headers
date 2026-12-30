@@ -5,3 +5,6 @@
   Permissions-Policy: camera=(), microphone=(), geolocation=(), usb=()
   X-Frame-Options: SAMEORIGIN
   Content-Security-Policy: frame-ancestors 'self'; object-src 'none'; base-uri 'self'; upgrade-insecure-requests
+
+/typeset/*
+  X-Robots-Tag: noindex, nofollow
