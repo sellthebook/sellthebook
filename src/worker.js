@@ -44,6 +44,11 @@ const SCHEMA = [
   // 2026-12-30 원고·자료 첨부: 편집·디자인 신청, 기관 견적 문의에 붙인 파일(R2 uploads/<token>). ref가 비어 있는 채 3일이 지나면 크론이 지운다
   `CREATE TABLE IF NOT EXISTS uploads(token TEXT PRIMARY KEY, name TEXT NOT NULL, size INTEGER NOT NULL, type TEXT NOT NULL, member_id INTEGER, ip TEXT NOT NULL DEFAULT '', ref TEXT, created_at INTEGER NOT NULL)`,
   // 2026-12-30 네이버·카카오(다음)·페이스북 로그인: 소셜 계정 고유번호 ↔ 회원
+  `CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY, order_id TEXT NOT NULL, item INTEGER NOT NULL DEFAULT -1, member_id INTEGER NOT NULL, svc TEXT NOT NULL, title TEXT NOT NULL, pages INTEGER NOT NULL DEFAULT 0, files0 TEXT NOT NULL DEFAULT '[]', step INTEGER NOT NULL DEFAULT 1, note TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`,
+  'CREATE UNIQUE INDEX IF NOT EXISTS jobs_order_item ON jobs(order_id, item)',
+  'CREATE INDEX IF NOT EXISTS jobs_member ON jobs(member_id)',
+  `CREATE TABLE IF NOT EXISTS job_log(id INTEGER PRIMARY KEY AUTOINCREMENT, job_id TEXT NOT NULL, text TEXT NOT NULL, by_staff INTEGER NOT NULL DEFAULT 0, at TEXT NOT NULL)`,
+  'CREATE INDEX IF NOT EXISTS job_log_job ON job_log(job_id)',
   `CREATE TABLE IF NOT EXISTS rejoin_block(k TEXT PRIMARY KEY, until TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS extras(id TEXT PRIMARY KEY, src_order TEXT NOT NULL, item INTEGER NOT NULL DEFAULT -1, member_id INTEGER NOT NULL, kind TEXT NOT NULL, title TEXT NOT NULL, pages_from INTEGER NOT NULL, pages_to INTEGER NOT NULL, rows TEXT NOT NULL, supply INTEGER NOT NULL, vat INTEGER NOT NULL, amount INTEGER NOT NULL, note TEXT, status TEXT NOT NULL, pay_order TEXT, created_at TEXT NOT NULL, paid_at TEXT)`,
   'CREATE INDEX IF NOT EXISTS extras_member ON extras(member_id, status)',
@@ -395,6 +400,14 @@ async function finishWithdraw(env, id) {
     '## 따로 보관하는 정보', '· 결제·공급·계약 기록 5년, 소비자 불만·분쟁 처리 기록 3년, 인세 지급 장부 5년', '· 관계 법령에 따라 회원 정보와 분리해 보관한 뒤 파기합니다.',
     ...(socs.length ? ['## 연결된 소셜 계정', '· ' + socs.join('·') + ' 연결도 해제했습니다.'] : []),
     '', '같은 이메일로는 탈퇴일로부터 ' + REJOIN_DAYS + '일이 지난 뒤 다시 가입하실 수 있습니다.'], null, { hello: '{name}님, 셀더북 회원 탈퇴가 완료되었습니다. 그동안 이용해 주셔서 감사합니다.' });
+  // 편집·디자인 작업에 주고받은 파일과 작업 기록
+  try {
+    const jt = ((await env.DB.prepare("SELECT u.token FROM uploads u JOIN jobs j ON u.ref IN ('job:' || j.id || ':m', 'job:' || j.id || ':s') WHERE j.member_id = ?").bind(id).all()).results || []).map(r => r.token);
+    if (jt.length && env.FILES) await env.FILES.delete(jt.map(t => 'uploads/' + t));
+    for (const t of jt) await env.DB.prepare('DELETE FROM uploads WHERE token = ?').bind(t).run();
+    await env.DB.prepare('DELETE FROM job_log WHERE job_id IN (SELECT id FROM jobs WHERE member_id = ?)').bind(id).run();
+    await env.DB.prepare('DELETE FROM jobs WHERE member_id = ?').bind(id).run();
+  } catch (e) { console.error('withdraw jobs', e); }
   // 작성 중인 원고 파일(R2)
   if (env.FILES) try {
     let cur; do { const l = await env.FILES.list({ prefix: 'drafts/' + id + '/', cursor: cur }); const keys = l.objects.map(o => o.key); if (keys.length) await env.FILES.delete(keys); cur = l.truncated ? l.cursor : null; } while (cur);
@@ -1291,6 +1304,116 @@ function serviceQuote(s) {
   const vat = Math.round(price * 0.1);
   return { name: SVC[svc], rows: [[SVC[svc] + (pages ? ' (' + pages + '쪽)' : ''), price]], supply: price, vat, amount: price + vat };
 }
+/* ---------- 편집·디자인 작업 현황 (2026-12-30) ----------
+   결제된 편집·디자인 의뢰는 품목마다 작업(job) 하나가 된다. 편집팀이 관리자 대시보드에서 단계를 바꾸고 결과물을 올리면
+   신청자의 '편집 의뢰 내역'에 단계·안내·파일이 그대로 보이고, 단계가 바뀌면 메일로 알린다.
+   파일은 첨부 파일과 같은 uploads 표·R2를 쓰고 ref를 'job:<id>:m'(신청자) 또는 'job:<id>:s'(편집팀)로 둔다 */
+const JOB_STEPS = ['결제 완료', '원고 확인', '작업 진행 중', '결과물 확인', '완료'];
+const JOB_ID = /^j[0-9a-f]{16}$/;
+const JOB_MFILES = 10;
+async function syncJobs(env, memberId) {
+  const q = "SELECT o.order_id, o.member_id, o.spec, o.approved_at, o.created_at FROM pay_orders o WHERE o.kind = 'service' AND o.status IN ('DONE', 'PARTIAL_CANCELED') AND NOT EXISTS (SELECT 1 FROM jobs j WHERE j.order_id = o.order_id)" + (memberId ? ' AND o.member_id = ?' : '') + ' LIMIT 200';
+  const rows = ((await (memberId ? env.DB.prepare(q).bind(memberId) : env.DB.prepare(q)).all()).results) || [];
+  for (const o of rows) {
+    let s = {}; try { s = JSON.parse(o.spec); } catch (e) { }
+    const its = Array.isArray(s.items) ? s.items.map((it, i) => [i, it]) : [[-1, s]];
+    const at = o.approved_at || o.created_at;
+    for (const [i, it] of its) {
+      const id = 'j' + hex(crypto.getRandomValues(new Uint8Array(8)));
+      const r = await env.DB.prepare('INSERT OR IGNORE INTO jobs(id, order_id, item, member_id, svc, title, pages, files0, step, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)')
+        .bind(id, o.order_id, i, o.member_id, SVC[it.svc] ? it.svc : 'edit', clean(it.title || s.title || '', 80) || '제목 없음', Math.round(+it.pages) || 0, JSON.stringify((it.files || []).map(f => ({ token: f.token, name: f.name, size: f.size }))), at, at).run();
+      if (r.meta.changes) await env.DB.prepare('INSERT INTO job_log(job_id, text, by_staff, at) VALUES (?, ?, 0, ?)').bind(id, '결제 완료, 의뢰 접수', at).run();
+    }
+  }
+}
+async function jobsOut(env, rows) {
+  const out = [];
+  for (const j of rows) {
+    const fs = ((await env.DB.prepare("SELECT token, name, size, ref, created_at FROM uploads WHERE ref IN (?, ?) ORDER BY created_at").bind('job:' + j.id + ':m', 'job:' + j.id + ':s').all()).results) || [];
+    const log = ((await env.DB.prepare('SELECT text, by_staff, at FROM job_log WHERE job_id = ? ORDER BY id DESC LIMIT 30').bind(j.id).all()).results) || [];
+    let f0 = []; try { f0 = JSON.parse(j.files0); } catch (e) { }
+    out.push({ id: j.id, orderId: j.order_id, svc: j.svc, svcLabel: SVC[j.svc] || j.svc, title: j.title, pages: j.pages, step: j.step, stepLabel: JOB_STEPS[j.step - 1], note: j.note || '', createdAt: j.created_at, updatedAt: j.updated_at,
+      member: j.m_name ? j.m_name + ' <' + j.m_email + '>' : undefined,
+      mine: [...f0.map(f => ({ ...f, at: j.created_at })), ...fs.filter(f => f.ref.endsWith(':m')).map(f => ({ token: f.token, name: f.name, size: f.size, at: new Date(f.created_at).toISOString() }))],
+      staff: fs.filter(f => f.ref.endsWith(':s')).map(f => ({ token: f.token, name: f.name, size: f.size, at: new Date(f.created_at).toISOString() })),
+      log: log.map(l => ({ text: l.text, staff: !!l.by_staff, at: l.at })) });
+  }
+  return out;
+}
+async function myJobs(env, me) {
+  if (!me) throw new HttpError(401, '로그인이 필요합니다.');
+  await syncJobs(env, me.id);
+  const rows = ((await env.DB.prepare('SELECT * FROM jobs WHERE member_id = ? ORDER BY created_at DESC LIMIT 50').bind(me.id).all()).results) || [];
+  return json({ steps: JOB_STEPS, jobs: await jobsOut(env, rows) });
+}
+async function jobRow(env, me, id) {
+  const j = JOB_ID.test(id || '') ? await env.DB.prepare('SELECT * FROM jobs WHERE id = ?').bind(id).first() : null;
+  if (!j || (j.member_id !== me.id && !isAdmin(env, me.email))) throw new HttpError(404, '작업을 찾을 수 없습니다.');
+  return j;
+}
+// 신청자·편집팀이 /api/uploads로 올린 파일을 작업에 붙인다
+async function jobAttach(req, env, me, id) {
+  if (!me) throw new HttpError(401, '로그인이 필요합니다.');
+  const j = await jobRow(env, me, id), b = await readBody(req), staff = isAdmin(env, me.email) && (j.member_id !== me.id || b.staff === true);
+  const toks = [...new Set((Array.isArray(b.tokens) ? b.tokens : []).map(String))].filter(t => UP_TOKEN.test(t));
+  if (!toks.length) throw new HttpError(400, '올릴 파일을 골라 주세요.');
+  const side = staff ? 's' : 'm';
+  if (!staff) {
+    const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM uploads WHERE ref = ?').bind('job:' + j.id + ':m').first();
+    if ((n.n || 0) + toks.length > JOB_MFILES) throw new HttpError(400, '한 작업에 파일은 ' + JOB_MFILES + '개까지 보낼 수 있습니다. 더 필요하면 ZIP으로 묶어 주세요.');
+  }
+  const names = [];
+  for (const t of toks) {
+    const u = await env.DB.prepare('SELECT token, name, member_id, ref FROM uploads WHERE token = ?').bind(t).first();
+    if (!u || u.ref || (u.member_id !== me.id)) throw new HttpError(400, '파일을 찾지 못했습니다. 다시 올려 주세요.');
+    await env.DB.prepare('UPDATE uploads SET ref = ? WHERE token = ?').bind('job:' + j.id + ':' + side, t).run();
+    names.push(u.name);
+  }
+  const now = nowIso();
+  await env.DB.prepare('INSERT INTO job_log(job_id, text, by_staff, at) VALUES (?, ?, ?, ?)').bind(j.id, (staff ? '편집팀이 파일을 보냈습니다: ' : '파일을 보냈습니다: ') + names.join(', '), staff ? 1 : 0, now).run();
+  await env.DB.prepare('UPDATE jobs SET updated_at = ? WHERE id = ?').bind(now, j.id).run();
+  if (staff) await mailMember(env, j.member_id, '[셀더북] 『' + j.title + '』 편집팀이 파일을 보냈습니다', [(SVC[j.svc] || '작업') + ' 작업과 관련해 편집팀이 파일을 보냈습니다.', '', ...names.map(x => '· ' + x), '', '편집 의뢰 내역에서 파일을 내려받아 확인해 주세요.'], '/#requests', { label: '파일 확인하기' });
+  else await mailAdmins(env, '[셀더북] 의뢰 파일 추가 · ' + j.title, ['신청자가 작업에 파일을 추가로 보냈습니다.', '', '작업: ' + (SVC[j.svc] || j.svc) + ' · ' + j.title, ...names.map(x => '파일: ' + x), '', SITE + '/#admin']);
+  return json({ ok: true });
+}
+async function jobFile(env, me, token) {
+  if (!me) throw new HttpError(401, '로그인한 브라우저에서 열어 주세요.');
+  needFiles(env);
+  if (!UP_TOKEN.test(token)) throw new HttpError(404, '파일을 찾을 수 없습니다.');
+  const u = await env.DB.prepare('SELECT name, type, ref FROM uploads WHERE token = ?').bind(token).first();
+  if (!u) throw new HttpError(404, '파일을 찾을 수 없습니다.');
+  let ok = isAdmin(env, me.email);
+  if (!ok) {
+    const m = /^job:(j[0-9a-f]{16}):[ms]$/.exec(u.ref || '');
+    if (m) ok = !!(await env.DB.prepare('SELECT 1 FROM jobs WHERE id = ? AND member_id = ?').bind(m[1], me.id).first());
+    else ok = !!(await env.DB.prepare("SELECT 1 FROM jobs WHERE member_id = ? AND files0 LIKE ?").bind(me.id, '%"' + token + '"%').first());
+  }
+  if (!ok) throw new HttpError(404, '파일을 찾을 수 없습니다.');
+  const obj = await env.FILES.get('uploads/' + token);
+  if (!obj) throw new HttpError(404, '파일을 찾을 수 없습니다.');
+  return new Response(obj.body, { headers: { 'content-type': u.type || 'application/octet-stream', 'content-disposition': "attachment; filename*=UTF-8''" + encodeURIComponent(u.name), 'cache-control': 'private, no-store' } });
+}
+async function adminJobs(env, me, url) {
+  if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 볼 수 있습니다.');
+  await syncJobs(env, null);
+  const all = url.searchParams.get('all') === '1';
+  const rows = ((await env.DB.prepare('SELECT j.*, m.name AS m_name, m.email AS m_email FROM jobs j LEFT JOIN members m ON m.id = j.member_id' + (all ? '' : ' WHERE j.step < 5') + ' ORDER BY j.step ASC, j.updated_at DESC LIMIT 100').all()).results) || [];
+  return json({ steps: JOB_STEPS, jobs: await jobsOut(env, rows) });
+}
+async function adminJobUpdate(req, env, me, id) {
+  if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 바꿀 수 있습니다.');
+  const j = await jobRow(env, me, id), b = await readBody(req);
+  const step = Math.round(+b.step), note = clean(b.note, 300);
+  if (!(step >= 1 && step <= JOB_STEPS.length)) throw new HttpError(400, '진행 단계를 골라 주세요.');
+  const now = nowIso(), changed = step !== j.step;
+  await env.DB.prepare('UPDATE jobs SET step = ?, note = ?, updated_at = ? WHERE id = ?').bind(step, note || null, now, j.id).run();
+  if (changed) await env.DB.prepare('INSERT INTO job_log(job_id, text, by_staff, at) VALUES (?, ?, 1, ?)').bind(j.id, JOB_STEPS[step - 1] + '(으)로 변경', now).run();
+  else if (note !== (j.note || '')) await env.DB.prepare('INSERT INTO job_log(job_id, text, by_staff, at) VALUES (?, ?, 1, ?)').bind(j.id, '안내를 바꿨습니다', now).run();
+  if (changed && b.notify !== false) await mailMember(env, j.member_id, '[셀더북] 『' + j.title + '』 진행 단계: ' + JOB_STEPS[step - 1], [
+    (SVC[j.svc] || '작업') + ' 작업이 「' + JOB_STEPS[step - 1] + '」 단계로 넘어갔습니다.', ...(note ? ['', '편집팀 안내: ' + note] : []), '',
+    '## 진행 단계', '· ' + JOB_STEPS.map((x, i) => i + 1 === step ? '[' + x + ']' : x).join(' → '), '', '편집 의뢰 내역에서 진행 상황과 파일을 확인하실 수 있습니다.'], '/#requests', { label: '진행 상황 보기' });
+  return json({ ok: true });
+}
 /* ---------- 추가 결제 (2026-12-30) ----------
    신청 때 면수보다 실제 조판·원고 면수가 늘면, 편집팀이 관리자 대시보드에서 실제 면수를 넣어 추가 결제를 요청한다.
    금액은 서버가 같은 요금식으로 다시 계산한 차액만(늘어난 몫) 받고, 회원에게는 결제 메일과 별도의 알림 메일을 보낸다 */
@@ -1468,6 +1591,7 @@ async function notifyPaid(env, orderId) {
     const html = '<pre style="font-family:Apple SD Gothic Neo,Malgun Gothic,sans-serif;font-size:14px;line-height:1.7;white-space:pre-wrap">' + text.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])) + '</pre>';
     if (s.proposalId && PROP_ID.test(s.proposalId)) await env.DB.prepare("UPDATE proposals SET status = 'ORDERED', order_id = ?, updated_at = ? WHERE id = ?").bind(o.order_id, Date.now(), s.proposalId).run();
     for (const to of adminSet(env)) await env.EMAIL.send({ to, from: MAIL_FROM, subject: '[셀더북 결제] ' + o.order_name + ' · ' + o.amount.toLocaleString('ko-KR') + '원', text, html });
+    if (o.kind === 'service' && o.status === 'DONE') await syncJobs(env, o.member_id);
     await mailPaid(env, o, s);
   } catch (e) { console.error('notifyPaid', e); }
 }
@@ -1493,7 +1617,7 @@ async function mailPaid(env, o, s) {
     const opts = [s.touch === 'edit' ? '휴먼터치 편집기획' : '', s.cvMode === 'design' ? '표지 디자인' : '', s.msMode === 'layout' ? '내지 디자인' : ''].filter(Boolean);
     lines = [...(wait ? ['기한 안에 입금하시면 결제가 끝나고 에디터 기본 검토를 시작합니다.'] : []), ...pay,
       '## 신청 내용', '· 도서: 『' + s.title + '』 · ' + (s.author || ''), '· 사양: ' + (s.color === 'color' ? '4도 컬러' : '1도 흑백') + ' · ' + s.pages + '쪽 · ' + s.qty + '권', ...(opts.length ? ['· 맡긴 작업: ' + opts.join(', ')] : []),
-      '## 향후 진행 절차', '· 에디터 기본 검토 → 표지·본문 컨펌 요청 메일 → 컨펌 후 인쇄 → 판매 시작 안내', ...(s.touch === 'edit' ? [touchNote] : []), ...refundPub];
+      '## 향후 진행 절차', '· 결제 → 기본 검토 → 파일 컨펌 → 인쇄 → 판매 시작 순으로 진행하며, 단계가 바뀔 때마다 진행 상황 화면과 메일로 알려 드립니다.', ...(s.touch === 'edit' ? [touchNote] : []), ...refundPub];
     link = '/#progress';
   } else if (o.kind === 'service') {
     const its = Array.isArray(s.items) ? s.items : [s];
@@ -1501,7 +1625,7 @@ async function mailPaid(env, o, s) {
     subject = wait ? '[셀더북] 입금 계좌를 안내해 드립니다 · ' + sn : '[셀더북] 결제가 완료되었습니다 · ' + sn;
     hello = wait ? '{name}님, ' + sn + ' 의뢰의 입금 계좌를 안내해 드립니다.' : '{name}님, 결제가 완료되어 신청이 접수되었습니다.';
     lines = [...(wait ? ['기한 안에 입금하시면 결제가 끝나고 의뢰가 접수됩니다.'] : []), ...pay, '## 신청 내용', ...svcLines(its),
-      '## 향후 진행 절차', '· 편집팀이 이 메일 주소로 연락드려 원고 확인 후 일정을 안내해 드립니다.', ...(its.some(it => it.svc === 'edit') ? [touchNote] : []), ...refundSvc];
+      '## 향후 진행 절차', '· 결제 완료 → 원고 확인 → 작업 진행 중 → 결과물 확인 → 완료 순으로 진행합니다. 단계와 주고받는 파일은 진행 상황 화면에서 확인하실 수 있습니다.', ...(its.some(it => it.svc === 'edit') ? [touchNote] : []), ...refundSvc];
     link = '/#requests';
   } else if (o.kind === 'store') {
     subject = wait ? '[셀더북] 『' + s.title + '』 주문 입금 계좌를 안내해 드립니다' : '[셀더북] 『' + s.title + '』 주문 결제가 완료되었습니다';
@@ -1831,6 +1955,11 @@ async function handleApi(req, env, url) {
   if (p === '/api/admin/extra' && method === 'POST') return adminExtra(req, env, me);
   if (p === '/api/admin/extra/cancel' && method === 'POST') return adminExtraCancel(req, env, me);
   if (p === '/api/extras' && method === 'GET') return myExtras(env, me);
+  if (p === '/api/jobs' && method === 'GET') return myJobs(env, me);
+  if (p === '/api/admin/jobs' && method === 'GET') return adminJobs(env, me, url);
+  { const jm = /^\/api\/jobs\/(j[0-9a-f]{16})\/files$/.exec(p); if (jm && method === 'POST') return jobAttach(req, env, me, jm[1]); }
+  { const jm = /^\/api\/admin\/jobs\/(j[0-9a-f]{16})$/.exec(p); if (jm && method === 'POST') return adminJobUpdate(req, env, me, jm[1]); }
+  { const jm = /^\/api\/jobs\/file\/(u[0-9a-f]{24})$/.exec(p); if (jm && method === 'GET') return jobFile(env, me, jm[1]); }
   if (p === '/api/admin/books' && method === 'GET') return adminBooks(env, me);
   if (p === '/api/admin/books/status' && method === 'POST') return adminBookStatus(req, env, me);
   if (p === '/api/pay/order' && method === 'POST') return payOrder(req, env, me);

@@ -22,6 +22,16 @@ input,select,textarea{font:16px/1.5 var(--ff);color:var(--ink);background:var(--
 [hidden]{display:none!important}pre,.scroll{overflow-x:auto}html{scroll-padding-top:72px}
 table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);font-size:15px;vertical-align:top}th{font-size:13px;color:var(--mute);font-weight:600}td.n{text-align:right;white-space:nowrap}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+.jcard{border:1px solid var(--line,#e3e6ea);border-radius:12px;padding:18px 20px;margin:0 0 16px;background:#fff}
+.jhead{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-start}.jhead b{font-size:16px}.jhead small{display:block;color:#666;margin-top:2px}
+.jst{display:flex;margin:16px 0 8px;list-style:none;padding:0}.jst li{flex:1;text-align:center;position:relative;font-size:12.5px;color:#777}
+.jst li:before{content:"";position:absolute;top:13px;left:-50%;width:100%;height:2px;background:#d6dbe0}.jst li:first-child:before{display:none}
+.jst li.d:before,.jst li.c:before{background:#017cb7}.jst i{display:flex;width:28px;height:28px;border-radius:50%;margin:0 auto 6px;align-items:center;justify-content:center;position:relative;z-index:1;background:#fff;border:2px solid #d6dbe0;font-style:normal;font-size:13px}
+.jst li.d i{background:#017cb7;border-color:#017cb7;color:#fff}.jst li.c i{border-color:#017cb7;color:#017cb7;font-weight:700}.jst li.c{color:#111;font-weight:700}
+.jnote{background:#f3f6f9;border-radius:8px;padding:10px 12px;font-size:14px;margin:10px 0 14px}
+.jfiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}.jfiles h4{font-size:14px;margin:0 0 4px}.jfiles ul{list-style:none;margin:0;padding:0}.jfiles li{font-size:13.5px;padding:7px 0;border-top:1px solid #eef0f2;display:flex;gap:8px;justify-content:space-between}
+.jlog{margin-top:14px;border-top:1px solid #eef0f2;padding-top:10px;font-size:12.5px;color:#666}.jlog p{margin:0 0 3px}
+@media(max-width:600px){.jst li{font-size:11px}.jcard{padding:16px 14px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 
