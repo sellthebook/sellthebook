@@ -192,10 +192,33 @@ def main():
                 sys.exit(f"셀더북 정책과 다른 문장: {p['slug']} — '{m.group(0)}' ({why})")
         title, body, faq, tags, brand = parse(md, p['slug'], p.get('imgs', []), p.get('alt', {}))
         p['t'] = title; p['_parts'] = (body, faq, tags, brand)
+        mt = re.search(r'원형:\s*(.*)', md)
+        _stop = {'셀더북', '책', '출판', '방법', '뜻', '비용', '만들기', '하는', '법', '쓰기', '고르기'}
+        p['_tags'] = {w for x in (mt.group(1) if mt else '').split(',') for w in x.split() if w not in _stop and len(w) >= 2}
         built.append(p)
     built.sort(key=lambda x: x['date'], reverse=True)
+    # 본문 속 "'다른 글 제목' 글/편" 언급을 그 글 링크로 바꾼다(내부 링크, 2026-12-30).
+    # 따옴표 안 문구가 어떤 글 제목의 앞부분과 (띄어쓰기·문장부호를 빼고) 같고, 그런 글이 하나뿐일 때만 잇는다.
+    nz = lambda t: re.sub(r'[\s,·.:?!~\'"‘’“”()]+', '', t)
+    keys = [(nz(o['t']), o) for o in built]
+    def autolink(body, me):
+        def rep(m):
+            q, tail = m.group(2), m.group(4)
+            k = nz(html.unescape(q))
+            hit = [o for t, o in keys if len(k) >= 3 and t.startswith(k)]
+            if len(hit) != 1 or hit[0] is me:
+                return m.group(0)
+            return f'<a href="/knowhow/{hit[0]["slug"]}/">{m.group(1)}{q}{m.group(3)}</a> {tail}'
+        return re.sub(r"(&#x27;|‘)([^&<‘’]{2,60}?)(&#x27;|’) (글|편)", rep, body)
     for p in built:
-        others = [o for o in built if o is not p]
+        b, f_, t_, br = p['_parts']
+        p['_parts'] = (autolink(b, p), f_, t_, br)
+    for p in built:
+        # 함께 볼 글: 태그가 많이 겹치는 글부터 5편(겹치는 글이 모자라면 최신 글로 채움). 모든 글이 최신 5편만 가리키던 것을 바꿔 오래된 글에도 내부 링크가 가게 한다(2026-12-30).
+        rest = [o for o in built if o is not p]
+        rel = sorted(rest, key=lambda o: (-len(p['_tags'] & o['_tags']), -int(o['date'].replace('-', ''))))
+        others = [o for o in rel if p['_tags'] & o['_tags']][:5]
+        others += [o for o in rest if o not in others][:5 - len(others)]
         d = os.path.join(PUB, 'knowhow', p['slug']); os.makedirs(d, exist_ok=True)
         open(os.path.join(d, 'index.html'), 'w', encoding='utf-8').write(page(p, p['t'], *p['_parts'], others))
     lst = ''.join(f'<a href="/knowhow/{p["slug"]}/">' + (f'<img src="/knowhow/{p["slug"]}/{e(p["thumb"])}" alt="" loading="lazy">' if p.get('thumb') else '') +
