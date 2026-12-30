@@ -95,7 +95,7 @@ def shelf(title, meta, price, cover, links, badge='', read=''):
 
 def main():
     shutil.rmtree(os.path.join(A.out, 'authors'), ignore_errors=True)
-    cards, urls, fresh = [], [], []
+    cards, urls, fresh, names = [], [], [], []
     for slug in sorted(os.listdir(os.path.join(HERE, 'books'))):
         b, eps = load(slug)
         live = [x for x in eps if x['date'] <= TODAY]
@@ -128,7 +128,7 @@ def main():
 <section><h2>차례</h2><ol class="toc">{toc}</ol></section>'''
         old = [{'@type': 'Book', 'name': m['title'], 'author': {'@id': pid}, 'isbn': m['isbn'].replace('-', ''), 'numberOfPages': m['pages'], 'datePublished': m['published'],
                 'publisher': {'@type': 'Organization', 'name': m['publisher']}, 'image': SITE + url + m['cover'], 'sameAs': [u for _, u in m['links']]} for m in b['more']]
-        write(url, shell(f"{b['author']} {b['author_role']} 저자 서점 | 셀더북", f"{b['author']} {b['author_role']}의 저자 소개와 책. {T} 본문 연재를 읽을 수 있습니다.", url, body,
+        write(url, shell(f"{b['author']} {T} 저자 서점 | 셀더북", f"{b['author']} {b['author_role']}의 저자 소개와 {T} 책 정보, 본문 연재입니다.", url, body,
                          {'@context': 'https://schema.org', '@graph': [{'@type': 'ProfilePage', 'url': SITE + url, 'mainEntity': {'@id': pid}}, person, book] + old}, url + 'card.jpg', 'profile', hero, SHARE))
         for f in ['cover.jpg', 'photo.jpg', 'card.jpg'] + [m['cover'] for m in b['more']]:
             shutil.copy(os.path.join(HERE, 'books', slug, f), os.path.join(A.out, 'authors', slug, f))
@@ -152,10 +152,11 @@ def main():
             urls.append((u, x['date']))
             if x['date'] == TODAY:
                 fresh += [SITE + u, SITE + url]
+        names.append((live[-1]['date'], f"{b['author']} {T}"))
         cards.append((live[-1]['date'], f'<li><a href="{url}"><img src="{url}cover.jpg" alt="" width="96"><div><b>{e(b["title"])}</b><span>{e(b["author"])} 지음</span><em>{len(live)}회 연재 · {dot(live[-1]["date"])}</em></div></a></li>'))
         print(f'{slug}: {len(eps)}회 가운데 {len(live)}회 공개')
     cards.sort(key=lambda c: c[0], reverse=True)
-    write('/authors/', shell('저자 연재 — OHK출판사 저자와 책 | 셀더북', 'OHK출판사에서 책을 낸 저자의 글을 책에서 옮겨 연재합니다.', '/authors/',
+    write('/authors/', shell('저자 연재 — OHK출판사 저자와 책 | 셀더북', '책을 낸 저자의 글을 본문에서 옮겨 연재합니다. ' + ', '.join(n for _, n in sorted(names, reverse=True)[:2]), '/authors/',
           f'<h1>저자 연재</h1><p class="lead">책을 낸 저자의 글을 본문에서 옮겨 차례로 싣습니다.</p><ul class="list">{"".join(c for _, c in cards)}</ul>',
           {'@context': 'https://schema.org', '@type': 'CollectionPage', 'name': '저자 연재', 'url': SITE + '/authors/'}, kind='website'))
     urls.insert(0, ('/authors/', max([d for _, d in urls] or [TODAY])))
