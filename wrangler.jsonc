@@ -29,6 +29,8 @@
   "vars": {
     // 이 이메일로 가입한 계정은 '셀더북 편집팀'으로 표시되고 모든 문의를 볼 수 있다
     "ADMIN_EMAILS": "soaprecord@gmail.com",
+    // 당분간 회원 안내 메일 참조(쉼표로 여러 개). 그만 받으려면 빈 문자열로
+    "MAIL_CC": "soaprecord@gmail.com",
     // 구글 로그인 클라이언트 ID (공개값). 보안 비밀 GOOGLE_CLIENT_SECRET은 Cloudflare 대시보드의 Secret으로 둔다
     "GOOGLE_CLIENT_ID": "359808817720-8mipvqre3m4107a9hfolenje1p1tlmnq.apps.googleusercontent.com",
     // 토스페이먼츠 결제위젯(주문서형·결제창형) 클라이언트 키 (공개값). 지금은 토스 문서 공용 예제 키이며,

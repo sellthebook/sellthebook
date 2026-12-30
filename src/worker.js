@@ -558,7 +558,9 @@ async function chat(req, env) {
 
 /* ---------- 비밀번호 재설정 ---------- */
 const RESET_MIN = 30;
-const MAIL_FROM = 'noreply@sellthebook.net';
+// 보내는 사람: 셀더북 <manage@sellthebook.net>(2026-12-30, 이전 noreply@). 회원이 답장하면 편집팀 메일함(REPLY_TO)으로 간다
+const MAIL_FROM = { email: 'manage@sellthebook.net', name: '셀더북' };
+const REPLY_TO = 'soaprecord@gmail.com';
 const SITE = 'https://sellthebook.net';
 function resetMail(name, link) {
   const text = `${name}님, 셀더북 비밀번호 재설정 안내입니다.\n\n아래 링크를 눌러 새 비밀번호를 정해 주세요. 링크는 ${RESET_MIN}분 동안 한 번만 쓸 수 있습니다.\n${link}\n\n비밀번호 재설정을 요청하지 않으셨다면 이 메일은 무시하셔도 됩니다. 기존 비밀번호는 그대로 유지됩니다.\n\n셀더북 | 대표전화 1800-9386 | soaprecord@gmail.com\n이 주소로 보내는 답장은 확인되지 않습니다.`;
@@ -822,7 +824,9 @@ async function mailMember(env, memberId, subject, lines, link, opt = {}) {
     const url = link === null ? '' : SITE + (link || '/#books'), label = opt.label || '확인하기';
     const plain = lines.flatMap(l => l.startsWith('## ') ? ['', '[' + l.slice(3) + ']'] : [l]);
     const text = [hello, '', ...plain, '', ...(url ? [label + ': ' + url, ''] : []), '셀더북 · OHK 편집팀', '대표전화 1800-9386'].join('\n');
-    await env.EMAIL.send({ to: m.email, from: MAIL_FROM, subject, text, html: mailHtml(hello, lines, url, label) });
+    // 당분간 회원 안내 메일은 편집팀 주소(env.MAIL_CC)를 참조로 함께 받는다. 인증번호·비밀번호 재설정 메일은 넣지 않는다
+    const cc = String(env.MAIL_CC || '').split(',').map(x => x.trim()).filter(x => x && x.toLowerCase() !== String(m.email).toLowerCase());
+    await env.EMAIL.send({ to: m.email, ...(cc.length ? { cc } : {}), from: MAIL_FROM, replyTo: REPLY_TO, subject, text, html: mailHtml(hello, lines, url, label) });
   } catch (e) { console.error('mailMember', e); }
 }
 async function mailWelcome(env, id) {
@@ -2110,6 +2114,11 @@ async function handleApi(req, env, url) {
   if (p === '/api/admin/extra/cancel' && method === 'POST') return adminExtraCancel(req, env, me);
   if (p === '/api/extras' && method === 'GET') return myExtras(env, me);
   if (p === '/api/cancel' && method === 'POST') return memberCancel(req, env, me);
+  if (p === '/api/admin/mail-test' && method === 'POST') {
+    if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 보낼 수 있습니다.');
+    try { await env.EMAIL.send({ to: me.email, from: MAIL_FROM, replyTo: REPLY_TO, subject: '[셀더북] 발신 주소 점검 메일', text: '보내는 사람이 셀더북 <manage@sellthebook.net>로 보이는지 확인하는 점검 메일입니다.' }); return json({ ok: true }); }
+    catch (e) { return json({ ok: false, error: String(e && e.message || e) }); }
+  }
   if (p === '/api/admin/toss-check' && method === 'GET') {
     if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 볼 수 있습니다.');
     const ck = tossClientKey(env), r = await fetch(TOSS_API + '/orders/STB00000000-000000000000', { headers: { Authorization: tossAuth(env) } });
