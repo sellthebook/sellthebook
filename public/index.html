@@ -131,7 +131,7 @@ table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:10px 8px
       <li><b>저자의 목소리가 살아 있어야 합니다</b><p>평준화된 문체는 독자가 먼저 알아봅니다. 몇 쪽 만에 덮이는 책이 되지 않으려면 저자만의 목소리가 살아 있어야 합니다.</p></li>
       <li><b>AI는 도구로 쓸 때 더욱 빛납니다</b><p>초고를 정리하고 논리를 다듬는 데 AI는 큰 힘이 됩니다. 무엇을 말하고 어떻게 엮을지는 전문 편집자의 역량입니다.</p></li>
     </ol>
-    <p style="margin-top:28px"><a class="btn p" href="#humantouch">AI 문체 점검해 보기</a></p>
+    <p style="margin-top:28px"><a class="btn p" href="#humantouch" data-scrollto="ckBand">AI 문체 점검해 보기</a></p>
   </div></div>
 
   <div class="band opts"><div class="wrap">
@@ -188,15 +188,6 @@ mark.ck{background:var(--hl);color:inherit;border-radius:3px;padding:0 2px}
 </style>
 <section class="view" id="v-humantouch" hidden>
   <div class="band hth"><div class="wrap"><span class="chip">휴먼터치</span><h2 class="h1" style="margin-top:14px">원고의 마지막은<br>사람이 다듬습니다</h2><p>AI가 세상의 모든 글을 써내는 시대에도 잘 읽히고 잘 팔리는 책에는 편집자의 손길이 필요합니다. 셀더북은 출판하는 모든 원고를 점검하고, 원하면 에디터가 출판용 도서로 기획합니다.</p></div></div>
-  <div class="band" style="background:var(--soft)"><div class="wrap">
-    <h2>AI 문체 점검 체험</h2>
-    <p class="muted">원고 한두 문단을 붙여 넣고 점검해 보세요. 셀더북 편집팀의 윤문 기준 중 ‘원문 진단’ 단계로 AI가 읽고, 독자·목적·중심 메시지와 흐름을 막는 곳, 수정 방향을 짚어 드립니다. <b style="color:var(--ink)">회원가입하면 무료로 이용할 수 있습니다.</b></p>
-    <div class="chk-box" data-checker>
-      <div><label class="f" for="ckT1" style="margin-top:0">점검할 문단</label><textarea id="ckT1" rows="10" class="ck-in"></textarea><div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn p ck-go" type="button">점검하기</button><button class="btn ck-sample" type="button">예시 문단 넣기</button></div><p class="note">입력한 글은 진단을 위해 Claude(AI)에 전송되며, 이 페이지에 저장되지 않습니다. AI 진단을 쓸 수 없는 환경에서는 같은 기준의 문장 규칙으로 점검합니다.</p></div>
-      <div><span style="display:block;font-weight:600;font-size:14px;margin:0 0 6px">점검 결과</span><div class="card ck-out" aria-live="polite"><p class="muted" style="margin:0">문단을 넣고 점검하기를 누르면 결과가 여기에 나옵니다.</p></div></div>
-    </div>
-    <p class="note" style="margin-top:12px">진단은 "AI가 썼다"는 판정이 아니라, 무엇이 어색하고 어떻게 고칠지에 대한 편집 의견입니다.</p>
-  </div></div>
   <div class="band"><div class="wrap">
     <h2>셀더북 전문 에디터</h2>
     <p class="muted">기본 검토부터 편집기획까지, 상주 편집팀이 직접 읽고 다듬습니다.</p>
@@ -217,6 +208,15 @@ mark.ck{background:var(--hl);color:inherit;border-radius:3px;padding:0 2px}
       <div class="card"><span class="chip" style="align-self:flex-start">출판 신청 회원</span><h3 style="margin-top:12px">에디터 기본 검토</h3><span class="free">무료</span><span class="note">출판 신청 1건에 1회</span><ul><li>에디터가 원고를 직접 읽고 확인</li><li>AI 투 문장과 표기 문제 표시</li><li>고칠 곳과 방향을 제안</li><li>직접 고쳐 쓰는 작업은 유료 편집기획</li></ul></div>
       <div class="card pick"><span class="chip" style="align-self:flex-start">선택 옵션</span><h3 style="margin-top:12px">휴먼터치 편집기획</h3><span class="won">480,000원</span><span class="note">250쪽 기준 · 면수에 따라 조정</span><ul><li>전면 윤문</li><li>구성 재편과 편집기획</li><li>저자의 목소리를 살린 출판용 원고로 완성</li></ul><a class="btn p" href="#design" style="margin-top:auto;align-self:flex-start">편집기획 신청</a></div>
     </div>
+  </div></div>
+  <div class="band" id="ckBand"><div class="wrap">
+    <h2>AI 문체 점검 체험</h2>
+    <p class="muted">원고 한두 문단을 붙여 넣고 점검해 보세요. 셀더북 편집팀의 윤문 기준 중 ‘원문 진단’ 단계로 AI가 읽고, 독자·목적·중심 메시지와 흐름을 막는 곳, 수정 방향을 짚어 드립니다. <b style="color:var(--ink)">회원가입하면 무료로 이용할 수 있습니다.</b></p>
+    <div class="chk-box" data-checker>
+      <div><label class="f" for="ckT1" style="margin-top:0">점검할 문단</label><textarea id="ckT1" rows="10" class="ck-in"></textarea><div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn p ck-go" type="button">점검하기</button><button class="btn ck-sample" type="button">예시 문단 넣기</button></div><p class="note">입력한 글은 진단을 위해 Claude(AI)에 전송되며, 이 페이지에 저장되지 않습니다. AI 진단을 쓸 수 없는 환경에서는 같은 기준의 문장 규칙으로 점검합니다.</p></div>
+      <div><span style="display:block;font-weight:600;font-size:14px;margin:0 0 6px">점검 결과</span><div class="card ck-out" aria-live="polite"><p class="muted" style="margin:0">문단을 넣고 점검하기를 누르면 결과가 여기에 나옵니다.</p></div></div>
+    </div>
+    <p class="note" style="margin-top:12px">진단은 "AI가 썼다"는 판정이 아니라, 무엇이 어색하고 어떻게 고칠지에 대한 편집 의견입니다.</p>
   </div></div>
 </section>
 
@@ -1258,6 +1258,7 @@ document.addEventListener('click',async e=>{const pk=e.target.closest('[data-aip
   if(rc.status==='rejected')er.textContent=rc.reason.message;
   if(rt.status==='rejected'){const te=$('#tsErr');if(te)te.textContent=rt.reason.message}
   wzRender()});
+document.addEventListener('click',e=>{const a=e.target.closest('[data-scrollto]');if(!a)return;const id=a.dataset.scrollto;setTimeout(()=>{const el=document.getElementById(id);if(el){el.scrollIntoView({block:'start'});window.scrollBy(0,-70)}},200)});
 /* ---- 원고 계산기(홈): 조판 엔진(typeset/render.html)의 판형별 글자 크기·여백으로 행수와 한 줄 글자 수를 잡아 면수를 추정 ---- */
 const PCSPEC={'46':{font:10.0,m:[20,27,20,15]},'a5':{font:10.3,m:[22,29,21,16]},'sin':{font:10.5,m:[26,33,22,17]},'b5':{font:10.5,m:[27,34,24,19]},'a4':{font:11.0,m:[28,35,26,21]}};
 let PC={paras:null,name:'',size:'a5'};
