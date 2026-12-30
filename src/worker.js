@@ -1473,6 +1473,63 @@ async function myStoreOrders(env, me) {
   const r = await env.DB.prepare("SELECT order_id, created_at, amount, status, spec FROM pay_orders WHERE kind = 'store' AND status IN ('DONE', 'WAITING_FOR_DEPOSIT', 'CANCELED', 'PARTIAL_CANCELED') AND json_extract(spec, '$.authorId') = ? ORDER BY created_at DESC LIMIT 200").bind(me.id).all();
   return json({ orders: (r.results || []).map(o => { let s = {}; try { s = JSON.parse(o.spec); } catch (e) { } return { orderId: o.order_id, createdAt: o.created_at, title: s.title, qty: s.qty, amount: o.amount, status: o.status }; }) });
 }
+/* ---------- 관리자 대시보드 (2026-12-30) ----------
+   매출(결제 완료·입금 대기·환불), 종류별 합계, 주문 목록, 회원·문의 현황을 기간별로 본다. 편집팀만 볼 수 있다.
+   기간은 한국 시간 날짜(YYYY-MM-DD)로 받고, 저장된 UTC 시각과 비교한다. */
+const KIND_K = { publish: '출판(인쇄)', service: '편집·디자인', revise: '수정 인쇄', store: '내 서점 판매' };
+const ST_K = { DONE: '결제 완료', PARTIAL_CANCELED: '부분 환불', CANCELED: '환불', WAITING_FOR_DEPOSIT: '입금 대기', READY: '결제 전', ABORTED: '결제 실패', EXPIRED: '기한 만료', FAILED: '결제 실패' };
+const kstDay = d => new Date(Date.now() + 9 * 3600e3 - (d || 0) * 864e5).toISOString().slice(0, 10);
+const kstStart = ymd => new Date(ymd + 'T00:00:00+09:00').toISOString();
+const dayRe = /^\d{4}-\d{2}-\d{2}$/;
+async function adminDash(env, me, url, csv) {
+  if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 볼 수 있습니다.');
+  const q = url.searchParams, today = kstDay(), month = today.slice(0, 8) + '01';
+  const from = dayRe.test(q.get('from') || '') ? q.get('from') : month, to = dayRe.test(q.get('to') || '') ? q.get('to') : today;
+  const a = kstStart(from), b = new Date(new Date(kstStart(to)).getTime() + 864e5).toISOString();
+  const kind = KIND_K[q.get('kind')] ? q.get('kind') : '', stq = q.get('status') || 'paid';
+  const stSql = stq === 'all' ? "status NOT IN ('READY')" : stq === 'waiting' ? "status = 'WAITING_FOR_DEPOSIT'" : stq === 'canceled' ? "status IN ('CANCELED', 'PARTIAL_CANCELED')" : "status IN ('DONE', 'PARTIAL_CANCELED')";
+  const rows = (await env.DB.prepare(`SELECT o.order_id, o.kind, o.order_name, o.supply, o.vat, o.amount, o.canceled_amount, o.status, o.method, o.approved_at, o.receipt_url, o.spec, o.created_at, m.name AS m_name, m.email AS m_email
+    FROM pay_orders o LEFT JOIN members m ON m.id = o.member_id WHERE o.created_at >= ? AND o.created_at < ? AND ${stSql}${kind ? ' AND o.kind = ?' : ''} ORDER BY o.created_at DESC LIMIT 1000`).bind(...(kind ? [a, b, kind] : [a, b])).all()).results || [];
+  const orders = rows.map(r => {
+    let s = {}; try { s = JSON.parse(r.spec); } catch (e) { }
+    const files = s.cart ? (s.items || []).flatMap(it => it.files || []) : (s.files || []);
+    const buyer = r.kind === 'store' ? clean((s.buyer && (s.buyer.name || s.buyer.email)) || s.name || '', 40) : '';
+    return { orderId: r.order_id, kind: r.kind === 'service' && s.cart ? 'service' : r.kind, kindLabel: KIND_K[r.kind] || r.kind, name: r.order_name, supply: r.supply, vat: r.vat, amount: r.amount, canceled: r.canceled_amount || 0,
+      net: (r.status === 'DONE' || r.status === 'PARTIAL_CANCELED') ? r.amount - (r.canceled_amount || 0) : 0, status: r.status, statusLabel: ST_K[r.status] || r.status, method: r.method || '', paidAt: r.approved_at || '', createdAt: r.created_at,
+      receipt: r.receipt_url || '', member: r.m_name ? r.m_name + ' <' + r.m_email + '>' : (buyer || '-'), files: files.map(f => ({ name: f.name, token: f.token })) };
+  });
+  if (csv) {
+    const esc = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+    const head = ['주문일시(KST)', '주문번호', '종류', '주문명', '주문자', '공급가', '부가세', '결제금액', '환불금액', '순매출', '상태', '결제수단'];
+    const kst = iso => iso ? new Date(new Date(iso).getTime() + 9 * 3600e3).toISOString().slice(0, 16).replace('T', ' ') : '';
+    const body = orders.map(o => [kst(o.createdAt), o.orderId, o.kindLabel, o.name, o.member, o.supply, o.vat, o.amount, o.canceled, o.net, o.statusLabel, o.method].map(esc).join(','));
+    return new Response('\uFEFF' + [head.map(esc).join(','), ...body].join('\r\n'), { headers: { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="sellthebook-orders-${from}_${to}.csv"`, 'cache-control': 'no-store' } });
+  }
+  // 요약: 기간·오늘·이번 달(결제 완료 기준 순매출)
+  const sum = async (x, y) => {
+    const r = await env.DB.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(amount - canceled_amount), 0) AS net, COALESCE(SUM(supply), 0) AS supply FROM pay_orders WHERE status IN ('DONE', 'PARTIAL_CANCELED') AND created_at >= ? AND created_at < ?").bind(x, y).first();
+    return { count: r.n || 0, net: r.net || 0, supply: r.supply || 0 };
+  };
+  const end = new Date(Date.now() + 864e5).toISOString();
+  const period = await sum(a, b), todayS = await sum(kstStart(today), end), monthS = await sum(kstStart(month), end);
+  const wait = await env.DB.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(amount), 0) AS amt FROM pay_orders WHERE status = 'WAITING_FOR_DEPOSIT'").first();
+  const canc = await env.DB.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(canceled_amount), 0) AS amt FROM pay_orders WHERE status IN ('CANCELED', 'PARTIAL_CANCELED') AND created_at >= ? AND created_at < ?").bind(a, b).first();
+  const byKind = ((await env.DB.prepare("SELECT kind, COUNT(*) AS n, COALESCE(SUM(amount - canceled_amount), 0) AS net FROM pay_orders WHERE status IN ('DONE', 'PARTIAL_CANCELED') AND created_at >= ? AND created_at < ? GROUP BY kind").bind(a, b).all()).results || [])
+    .map(r => ({ kind: r.kind, label: KIND_K[r.kind] || r.kind, count: r.n, net: r.net }));
+  const mem = await env.DB.prepare("SELECT COUNT(*) AS total, SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS today, SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS month, SUM(CASE WHEN created_at >= ? AND created_at < ? THEN 1 ELSE 0 END) AS period FROM members WHERE withdrawn_at IS NULL")
+    .bind(kstStart(today), kstStart(month), a, b).first();
+  const inq = ((await env.DB.prepare("SELECT id, name, email, category, title, status, created_at FROM inquiries ORDER BY id DESC LIMIT 15").all()).results || []);
+  const inqOpen = await env.DB.prepare("SELECT COUNT(*) AS n FROM inquiries WHERE status = '접수'").first();
+  return json({ from, to, kind, status: stq, period, today: todayS, month: monthS, waiting: { count: wait.n || 0, amount: wait.amt || 0 }, canceled: { count: canc.n || 0, amount: canc.amt || 0 },
+    byKind, members: { total: mem.total || 0, today: mem.today || 0, month: mem.month || 0, period: mem.period || 0 }, inquiries: { open: inqOpen.n || 0, list: inq }, orders });
+}
+async function adminInquiryStatus(req, env, me) {
+  if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 바꿀 수 있습니다.');
+  const b = await readBody(req), id = Math.floor(+b.id), st = ['접수', '답변 완료', '보류'].includes(b.status) ? b.status : '';
+  if (!id || !st) throw new HttpError(400, '잘못된 요청입니다.');
+  await env.DB.prepare('UPDATE inquiries SET status = ? WHERE id = ?').bind(st, id).run();
+  return json({ ok: true });
+}
 async function adminBooks(env, me) {
   if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 볼 수 있습니다.');
   await syncBooks(env);
@@ -1589,6 +1646,9 @@ async function handleApi(req, env, url) {
   if (p === '/api/my/store' && method === 'POST') return saveStore(req, env, me);
   if (p === '/api/my/store-orders' && method === 'GET') return myStoreOrders(env, me);
   if ((m = p.match(/^\/api\/store\/([a-z0-9-]{3,30})$/)) && method === 'GET') return publicStore(env, m[1]);
+  if (p === '/api/admin/dashboard' && method === 'GET') return adminDash(env, me, url, false);
+  if (p === '/api/admin/dashboard.csv' && method === 'GET') return adminDash(env, me, url, true);
+  if (p === '/api/admin/inquiries/status' && method === 'POST') return adminInquiryStatus(req, env, me);
   if (p === '/api/admin/books' && method === 'GET') return adminBooks(env, me);
   if (p === '/api/admin/books/status' && method === 'POST') return adminBookStatus(req, env, me);
   if (p === '/api/pay/order' && method === 'POST') return payOrder(req, env, me);
