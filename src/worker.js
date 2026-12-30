@@ -49,6 +49,8 @@ const SCHEMA = [
   'CREATE INDEX IF NOT EXISTS jobs_member ON jobs(member_id)',
   `CREATE TABLE IF NOT EXISTS job_log(id INTEGER PRIMARY KEY AUTOINCREMENT, job_id TEXT NOT NULL, text TEXT NOT NULL, by_staff INTEGER NOT NULL DEFAULT 0, at TEXT NOT NULL)`,
   'CREATE INDEX IF NOT EXISTS job_log_job ON job_log(job_id)',
+  `CREATE TABLE IF NOT EXISTS cancels(id TEXT PRIMARY KEY, order_id TEXT NOT NULL, job_id TEXT, book_id INTEGER, member_id INTEGER NOT NULL, title TEXT NOT NULL, amount INTEGER NOT NULL, reason TEXT, status TEXT NOT NULL, refund INTEGER NOT NULL DEFAULT 0, staff_note TEXT, created_at TEXT NOT NULL, decided_at TEXT)`,
+  'CREATE INDEX IF NOT EXISTS cancels_order ON cancels(order_id)',
   `CREATE TABLE IF NOT EXISTS rejoin_block(k TEXT PRIMARY KEY, until TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS extras(id TEXT PRIMARY KEY, src_order TEXT NOT NULL, item INTEGER NOT NULL DEFAULT -1, member_id INTEGER NOT NULL, kind TEXT NOT NULL, title TEXT NOT NULL, pages_from INTEGER NOT NULL, pages_to INTEGER NOT NULL, rows TEXT NOT NULL, supply INTEGER NOT NULL, vat INTEGER NOT NULL, amount INTEGER NOT NULL, note TEXT, status TEXT NOT NULL, pay_order TEXT, created_at TEXT NOT NULL, paid_at TEXT)`,
   'CREATE INDEX IF NOT EXISTS extras_member ON extras(member_id, status)',
@@ -75,6 +77,8 @@ async function ensureSchema(db) {
   // 2026-12-28: 회원 탈퇴 — 구글 재인증 시각, 탈퇴 처리 시각
   try { await db.prepare('ALTER TABLE sessions ADD COLUMN reauth_at INTEGER').run(); } catch (e) { /* duplicate column */ }
   try { await db.prepare('ALTER TABLE members ADD COLUMN withdrawn_at TEXT').run(); } catch (e) { /* duplicate column */ }
+  try { await db.prepare('ALTER TABLE jobs ADD COLUMN canceled INTEGER NOT NULL DEFAULT 0').run(); } catch (e) { /* duplicate column */ }
+  try { await db.prepare('ALTER TABLE books ADD COLUMN review_at INTEGER').run(); } catch (e) { /* duplicate column */ }
   ready = true;
 }
 
@@ -1342,7 +1346,9 @@ async function jobsOut(env, rows) {
     const fs = ((await env.DB.prepare("SELECT token, name, size, ref, created_at FROM uploads WHERE ref IN (?, ?) ORDER BY created_at").bind('job:' + j.id + ':m', 'job:' + j.id + ':s').all()).results) || [];
     const log = ((await env.DB.prepare('SELECT text, by_staff, at FROM job_log WHERE job_id = ? ORDER BY id DESC LIMIT 30').bind(j.id).all()).results) || [];
     let f0 = []; try { f0 = JSON.parse(j.files0); } catch (e) { }
-    out.push({ id: j.id, orderId: j.order_id, svc: j.svc, svcLabel: SVC[j.svc] || j.svc, title: j.title, pages: j.pages, step: j.step, stepLabel: JOB_STEPS[j.step - 1], note: j.note || '', createdAt: j.created_at, updatedAt: j.updated_at,
+    const cx = await env.DB.prepare('SELECT status, staff_note, refund FROM cancels WHERE job_id = ? ORDER BY created_at DESC LIMIT 1').bind(j.id).first();
+    let amt = 0; try { const o = await env.DB.prepare('SELECT * FROM pay_orders WHERE order_id = ?').bind(j.order_id).first(); let sp = {}; try { sp = JSON.parse(o.spec); } catch (e) { } amt = Math.min((itemTotals(o, sp).find(x => x.item === j.item) || { total: 0 }).total, o.amount - (o.canceled_amount || 0)); } catch (e) { }
+    out.push({ canceled: !!j.canceled, cancel: cx ? cx.status : '', cancelNote: cx && cx.staff_note || '', refund: cx ? cx.refund : 0, amount: amt, id: j.id, orderId: j.order_id, svc: j.svc, svcLabel: SVC[j.svc] || j.svc, title: j.title, pages: j.pages, step: j.step, stepLabel: JOB_STEPS[j.step - 1], note: j.note || '', createdAt: j.created_at, updatedAt: j.updated_at,
       member: j.m_name ? j.m_name + ' <' + j.m_email + '>' : undefined,
       mine: [...f0.filter((f, i) => f0.findIndex(g => g.token === f.token) === i).map(f => ({ ...f, at: j.created_at })), ...fs.filter(f => f.ref.endsWith(':m')).map(f => ({ token: f.token, name: f.name, size: f.size, at: new Date(f.created_at).toISOString() }))],
       staff: fs.filter(f => f.ref.endsWith(':s')).map(f => ({ token: f.token, name: f.name, size: f.size, at: new Date(f.created_at).toISOString() })),
@@ -1424,6 +1430,7 @@ async function adminJobAsk(req, env, me, id) {
 async function adminJobUpdate(req, env, me, id) {
   if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 바꿀 수 있습니다.');
   const j = await jobRow(env, me, id), b = await readBody(req);
+  if (j.canceled) throw new HttpError(409, '취소된 작업입니다.');
   const step = Math.round(+b.step), note = clean(b.note, 300);
   if (!(step >= 1 && step <= JOB_STEPS.length)) throw new HttpError(400, '진행 단계를 골라 주세요.');
   const now = nowIso(), changed = step !== j.step;
@@ -1433,6 +1440,118 @@ async function adminJobUpdate(req, env, me, id) {
   if (changed && b.notify !== false) await mailMember(env, j.member_id, '[셀더북] 『' + j.title + '』 진행 단계: ' + JOB_STEPS[step - 1], [
     (SVC[j.svc] || '작업') + ' 작업이 「' + JOB_STEPS[step - 1] + '」 단계로 넘어갔습니다.', ...(note ? ['', '편집팀 안내: ' + note] : []), '',
     '## 진행 단계', '· ' + JOB_STEPS.map((x, i) => i + 1 === step ? '[' + x + ']' : x).join(' → '), '', '편집 의뢰 내역에서 진행 상황과 파일을 확인하실 수 있습니다.'], '/#requests', { label: '진행 상황 보기' });
+  return json({ ok: true });
+}
+/* ---------- 결제 취소 (2026-12-30) ----------
+   접수 단계(편집·디자인은 '결제 완료', 출판은 편집팀이 기본 검토를 시작하기 전)에는 회원이 누르면 바로 토스 결제를 취소한다.
+   편집팀이 확인을 마치고 다음 단계로 넘긴 뒤에는 '취소 요청'으로 받아 편집팀이 약관 제13조·제14조에 따라 환불액을 정해 승인하거나 반려한다.
+   장바구니 주문은 품목별로 부분 취소한다. 가상계좌는 환불 계좌가 필요해 자동 취소하지 않고 편집팀이 상점관리자에서 처리한다 */
+function itemTotals(o, s) {
+  if (!Array.isArray(s.items)) return [{ item: -1, total: o.amount }];
+  const its = s.items;
+  const oldP = it => it.svc === 'cover' ? PAY_PRICE.opt.cover : Math.ceil(PAY_PRICE.opt[it.svc] * (+it.pages || 0) / PAY_PRICE.basePages / 1000) * 1000;
+  const newP = it => it.svc === 'cover' ? PAY_PRICE.opt.cover : optPrice(it.svc, +it.pages || 0);
+  let sup = its.map(it => +it.price || 0);
+  if (sup.some(x => !x)) {
+    const a = its.map(oldP), b = its.map(newP), sum = x => x.reduce((p, q) => p + q, 0);
+    sup = sum(a) === o.supply ? a : sum(b) === o.supply ? b : (() => { const t = sum(b) || 1; return b.map(x => Math.round(x * o.supply / t)); })();
+  }
+  return sup.map((x, i) => ({ item: i, total: x + Math.round(x * 0.1) }));
+}
+async function tossCancel(env, o, amount, reason) {
+  if (!o.payment_key) throw new HttpError(400, '결제 정보를 찾을 수 없어 취소하지 못했습니다. 대표전화 1800-9386으로 문의해 주세요.');
+  const balance = o.amount - (o.canceled_amount || 0);
+  const body = { cancelReason: (reason || '고객 요청').slice(0, 200) };
+  if (amount < balance) body.cancelAmount = amount;
+  const r = await fetch(TOSS_API + '/' + encodeURIComponent(o.payment_key) + '/cancel', { method: 'POST', headers: { Authorization: tossAuth(env), 'Content-Type': 'application/json', 'Idempotency-Key': 'cx-' + o.order_id + '-' + (o.canceled_amount || 0) + '-' + amount }, body: JSON.stringify(body) });
+  const t = await r.json().catch(() => ({}));
+  if (!r.ok) throw new HttpError(400, '결제를 취소하지 못했습니다: ' + (t.message || r.status) + ' 대표전화 1800-9386으로 문의해 주세요.');
+  await saveToss(env, o.order_id, t);
+  return t;
+}
+async function cancelTarget(env, me, b) {
+  if (b.job) {
+    const j = await jobRow(env, me, String(b.job));
+    const o = await env.DB.prepare('SELECT * FROM pay_orders WHERE order_id = ?').bind(j.order_id).first();
+    let s = {}; try { s = JSON.parse(o.spec); } catch (e) { }
+    const tot = (itemTotals(o, s).find(x => x.item === j.item) || { total: 0 }).total;
+    const others = await env.DB.prepare('SELECT COUNT(*) AS n FROM jobs WHERE order_id = ? AND id != ? AND canceled = 0').bind(j.order_id, j.id).first();
+    const balance = o.amount - (o.canceled_amount || 0);
+    return { type: 'job', j, o, title: (SVC[j.svc] || '작업') + ' · 『' + j.title + '』', amount: others.n ? Math.min(tot, balance) : balance, early: j.step === 1, done: j.step >= 5, canceled: !!j.canceled };
+  }
+  const bk = await env.DB.prepare('SELECT b.*' + CF_COLS + ' FROM books b WHERE b.id = ?').bind(+b.book || 0).first();
+  if (!bk || (bk.member_id !== me.id && !isAdmin(env, me.email))) throw new HttpError(404, '책을 찾을 수 없습니다.');
+  const o = await env.DB.prepare('SELECT * FROM pay_orders WHERE order_id = ?').bind(bk.pay_order_id).first();
+  return { type: 'book', bk, o, title: '출판 · 『' + bk.title + '』', amount: o.amount - (o.canceled_amount || 0), early: !bk.review_at && !bk.cf_count, done: bk.status === 'ON_SALE' || bk.status === 'STOPPED', canceled: bk.status === 'CANCELED' };
+}
+async function markCanceled(env, t, note) {
+  const now = nowIso();
+  if (t.type === 'job') {
+    await env.DB.prepare('UPDATE jobs SET canceled = 1, updated_at = ? WHERE id = ?').bind(now, t.j.id).run();
+    await env.DB.prepare('INSERT INTO job_log(job_id, text, by_staff, at) VALUES (?, ?, ?, ?)').bind(t.j.id, note, 1, now).run();
+  } else await env.DB.prepare("UPDATE books SET status = 'CANCELED', status_at = ? WHERE id = ?").bind(now, t.bk.id).run();
+}
+async function memberCancel(req, env, me) {
+  if (!me) throw new HttpError(401, '로그인이 필요합니다.');
+  const b = await readBody(req), t = await cancelTarget(env, me, b), reason = clean(b.reason, 500);
+  if (t.canceled) throw new HttpError(409, '이미 취소된 건입니다.');
+  if (t.done) throw new HttpError(400, t.type === 'job' ? '완료된 작업은 취소할 수 없습니다. 이용약관 제14조에 따라 최종 승인한 작업은 취소되지 않습니다.' : '판매가 시작된 책은 취소할 수 없습니다.');
+  if (!t.o || (t.o.status !== 'DONE' && t.o.status !== 'PARTIAL_CANCELED')) throw new HttpError(400, '결제 완료된 주문만 취소할 수 있습니다.');
+  const pend = await env.DB.prepare("SELECT id FROM cancels WHERE " + (t.type === 'job' ? 'job_id = ?' : 'book_id = ?') + " AND status = 'PENDING'").bind(t.type === 'job' ? t.j.id : t.bk.id).first();
+  if (pend) throw new HttpError(409, '이미 취소 요청을 보냈습니다. 편집팀이 검토한 뒤 메일로 알려 드립니다.');
+  const id = 'c' + hex(crypto.getRandomValues(new Uint8Array(8))), now = nowIso(), won = n => n.toLocaleString('ko-KR') + '원';
+  const vbank = /가상계좌/.test(t.o.method || '');
+  if (t.early && !vbank) {
+    await tossCancel(env, t.o, t.amount, '접수 단계 고객 취소');
+    await markCanceled(env, t, '접수 단계에서 결제를 취소했습니다(환불 ' + won(t.amount) + ')');
+    await env.DB.prepare("INSERT INTO cancels(id, order_id, job_id, book_id, member_id, title, amount, reason, status, refund, created_at, decided_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'DONE', ?, ?, ?)")
+      .bind(id, t.o.order_id, t.type === 'job' ? t.j.id : null, t.type === 'book' ? t.bk.id : null, t.o.member_id, t.title, t.amount, reason || null, t.amount, now, now).run();
+    await mailMember(env, t.o.member_id, '[셀더북] 결제가 취소되었습니다 · ' + t.title, ['접수 단계에서 요청하신 결제 취소가 완료되었습니다.', '', '· 취소한 신청: ' + t.title, '· 주문번호: ' + t.o.order_id, '· 환불 금액: ' + won(t.amount), '', '카드 결제는 카드사에 따라 영업일 기준 3~7일 안에 취소가 반영됩니다.'], t.type === 'job' ? '/#requests' : '/#progress', { label: '진행 상황 보기' });
+    await mailAdmins(env, '[셀더북] 접수 단계 결제 취소 · ' + t.title, ['회원이 접수 단계에서 결제를 취소했습니다(자동 환불 완료).', '', '신청: ' + t.title, '주문번호: ' + t.o.order_id, '환불: ' + won(t.amount), reason ? '사유: ' + reason : null]);
+    return json({ state: 'canceled', refund: t.amount });
+  }
+  if (!reason) throw new HttpError(400, '취소 요청 사유를 적어 주세요.');
+  await env.DB.prepare("INSERT INTO cancels(id, order_id, job_id, book_id, member_id, title, amount, reason, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', ?)")
+    .bind(id, t.o.order_id, t.type === 'job' ? t.j.id : null, t.type === 'book' ? t.bk.id : null, t.o.member_id, t.title, t.amount, reason, now).run();
+  if (t.type === 'job') await env.DB.prepare('INSERT INTO job_log(job_id, text, by_staff, at) VALUES (?, ?, 0, ?)').bind(t.j.id, '취소를 요청했습니다', now).run();
+  await mailMember(env, t.o.member_id, '[셀더북] 취소 요청을 받았습니다 · ' + t.title, ['편집팀이 작업 진행 정도를 확인한 뒤 승인 여부와 환불 금액을 메일로 알려 드립니다.', '', '· 신청: ' + t.title, '· 주문번호: ' + t.o.order_id, '· 요청 사유: ' + reason, '', t.type === 'job' ? '작업 착수 뒤 취소는 이용약관 제14조에 따라 이미 진행한 작업 분량을 공제하고 환불합니다.' : '제작 착수 뒤 인쇄 전 취소는 이용약관 제13조에 따라 검토·제작 준비 작업비 20,000원을 공제하고 환불합니다.'], t.type === 'job' ? '/#requests' : '/#progress', { hello: '{name}님, 취소 요청을 받았습니다.', label: '진행 상황 보기' });
+  await mailAdmins(env, '[셀더북 확인 필요] 취소 요청 · ' + t.title, ['회원이 취소를 요청했습니다. 관리자 대시보드의 취소 요청에서 승인하거나 반려해 주세요.', '', '신청: ' + t.title, '주문번호: ' + t.o.order_id, '환불 가능 최대액: ' + won(t.amount), '사유: ' + reason, vbank ? '가상계좌 결제라 승인 후 토스 상점관리자에서 직접 환불해야 합니다.' : null, '', SITE + '/#admin']);
+  return json({ state: 'requested' });
+}
+async function adminCancelDecide(req, env, me, id) {
+  if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 처리할 수 있습니다.');
+  const c = /^c[0-9a-f]{16}$/.test(id) ? await env.DB.prepare('SELECT * FROM cancels WHERE id = ?').bind(id).first() : null;
+  if (!c || c.status !== 'PENDING') throw new HttpError(409, '이미 처리한 요청입니다.');
+  const b = await readBody(req), note = clean(b.note, 500), now = nowIso(), won = n => n.toLocaleString('ko-KR') + '원';
+  const link = c.job_id ? '/#requests' : '/#progress';
+  if (b.action === 'reject') {
+    if (!note) throw new HttpError(400, '반려 사유를 적어 주세요. 회원에게 그대로 전달됩니다.');
+    await env.DB.prepare("UPDATE cancels SET status = 'REJECTED', staff_note = ?, decided_at = ? WHERE id = ?").bind(note, now, c.id).run();
+    if (c.job_id) await env.DB.prepare('INSERT INTO job_log(job_id, text, by_staff, at) VALUES (?, ?, 1, ?)').bind(c.job_id, '취소 요청을 반려했습니다', now).run();
+    await mailMember(env, c.member_id, '[셀더북] 취소 요청 검토 결과 · ' + c.title, ['요청하신 취소는 진행이 어렵다는 안내를 드립니다.', '', '· 신청: ' + c.title, '· 편집팀 안내: ' + note, '', '궁금한 점은 대표전화 1800-9386으로 문의해 주세요.'], link, { label: '진행 상황 보기' });
+    return json({ ok: true });
+  }
+  if (b.action !== 'approve') throw new HttpError(400, '처리 방법을 골라 주세요.');
+  const t = await cancelTarget(env, me, c.job_id ? { job: c.job_id } : { book: c.book_id });
+  const refund = Math.round(+b.refund);
+  if (!(refund >= 0 && refund <= t.amount)) throw new HttpError(400, '환불 금액은 0원에서 ' + won(t.amount) + ' 사이로 넣어 주세요.');
+  const vbank = /가상계좌/.test(t.o.method || '');
+  if (refund > 0 && !vbank) await tossCancel(env, t.o, refund, '취소 요청 승인');
+  await markCanceled(env, t, '취소 요청을 승인했습니다(환불 ' + won(refund) + ')');
+  await env.DB.prepare("UPDATE cancels SET status = 'DONE', refund = ?, staff_note = ?, decided_at = ? WHERE id = ?").bind(refund, note || null, now, c.id).run();
+  await mailMember(env, c.member_id, '[셀더북] 취소 요청이 승인되었습니다 · ' + c.title, ['요청하신 취소를 승인하고 환불을 진행했습니다.', '', '· 신청: ' + c.title, '· 결제 금액 중 환불 가능액: ' + won(t.amount), '· 환불 금액: ' + won(refund), ...(t.amount > refund ? ['· 공제 금액: ' + won(t.amount - refund) + (note ? ' (' + note + ')' : '')] : note ? ['· 편집팀 안내: ' + note] : []), '',
+    vbank ? '가상계좌 결제라 편집팀이 환불 계좌를 확인해 따로 연락드립니다.' : '카드 결제는 카드사에 따라 영업일 기준 3~7일 안에 취소가 반영됩니다.'], link, { label: '진행 상황 보기' });
+  return json({ ok: true, manual: vbank && refund > 0 });
+}
+async function adminBookReview(env, me, id) {
+  if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 처리할 수 있습니다.');
+  const bk = await env.DB.prepare('SELECT * FROM books WHERE id = ?').bind(+id).first();
+  if (!bk) throw new HttpError(404, '책을 찾을 수 없습니다.');
+  if (bk.status === 'CANCELED') throw new HttpError(409, '취소된 책입니다.');
+  if (!bk.review_at) {
+    await env.DB.prepare('UPDATE books SET review_at = ? WHERE id = ?').bind(Date.now(), bk.id).run();
+    await mailMember(env, bk.member_id, '[셀더북] 『' + bk.title + '』 기본 검토를 시작했습니다', ['결제와 원고 확인을 마치고 에디터가 기본 검토를 시작했습니다.', '', '## 진행 단계', '· 결제 → [기본 검토] → 파일 컨펌 → 인쇄 → 판매 시작', '', '표지·본문 컨펌 파일이 준비되면 다시 알려 드립니다.'], '/#progress', { label: '진행 상황 보기' });
+  }
   return json({ ok: true });
 }
 /* ---------- 추가 결제 (2026-12-30) ----------
@@ -1572,7 +1691,7 @@ async function cartOrder(env, me, s) {
     const q = serviceQuote({ svc: it.svc, pages: it.pages });
     rows.push([q.rows[0][0] + ' · ' + title, q.supply]);
     const files = await claimUploads(env, it.files, 'order:' + orderId);
-    list.push({ svc: it.svc, title, pages: it.svc === 'cover' ? 0 : Math.round(+it.pages), due: clean(it.due, 20), msg: clean(it.msg, 1000), files });
+    list.push({ svc: it.svc, title, pages: it.svc === 'cover' ? 0 : Math.round(+it.pages), price: q.supply, due: clean(it.due, 20), msg: clean(it.msg, 1000), files });
   }
   const supply = rows.reduce((a, r) => a + r[1], 0), vat = Math.round(supply * 0.1), amount = supply + vat;
   const orderName = ('셀더북 ' + SVC[list[0].svc] + (list.length > 1 ? ' 외 ' + (list.length - 1) + '건' : '') + ' · ' + list[0].title).slice(0, 100);
@@ -1726,8 +1845,8 @@ async function syncBooks(env) {
       .bind(o.order_id, o.member_id, clean(s.title, 80) || '제목 없음', clean(s.author, 40) || '', price, pages, SIZE_NAMES[s.size] || 'A5', color, Math.max(0, Math.min(5, +s.tpl || 0)), s.own === false ? 0 : 1, 'MAKING', nowIso()).run();
   }
 }
-const bookOut = b => ({ id: b.id, created: b.created_at, title: b.title, author: b.author, price: b.price, pages: b.pages, size: b.size, color: b.color, tpl: b.tpl, own: !!b.own, status: b.status, locked: !!b.locked_at, cfPending: b.cf_pending || 0, cfCount: b.cf_count || 0 });
-const CF_COLS = ", (SELECT COUNT(*) FROM confirms c WHERE c.book_id = b.id AND c.status = 'PENDING') AS cf_pending, (SELECT COUNT(*) FROM confirms c WHERE c.book_id = b.id) AS cf_count";
+const bookOut = b => ({ id: b.id, created: b.created_at, title: b.title, author: b.author, price: b.price, pages: b.pages, size: b.size, color: b.color, tpl: b.tpl, own: !!b.own, status: b.status, locked: !!b.locked_at, cfPending: b.cf_pending || 0, cfCount: b.cf_count || 0, reviewAt: b.review_at || 0, orderId: b.pay_order_id, cancel: b.cx_status || '', cancelNote: b.cx_note || '', refund: b.cx_refund || 0, payLeft: b.pay_left || 0 });
+const CF_COLS = ", (SELECT COUNT(*) FROM confirms c WHERE c.book_id = b.id AND c.status = 'PENDING') AS cf_pending, (SELECT COUNT(*) FROM confirms c WHERE c.book_id = b.id) AS cf_count, (SELECT status FROM cancels x WHERE x.book_id = b.id ORDER BY created_at DESC LIMIT 1) AS cx_status, (SELECT staff_note FROM cancels x WHERE x.book_id = b.id ORDER BY created_at DESC LIMIT 1) AS cx_note, (SELECT refund FROM cancels x WHERE x.book_id = b.id ORDER BY created_at DESC LIMIT 1) AS cx_refund, (SELECT amount - canceled_amount FROM pay_orders p WHERE p.order_id = b.pay_order_id) AS pay_left";
 async function myBooks(env, me) {
   if (!me) throw new HttpError(401, '로그인이 필요합니다.');
   await syncBooks(env);
@@ -1826,12 +1945,12 @@ async function adminDash(env, me, url, csv) {
   const ids = orders.filter(o => o.kind === 'service' || o.kind === 'publish').map(o => o.orderId).slice(0, 300);
   if (ids.length) {
     const ph = ids.map(() => '?').join(',');
-    const js = ((await env.DB.prepare(`SELECT id, order_id, item, svc, title, step, (SELECT COUNT(*) FROM uploads u WHERE u.ref = 'job:' || jobs.id || ':m') + (CASE WHEN files0 = '[]' THEN 0 ELSE 1 END) AS mf FROM jobs WHERE order_id IN (${ph}) ORDER BY item`).bind(...ids).all()).results) || [];
-    const bk = ((await env.DB.prepare(`SELECT b.pay_order_id, b.status, b.locked_at, (SELECT COUNT(*) FROM confirms c WHERE c.book_id = b.id AND c.status = 'PENDING') AS pend, (SELECT COUNT(*) FROM confirms c WHERE c.book_id = b.id) AS cnt FROM books b WHERE b.pay_order_id IN (${ph})`).bind(...ids).all()).results) || [];
+    const js = ((await env.DB.prepare(`SELECT id, order_id, item, svc, title, step, canceled, (SELECT status FROM cancels x WHERE x.job_id = jobs.id ORDER BY created_at DESC LIMIT 1) AS cx, (SELECT COUNT(*) FROM uploads u WHERE u.ref = 'job:' || jobs.id || ':m') + (CASE WHEN files0 = '[]' THEN 0 ELSE 1 END) AS mf FROM jobs WHERE order_id IN (${ph}) ORDER BY item`).bind(...ids).all()).results) || [];
+    const bk = ((await env.DB.prepare(`SELECT b.id, b.pay_order_id, b.status, b.locked_at, b.review_at, (SELECT status FROM cancels x WHERE x.book_id = b.id ORDER BY created_at DESC LIMIT 1) AS cx, (SELECT COUNT(*) FROM confirms c WHERE c.book_id = b.id AND c.status = 'PENDING') AS pend, (SELECT COUNT(*) FROM confirms c WHERE c.book_id = b.id) AS cnt FROM books b WHERE b.pay_order_id IN (${ph})`).bind(...ids).all()).results) || [];
     const PST = ['결제', '기본 검토', '파일 컨펌', '인쇄', '판매 시작'];
     for (const o of orders) {
-      if (o.kind === 'service') o.jobs = js.filter(j => j.order_id === o.orderId).map(j => ({ id: j.id, svc: SVC[j.svc] || j.svc, title: j.title, step: j.step, stepLabel: JOB_STEPS[j.step - 1], hasFile: j.mf > 0 }));
-      if (o.kind === 'publish') { const b = bk.find(x => x.pay_order_id === o.orderId); if (b) { const st = b.status === 'ON_SALE' || b.status === 'STOPPED' ? 5 : b.locked_at ? 4 : b.pend || b.cnt ? 3 : 2; o.pub = { step: st, stepLabel: PST[st - 1], detail: b.status === 'STOPPED' ? '판매 중지' : b.pend ? '저자 컨펌 대기' : b.cnt && !b.locked_at ? '수정 반영 중' : '' }; } }
+      if (o.kind === 'service') o.jobs = js.filter(j => j.order_id === o.orderId).map(j => ({ id: j.id, svc: SVC[j.svc] || j.svc, title: j.title, step: j.step, stepLabel: JOB_STEPS[j.step - 1], hasFile: j.mf > 0, canceled: !!j.canceled, cancel: j.cx || '' }));
+      if (o.kind === 'publish') { const b = bk.find(x => x.pay_order_id === o.orderId); if (b) { const st = b.status === 'ON_SALE' || b.status === 'STOPPED' ? 5 : b.locked_at ? 4 : b.pend || b.cnt ? 3 : b.review_at ? 2 : 1; o.pub = { bookId: b.id, step: st, stepLabel: st === 1 ? '접수' : PST[st - 1], canceled: b.status === 'CANCELED', cancel: b.cx || '', detail: b.status === 'STOPPED' ? '판매 중지' : b.pend ? '저자 컨펌 대기' : b.cnt && !b.locked_at ? '수정 반영 중' : '' }; } }
     }
   }
   if (csv) {
@@ -1858,6 +1977,7 @@ async function adminDash(env, me, url, csv) {
   const inqOpen = await env.DB.prepare("SELECT COUNT(*) AS n FROM inquiries WHERE status = '접수'").first();
   return json({ from, to, kind, status: stq, period, today: todayS, month: monthS, waiting: { count: wait.n || 0, amount: wait.amt || 0 }, canceled: { count: canc.n || 0, amount: canc.amt || 0 },
     byKind, members: { total: mem.total || 0, today: mem.today || 0, month: mem.month || 0, period: mem.period || 0 }, inquiries: { open: inqOpen.n || 0, list: inq }, orders,
+    cancels: (((await env.DB.prepare("SELECT c.*, m.name AS m_name, m.email AS m_email, o.method FROM cancels c LEFT JOIN members m ON m.id = c.member_id LEFT JOIN pay_orders o ON o.order_id = c.order_id ORDER BY CASE c.status WHEN 'PENDING' THEN 0 ELSE 1 END, c.created_at DESC LIMIT 30").all()).results) || []).map(c => ({ id: c.id, orderId: c.order_id, title: c.title, member: (c.m_name || '') + (c.m_email ? ' <' + c.m_email + '>' : ''), amount: c.amount, reason: c.reason || '', status: c.status, refund: c.refund, note: c.staff_note || '', createdAt: c.created_at, decidedAt: c.decided_at || '', vbank: /가상계좌/.test(c.method || '') })),
     extras: (((await env.DB.prepare("SELECT x.*, m.name AS m_name FROM extras x LEFT JOIN members m ON m.id = x.member_id ORDER BY CASE x.status WHEN 'PENDING' THEN 0 ELSE 1 END, x.created_at DESC LIMIT 30").all()).results) || []).map(x => ({ ...extraOut(x), item: x.item, member: x.m_name || '' })) });
 }
 async function adminInquiryStatus(req, env, me) {
@@ -1989,6 +2109,9 @@ async function handleApi(req, env, url) {
   if (p === '/api/admin/extra' && method === 'POST') return adminExtra(req, env, me);
   if (p === '/api/admin/extra/cancel' && method === 'POST') return adminExtraCancel(req, env, me);
   if (p === '/api/extras' && method === 'GET') return myExtras(env, me);
+  if (p === '/api/cancel' && method === 'POST') return memberCancel(req, env, me);
+  { const cm = /^\/api\/admin\/cancels\/(c[0-9a-f]{16})$/.exec(p); if (cm && method === 'POST') return adminCancelDecide(req, env, me, cm[1]); }
+  { const bm = /^\/api\/admin\/books\/(\d+)\/review$/.exec(p); if (bm && method === 'POST') return adminBookReview(env, me, bm[1]); }
   if (p === '/api/jobs' && method === 'GET') return myJobs(env, me);
   if (p === '/api/admin/jobs' && method === 'GET') return adminJobs(env, me, url);
   { const jm = /^\/api\/jobs\/(j[0-9a-f]{16})\/files$/.exec(p); if (jm && method === 'POST') return jobAttach(req, env, me, jm[1]); }
