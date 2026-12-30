@@ -1317,13 +1317,23 @@ async function syncJobs(env, memberId) {
   for (const o of rows) {
     let s = {}; try { s = JSON.parse(o.spec); } catch (e) { }
     const its = Array.isArray(s.items) ? s.items.map((it, i) => [i, it]) : [[-1, s]];
+    const allF = its.flatMap(([, it]) => it.files || []);
     const at = o.approved_at || o.created_at;
     for (const [i, it] of its) {
       const id = 'j' + hex(crypto.getRandomValues(new Uint8Array(8)));
       const r = await env.DB.prepare('INSERT OR IGNORE INTO jobs(id, order_id, item, member_id, svc, title, pages, files0, step, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)')
-        .bind(id, o.order_id, i, o.member_id, SVC[it.svc] ? it.svc : 'edit', clean(it.title || s.title || '', 80) || '제목 없음', Math.round(+it.pages) || 0, JSON.stringify((it.files || []).map(f => ({ token: f.token, name: f.name, size: f.size }))), at, at).run();
+        .bind(id, o.order_id, i, o.member_id, SVC[it.svc] ? it.svc : 'edit', clean(it.title || s.title || '', 80) || '제목 없음', Math.round(+it.pages) || 0, JSON.stringify(((it.files && it.files.length) ? it.files : allF).map(f => ({ token: f.token, name: f.name, size: f.size }))), at, at).run();
       if (r.meta.changes) await env.DB.prepare('INSERT INTO job_log(job_id, text, by_staff, at) VALUES (?, ?, 0, ?)').bind(id, '결제 완료, 의뢰 접수', at).run();
     }
+  }
+}
+// 장바구니 주문에서 원고를 한 품목에만 붙였으면, 같은 주문의 다른 작업에도 그 원고를 보여 준다
+async function fillJobFiles(env) {
+  const r = ((await env.DB.prepare("SELECT j.id, o.spec FROM jobs j JOIN pay_orders o ON o.order_id = j.order_id WHERE j.files0 = '[]' AND o.spec LIKE '%\"token\"%' LIMIT 100").all()).results) || [];
+  for (const x of r) {
+    let s = {}; try { s = JSON.parse(x.spec); } catch (e) { }
+    const f = (Array.isArray(s.items) ? s.items.flatMap(it => it.files || []) : (s.files || [])).map(f => ({ token: f.token, name: f.name, size: f.size }));
+    if (f.length) await env.DB.prepare("UPDATE jobs SET files0 = ? WHERE id = ? AND files0 = '[]'").bind(JSON.stringify(f), x.id).run();
   }
 }
 async function jobsOut(env, rows) {
@@ -1342,7 +1352,7 @@ async function jobsOut(env, rows) {
 }
 async function myJobs(env, me) {
   if (!me) throw new HttpError(401, '로그인이 필요합니다.');
-  await syncJobs(env, me.id);
+  await syncJobs(env, me.id); await fillJobFiles(env);
   const rows = ((await env.DB.prepare('SELECT * FROM jobs WHERE member_id = ? ORDER BY created_at DESC LIMIT 50').bind(me.id).all()).results) || [];
   return json({ steps: JOB_STEPS, jobs: await jobsOut(env, rows) });
 }
@@ -1395,10 +1405,21 @@ async function jobFile(env, me, token) {
 }
 async function adminJobs(env, me, url) {
   if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 볼 수 있습니다.');
-  await syncJobs(env, null);
+  await syncJobs(env, null); await fillJobFiles(env);
   const all = url.searchParams.get('all') === '1';
   const rows = ((await env.DB.prepare('SELECT j.*, m.name AS m_name, m.email AS m_email FROM jobs j LEFT JOIN members m ON m.id = j.member_id' + (all ? '' : ' WHERE j.step < 5') + ' ORDER BY j.step ASC, j.updated_at DESC LIMIT 100').all()).results) || [];
   return json({ steps: JOB_STEPS, jobs: await jobsOut(env, rows) });
+}
+async function adminJobAsk(req, env, me, id) {
+  if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 요청할 수 있습니다.');
+  const j = await jobRow(env, me, id), b = await readBody(req), msg = clean(b.msg, 500);
+  const now = nowIso();
+  await env.DB.prepare('INSERT INTO job_log(job_id, text, by_staff, at) VALUES (?, ?, 1, ?)').bind(j.id, '편집팀이 원고 파일을 요청했습니다', now).run();
+  await env.DB.prepare("UPDATE jobs SET note = ?, updated_at = ? WHERE id = ?").bind('작업에 필요한 원고 파일을 아래 [파일 추가로 보내기]로 보내 주세요. 파일이 확인되면 작업을 시작합니다.', now, j.id).run();
+  await mailMember(env, j.member_id, '[셀더북] 『' + j.title + '』 원고 파일을 보내 주세요', [
+    (SVC[j.svc] || '작업') + ' 의뢰가 접수되었지만 작업에 필요한 원고 파일이 아직 도착하지 않았습니다.', ...(msg ? ['', '편집팀 안내: ' + msg] : []), '',
+    '로그인한 뒤 편집 의뢰 내역에서 [파일 추가로 보내기]로 원고를 올려 주세요. 파일이 확인되면 작업을 시작하고 다시 알려 드립니다.', '파일은 하나에 50MB까지, 여러 개라면 ZIP으로 묶어 보내셔도 됩니다.'], '/#requests', { label: '원고 보내기' });
+  return json({ ok: true });
 }
 async function adminJobUpdate(req, env, me, id) {
   if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 바꿀 수 있습니다.');
@@ -1800,6 +1821,19 @@ async function adminDash(env, me, url, csv) {
       xable: (r.status === 'DONE' || r.status === 'PARTIAL_CANCELED') && (r.kind === 'publish' || r.kind === 'service'),
       xitems: r.kind === 'publish' ? [{ i: -1, label: '출판 · ' + s.pages + '쪽', pages: +s.pages }] : r.kind === 'service' ? (Array.isArray(s.items) ? s.items.map((it, i) => ({ i, label: (SVC[it.svc] || it.svc) + ' · ' + it.title + (it.pages ? ' · ' + it.pages + '쪽' : ''), pages: +it.pages || 0, cover: it.svc === 'cover' })) : [{ i: -1, label: (SVC[s.svc] || s.svc) + (s.pages ? ' · ' + s.pages + '쪽' : ''), pages: +s.pages || 0, cover: s.svc === 'cover' }]) : [] };
   });
+  // 진행 단계: 편집·디자인은 작업(job)별 단계, 출판은 책의 컨펌·인쇄 상태
+  await syncJobs(env, null); await fillJobFiles(env);
+  const ids = orders.filter(o => o.kind === 'service' || o.kind === 'publish').map(o => o.orderId).slice(0, 300);
+  if (ids.length) {
+    const ph = ids.map(() => '?').join(',');
+    const js = ((await env.DB.prepare(`SELECT id, order_id, item, svc, title, step, (SELECT COUNT(*) FROM uploads u WHERE u.ref = 'job:' || jobs.id || ':m') + (CASE WHEN files0 = '[]' THEN 0 ELSE 1 END) AS mf FROM jobs WHERE order_id IN (${ph}) ORDER BY item`).bind(...ids).all()).results) || [];
+    const bk = ((await env.DB.prepare(`SELECT b.pay_order_id, b.status, b.locked_at, (SELECT COUNT(*) FROM confirms c WHERE c.book_id = b.id AND c.status = 'PENDING') AS pend, (SELECT COUNT(*) FROM confirms c WHERE c.book_id = b.id) AS cnt FROM books b WHERE b.pay_order_id IN (${ph})`).bind(...ids).all()).results) || [];
+    const PST = ['결제', '기본 검토', '파일 컨펌', '인쇄', '판매 시작'];
+    for (const o of orders) {
+      if (o.kind === 'service') o.jobs = js.filter(j => j.order_id === o.orderId).map(j => ({ id: j.id, svc: SVC[j.svc] || j.svc, title: j.title, step: j.step, stepLabel: JOB_STEPS[j.step - 1], hasFile: j.mf > 0 }));
+      if (o.kind === 'publish') { const b = bk.find(x => x.pay_order_id === o.orderId); if (b) { const st = b.status === 'ON_SALE' || b.status === 'STOPPED' ? 5 : b.locked_at ? 4 : b.pend || b.cnt ? 3 : 2; o.pub = { step: st, stepLabel: PST[st - 1], detail: b.status === 'STOPPED' ? '판매 중지' : b.pend ? '저자 컨펌 대기' : b.cnt && !b.locked_at ? '수정 반영 중' : '' }; } }
+    }
+  }
   if (csv) {
     const esc = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
     const head = ['주문일시(KST)', '주문번호', '종류', '주문명', '주문자', '공급가', '부가세', '결제금액', '환불금액', '순매출', '상태', '결제수단'];
@@ -1959,6 +1993,7 @@ async function handleApi(req, env, url) {
   if (p === '/api/admin/jobs' && method === 'GET') return adminJobs(env, me, url);
   { const jm = /^\/api\/jobs\/(j[0-9a-f]{16})\/files$/.exec(p); if (jm && method === 'POST') return jobAttach(req, env, me, jm[1]); }
   { const jm = /^\/api\/admin\/jobs\/(j[0-9a-f]{16})$/.exec(p); if (jm && method === 'POST') return adminJobUpdate(req, env, me, jm[1]); }
+  { const jm = /^\/api\/admin\/jobs\/(j[0-9a-f]{16})\/ask$/.exec(p); if (jm && method === 'POST') return adminJobAsk(req, env, me, jm[1]); }
   { const jm = /^\/api\/jobs\/file\/(u[0-9a-f]{24})$/.exec(p); if (jm && method === 'GET') return jobFile(env, me, jm[1]); }
   if (p === '/api/admin/books' && method === 'GET') return adminBooks(env, me);
   if (p === '/api/admin/books/status' && method === 'POST') return adminBookStatus(req, env, me);
