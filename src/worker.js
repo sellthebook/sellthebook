@@ -1438,6 +1438,12 @@ async function adminJobUpdate(req, env, me, id) {
   if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 바꿀 수 있습니다.');
   const j = await jobRow(env, me, id), b = await readBody(req);
   if (j.canceled) throw new HttpError(409, '취소된 작업입니다.');
+  // 처음 상태로 되돌리기(심사·점검용): 편집팀이 남긴 단계 기록과 안내를 지우고 '결제 완료'로 돌린다. 메일은 보내지 않는다
+  if (b.reset === true) {
+    await env.DB.prepare('DELETE FROM job_log WHERE job_id = ? AND by_staff = 1').bind(j.id).run();
+    await env.DB.prepare('UPDATE jobs SET step = 1, note = NULL, updated_at = ? WHERE id = ?').bind(nowIso(), j.id).run();
+    return json({ ok: true, reset: true });
+  }
   const step = Math.round(+b.step), note = clean(b.note, 300);
   if (!(step >= 1 && step <= JOB_STEPS.length)) throw new HttpError(400, '진행 단계를 골라 주세요.');
   const now = nowIso(), changed = step !== j.step;
