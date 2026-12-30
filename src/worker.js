@@ -44,6 +44,7 @@ const SCHEMA = [
   // 2026-12-30 원고·자료 첨부: 편집·디자인 신청, 기관 견적 문의에 붙인 파일(R2 uploads/<token>). ref가 비어 있는 채 3일이 지나면 크론이 지운다
   `CREATE TABLE IF NOT EXISTS uploads(token TEXT PRIMARY KEY, name TEXT NOT NULL, size INTEGER NOT NULL, type TEXT NOT NULL, member_id INTEGER, ip TEXT NOT NULL DEFAULT '', ref TEXT, created_at INTEGER NOT NULL)`,
   // 2026-12-30 네이버·카카오(다음)·페이스북 로그인: 소셜 계정 고유번호 ↔ 회원
+  `CREATE TABLE IF NOT EXISTS rejoin_block(k TEXT PRIMARY KEY, until TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS extras(id TEXT PRIMARY KEY, src_order TEXT NOT NULL, item INTEGER NOT NULL DEFAULT -1, member_id INTEGER NOT NULL, kind TEXT NOT NULL, title TEXT NOT NULL, pages_from INTEGER NOT NULL, pages_to INTEGER NOT NULL, rows TEXT NOT NULL, supply INTEGER NOT NULL, vat INTEGER NOT NULL, amount INTEGER NOT NULL, note TEXT, status TEXT NOT NULL, pay_order TEXT, created_at TEXT NOT NULL, paid_at TEXT)`,
   'CREATE INDEX IF NOT EXISTS extras_member ON extras(member_id, status)',
   'CREATE INDEX IF NOT EXISTS extras_src ON extras(src_order)',
@@ -148,6 +149,7 @@ async function signup(req, env) {
   if (b.agree !== true) throw new HttpError(400, '필수 약관에 동의해 주세요.');
   const exists = await env.DB.prepare('SELECT id FROM members WHERE email = ?').bind(email).first();
   if (exists) throw new HttpError(409, '이미 가입된 이메일입니다. 로그인해 주세요.');
+  await rejoinCheck(env, email);
   // 이메일 인증: 인증번호 확인 때 받은 일회용 토큰이 있어야 가입된다
   const vt = String(b.vtoken || '');
   const ver = /^[a-f0-9]{64}$/.test(vt) ? await env.DB.prepare('SELECT email FROM email_codes WHERE email = ? AND vtoken_hash = ? AND verified_until > ?').bind(email, await sha256(vt), Date.now()).first() : null;
@@ -158,6 +160,7 @@ async function signup(req, env) {
     .bind(email, name, hash, salt, b.marketing === true ? 1 : 0, t, t).run();
   const id = r.meta.last_row_id;
   await env.DB.prepare('DELETE FROM email_codes WHERE email = ?').bind(email).run();
+  await mailWelcome(env, id);
   return json({ member: memberOut(env, { name, email }) }, 200, { 'set-cookie': await startSession(env, id) });
 }
 async function login(req, env) {
@@ -332,13 +335,17 @@ async function googleComplete(req, env) {
     m = await env.DB.prepare('SELECT id, name, email FROM members WHERE google_sub = ? OR email = ?').bind(r.sub, r.email).first();
     if (m) await env.DB.prepare('UPDATE members SET google_sub = ? WHERE id = ?').bind(r.sub, m.id).run();
   }
+  let fresh = false;
   if (!m) {
+    await rejoinCheck(env, r.email);
+    fresh = true;
     const now = nowIso();
     const ins = await env.DB.prepare("INSERT INTO members(email, name, pw_hash, pw_salt, marketing, agreed_at, created_at, google_sub) VALUES (?, ?, '', '', ?, ?, ?, ?)")
       .bind(r.email, name, b.marketing === true ? 1 : 0, now, now, pv ? null : r.sub).run();
     m = { id: ins.meta.last_row_id, name, email: r.email };
   }
   if (pv) await env.DB.prepare('INSERT OR IGNORE INTO social_links(provider, sub, member_id, created_at) VALUES (?, ?, ?, ?)').bind(pv, psub, m.id, nowIso()).run();
+  if (fresh) await mailWelcome(env, m.id);
   return json({ member: memberOut(env, m) }, 200, { 'set-cookie': await startSession(env, m.id) });
 }
 
@@ -381,7 +388,13 @@ async function finishWithdraw(env, id) {
   const m = await env.DB.prepare('SELECT id, name, email, created_at FROM members WHERE id = ? AND withdrawn_at IS NULL').bind(id).first();
   if (!m) return false;
   const now = nowIso(), keep = new Date(Date.now() + 5 * 365.25 * 864e5).toISOString();
-  await mailMember(env, id, '[셀더북] 회원 탈퇴가 완료되었습니다', ['셀더북 회원 탈퇴가 완료되었습니다. 그동안 이용해 주셔서 감사합니다.', '', '회원 정보와 작성 중인 원고, 내 서점, 게시글은 삭제했습니다.', '결제·공급 기록과 인세 지급 장부는 관계 법령에 따라 5년 동안 따로 보관한 뒤 파기합니다.', '', '같은 이메일로 언제든 다시 가입하실 수 있습니다.'], null);
+  const socs = ((await env.DB.prepare('SELECT provider FROM social_links WHERE member_id = ?').bind(id).all()).results || []).map(r => ({ naver: '네이버', kakao: '카카오', facebook: 'Facebook' }[r.provider])).filter(Boolean);
+  const gl = await env.DB.prepare('SELECT google_sub FROM members WHERE id = ?').bind(id).first(); if (gl && gl.google_sub) socs.push('Google');
+  await mailMember(env, id, '[셀더북] 회원 탈퇴가 완료되었습니다', [
+    '## 삭제한 정보', '· 회원 정보(이름·이메일·로그인 정보)', '· 작성 중인 책과 원고 파일, 내 서점, 문의 게시글',
+    '## 따로 보관하는 정보', '· 결제·공급·계약 기록 5년, 소비자 불만·분쟁 처리 기록 3년, 인세 지급 장부 5년', '· 관계 법령에 따라 회원 정보와 분리해 보관한 뒤 파기합니다.',
+    ...(socs.length ? ['## 연결된 소셜 계정', '· ' + socs.join('·') + ' 연결도 해제했습니다.'] : []),
+    '', '같은 이메일로는 탈퇴일로부터 ' + REJOIN_DAYS + '일이 지난 뒤 다시 가입하실 수 있습니다.'], null, { hello: '{name}님, 셀더북 회원 탈퇴가 완료되었습니다. 그동안 이용해 주셔서 감사합니다.' });
   // 작성 중인 원고 파일(R2)
   if (env.FILES) try {
     let cur; do { const l = await env.FILES.list({ prefix: 'drafts/' + id + '/', cursor: cur }); const keys = l.objects.map(o => o.key); if (keys.length) await env.FILES.delete(keys); cur = l.truncated ? l.cursor : null; } while (cur);
@@ -404,6 +417,7 @@ async function finishWithdraw(env, id) {
     ['DELETE FROM sessions WHERE member_id = ?', id],
     ["UPDATE members SET email = ?, name = '탈퇴회원', pw_hash = '', pw_salt = '', google_sub = NULL, marketing = 0, withdrawn_at = ? WHERE id = ?", 'withdrawn-' + id + '@deleted.invalid', now, id],
     ["INSERT INTO withdrawals(member_id, status, requested_at, done_at) VALUES (?, 'DONE', ?, ?) ON CONFLICT(member_id) DO UPDATE SET status = 'DONE', done_at = excluded.done_at", id, now, now],
+    ['INSERT OR REPLACE INTO rejoin_block(k, until) VALUES (?, ?)', await rejoinKey(m.email), new Date(Date.now() + REJOIN_DAYS * 864e5).toISOString()],
   ];
   await env.DB.batch(st.map(([sql, ...a]) => env.DB.prepare(sql).bind(...a)));
   return true;
@@ -427,7 +441,7 @@ async function withdraw(req, env, me) {
     await env.DB.prepare("INSERT INTO withdrawals(member_id, status, reason, blockers, requested_at) VALUES (?, 'WAITING', ?, ?, ?) ON CONFLICT(member_id) DO UPDATE SET status = 'WAITING', reason = excluded.reason, blockers = excluded.blockers, requested_at = excluded.requested_at, done_at = NULL")
       .bind(me.id, reason, JSON.stringify(blockers), nowIso()).run();
     await mailAdmins(env, '[셀더북] 회원 탈퇴 요청 · ' + m.name, ['회원 탈퇴 요청이 들어왔습니다. 진행 중인 건을 마무리한 뒤 사이트 회원 정보 화면의 탈퇴 요청 목록에서 완료 처리해 주세요.', '', '회원: ' + m.name + ' <' + m.email + '>', '진행 중인 건: ' + blockers.join(' / '), reason ? '사유: ' + reason : null, '', SITE + '/#account']);
-    await mailMember(env, me.id, '[셀더북] 회원 탈퇴 요청을 받았습니다', ['회원 탈퇴 요청을 받았습니다.', '아래 진행 중인 건이 있어, 처리를 마친 뒤 탈퇴를 완료하고 메일로 알려 드립니다.', '', ...blockers.map(x => '- ' + x), '', '마음이 바뀌시면 회원 정보 화면에서 요청을 취소할 수 있습니다.'], '/#account');
+    await mailMember(env, me.id, '[셀더북] 회원 탈퇴 요청을 확인했습니다', ['아래 진행 중인 건을 마무리한 뒤 탈퇴를 완료하고 다시 메일로 알려 드리겠습니다.', '', ...blockers.map(x => '· ' + x), '', '마음이 바뀌시면 회원 정보 화면에서 요청을 취소하실 수 있습니다.'], '/#account', { hello: '{name}님, 회원 탈퇴 요청을 확인했습니다.', label: '회원 정보 보기' });
     return json({ state: 'waiting', blockers });
   }
   await finishWithdraw(env, me.id);
@@ -559,6 +573,7 @@ async function emailCode(req, env) {
   const email = clean(b.email, 120).toLowerCase();
   if (!MAILRE.test(email)) throw new HttpError(400, '이메일 형식을 확인해 주세요.');
   if (await env.DB.prepare('SELECT id FROM members WHERE email = ?').bind(email).first()) throw new HttpError(409, '이미 가입된 이메일입니다. 로그인해 주세요.');
+  await rejoinCheck(env, email);
   const now = Date.now(), row = await env.DB.prepare('SELECT sent_at, sends, window_at FROM email_codes WHERE email = ?').bind(email).first();
   if (row && now - row.sent_at < CODE_GAP * 1000) throw new HttpError(429, `인증번호는 ${Math.ceil((CODE_GAP * 1000 - (now - row.sent_at)) / 1000)}초 뒤에 다시 받을 수 있습니다.`);
   const inWin = row && now - row.window_at < 3600e3;
@@ -762,13 +777,60 @@ async function cfRow(env, me, id) {
   if (!c || (c.member_id !== me.id && !isAdmin(env, me.email))) throw new HttpError(404, '컨펌 파일을 찾을 수 없습니다.');
   return c;
 }
-async function mailMember(env, memberId, subject, lines, link) {
+// 회원 메일: 글 메일(text)과 디자인 메일(html)을 함께 보낸다. '## 제목' 줄은 소제목, '· '로 시작하는 줄은 목록으로 그린다.
+// opt.hello: 첫 인사('{name}'이 회원 이름으로 바뀜, 없으면 기본 인사), opt.label: 버튼 문구
+const mEsc = t => String(t).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+function mailHtml(hello, lines, url, label) {
+  const F = "font-family:'Apple SD Gothic Neo','Malgun Gothic',sans-serif;";
+  let body = '', list = [];
+  const flush = () => { if (list.length) { body += '<ul style="margin:0 0 16px;padding-left:18px;color:#333">' + list.map(x => '<li style="margin:0 0 6px">' + x + '</li>').join('') + '</ul>'; list = []; } };
+  for (const l of lines) {
+    if (l.startsWith('· ')) { list.push(mEsc(l.slice(2)).replace(/(https:\/\/\S+)/g, '<a href="$1" style="color:#017cb7">$1</a>')); continue; }
+    flush();
+    if (!l) continue;
+    if (l.startsWith('## ')) body += '<h3 style="margin:24px 0 10px;font-size:15px;color:#111;border-bottom:1px solid #e6e6e6;padding-bottom:6px">' + mEsc(l.slice(3)) + '</h3>';
+    else body += '<p style="margin:0 0 12px;color:#333">' + mEsc(l) + '</p>';
+  }
+  flush();
+  const btn = url ? '<p style="margin:28px 0 8px"><a href="' + mEsc(url) + '" style="display:inline-block;background:#017cb7;color:#fff;text-decoration:none;font-weight:700;padding:13px 26px;border-radius:8px">' + mEsc(label) + '</a></p>' : '';
+  return '<div style="background:#f4f6f8;padding:28px 12px;' + F + '"><div style="max-width:560px;margin:0 auto;background:#fff;border-radius:12px;overflow:hidden;border:1px solid #e6e9ee">'
+    + '<div style="padding:22px 28px;border-bottom:3px solid #017cb7"><span style="font-size:20px;font-weight:800;color:#017cb7;letter-spacing:-0.5px">셀더북</span> <span style="font-size:12px;color:#888">sellthebook · OHK출판사</span></div>'
+    + '<div style="padding:26px 28px;font-size:14px;line-height:1.75"><p style="margin:0 0 16px;font-size:16px;font-weight:700;color:#111">' + mEsc(hello) + '</p>' + body + btn + '</div>'
+    + '<div style="padding:18px 28px;background:#fafbfc;border-top:1px solid #eee;font-size:12px;color:#888;line-height:1.7">셀더북 · OHK 편집팀<br>대표전화 1800-9386 · <a href="' + SITE + '" style="color:#888">sellthebook.net</a><br>이 메일은 발신 전용입니다. 문의는 사이트 문의하기나 대표전화로 해 주세요.</div></div></div>';
+}
+async function mailMember(env, memberId, subject, lines, link, opt = {}) {
   try {
     const m = await env.DB.prepare('SELECT name, email FROM members WHERE id = ?').bind(memberId).first(); if (!m) return;
-    const text = [m.name + '님, 안녕하세요. 셀더북 편집팀입니다.', '', ...lines, '', ...(link === null ? [] : ['확인하기: ' + SITE + (link || '/#books'), '']), '셀더북 · OHK 편집팀'].join('\n');
-    const html = '<pre style="font-family:Apple SD Gothic Neo,Malgun Gothic,sans-serif;font-size:14px;line-height:1.75;white-space:pre-wrap">' + text.replace(/[&<>]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[ch])) + '</pre>';
-    await env.EMAIL.send({ to: m.email, from: MAIL_FROM, subject, text, html });
+    const hello = (opt.hello || '{name}님, 안녕하세요. 셀더북 편집팀입니다.').replace('{name}', m.name);
+    const url = link === null ? '' : SITE + (link || '/#books'), label = opt.label || '확인하기';
+    const plain = lines.flatMap(l => l.startsWith('## ') ? ['', '[' + l.slice(3) + ']'] : [l]);
+    const text = [hello, '', ...plain, '', ...(url ? [label + ': ' + url, ''] : []), '셀더북 · OHK 편집팀', '대표전화 1800-9386'].join('\n');
+    await env.EMAIL.send({ to: m.email, from: MAIL_FROM, subject, text, html: mailHtml(hello, lines, url, label) });
   } catch (e) { console.error('mailMember', e); }
+}
+async function mailWelcome(env, id) {
+  await mailMember(env, id, '[셀더북] 가입을 진심으로 환영합니다', [
+    '셀더북은 베스트셀러 단행본을 만들어 온 리퍼블릭미디어(OHK출판사)가 운영하는 POD 출판 플랫폼입니다. 원고만 준비되면 누구나 쉽게 책을 만들 수 있고, 출판하는 모든 원고는 편집팀이 한 번 더 읽고 출판 가치가 높은 결과물로 만들어 드립니다.',
+    '## 회원이라면 지금 바로 무료로 이용할 수 있습니다',
+    '· AI 문체 점검: 원고 한두 문단을 넣으면 흐름을 막는 곳과 수정 방향을 짚어 드립니다.',
+    '· 원고 계산기: 원고를 올리면 판형별 예상 면수와 인쇄비를 계산해 드립니다.',
+    '· 에디터 기본 검토: 출판을 신청하면 에디터가 원고를 읽고 출판 전에 고칠 곳을 안내합니다.',
+    '· 전자책 무료 제작: 종이책을 출판하면 전자책도 함께 만들어 드립니다.',
+    '## 출판은 이렇게 진행됩니다',
+    '· 출판하기에서 판형·면수·부수를 고르고 원고를 올립니다.',
+    '· 표지와 본문은 AI 시안으로 직접 만들거나 편집팀에 맡깁니다.',
+    '· 결제하시면 에디터 검토와 최종 파일 컨펌을 거쳐 인쇄합니다.',
+    '', '궁금한 점은 사이트 문의하기나 대표전화 1800-9386으로 연락 주세요.'], '/#studio', { hello: '{name}님, 셀더북에 오신 것을 환영합니다.', label: '출판 시작하기' });
+}
+// 탈퇴 후 7일 동안 같은 이메일로 다시 가입할 수 없다(2026-12-30). 이메일 원문 대신 되돌릴 수 없는 확인값만 7일 보관한다
+const REJOIN_DAYS = 7;
+const rejoinKey = email => sha256('rejoin:' + String(email || '').trim().toLowerCase());
+async function rejoinCheck(env, email) {
+  const r = await env.DB.prepare('SELECT until FROM rejoin_block WHERE k = ?').bind(await rejoinKey(email)).first();
+  if (!r) return;
+  if (r.until <= nowIso()) { await env.DB.prepare('DELETE FROM rejoin_block WHERE k = ?').bind(await rejoinKey(email)).run(); return; }
+  const d = new Date(new Date(r.until).getTime() + 9 * 3600e3);
+  throw new HttpError(403, '탈퇴한 이메일은 탈퇴일로부터 ' + REJOIN_DAYS + '일이 지난 뒤 다시 가입할 수 있습니다. ' + (d.getUTCMonth() + 1) + '월 ' + d.getUTCDate() + '일 ' + String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0') + '부터 가입하실 수 있습니다.');
 }
 async function mailAdmins(env, subject, lines) {
   try { const text = lines.filter(x => x !== null).join('\n'); for (const to of adminSet(env)) await env.EMAIL.send({ to, from: MAIL_FROM, subject, text }); } catch (e) { console.error('mailAdmins', e); }
@@ -1412,28 +1474,46 @@ async function notifyPaid(env, orderId) {
 // 결제한 회원에게 보내는 접수·입금 안내 메일
 async function mailPaid(env, o, s) {
   const won = n => Number(n || 0).toLocaleString('ko-KR') + '원';
+  const kst = iso => { if (!iso) return ''; const d = new Date(new Date(iso).getTime() + 9 * 3600e3).toISOString(); return d.slice(0, 10).replace(/-/g, '.') + ' ' + d.slice(11, 16); };
   let va = null; try { va = o.vbank ? JSON.parse(o.vbank) : null; } catch (e) { }
   const wait = o.status === 'WAITING_FOR_DEPOSIT';
-  const pay = ['주문번호: ' + o.order_id, '주문명: ' + o.order_name, (wait ? '입금할 금액: ' : '결제 금액: ') + won(o.amount) + (o.vat ? ' (부가세 포함)' : ''), o.method ? '결제 수단: ' + o.method : '',
-    wait && va ? '입금 계좌: ' + (va.bank || '') + ' ' + (va.account || '') : '', wait && va && va.due ? '입금 기한: ' + String(va.due).slice(0, 16).replace('T', ' ') : '', !wait && o.receipt_url ? '영수증: ' + o.receipt_url : ''].filter(Boolean);
-  let subject, lines;
+  const pay = ['## ' + (wait ? '입금 안내' : '결제 내역'), '· 주문번호: ' + o.order_id, '· 주문명: ' + o.order_name,
+    '· ' + (wait ? '입금할 금액: ' : '결제 금액: ') + won(o.amount) + (o.vat ? ' (공급가 ' + won(o.supply) + ' + 부가세 ' + won(o.vat) + ')' : ''),
+    o.method ? '· 결제 수단: ' + o.method : '', !wait && o.approved_at ? '· 결제 일시: ' + kst(o.approved_at) : '',
+    wait && va ? '· 입금 계좌: ' + (va.bank || '') + ' ' + (va.account || '') : '', wait && va && va.due ? '· 입금 기한: ' + String(va.due).slice(0, 16).replace('T', ' ') : '',
+    !wait && o.receipt_url ? '· 영수증 보기: ' + o.receipt_url : ''].filter(Boolean);
+  const svcLines = its => its.flatMap(it => ['· ' + (SVC[it.svc] || '편집') + ' · 『' + (it.title || s.title || '') + '』' + (it.pages ? ' · ' + it.pages + '쪽' : ''), ...((it.files || []).length ? ['· 첨부 원고: ' + it.files.map(f => f.name).join(', ')] : [])]);
+  const refundPub = ['## 취소·환불', '제작 착수 전에는 전액 환불됩니다. 착수 뒤 인쇄를 시작하기 전에 취소하시면 검토·제작 준비 작업비 20,000원을 공제하고 환불합니다(이용약관 제13조).'];
+  const refundSvc = ['## 취소·환불', '작업 착수 전에는 전액 환불됩니다. 착수 후에는 이용약관 제14조에 따라 진행한 만큼 공제한 뒤 환불합니다.'];
+  const touchNote = '· 휴먼터치 편집기획은 원고를 받은 다음 영업일부터 약 5~7영업일이 걸립니다.';
+  let subject, hello, lines, link = null, label = '진행 상황 보기';
   if (o.kind === 'publish') {
-    subject = wait ? '[셀더북] 입금 계좌를 안내해 드립니다 · 『' + s.title + '』' : '[셀더북] 출판 신청이 접수되었습니다 · 『' + s.title + '』';
-    lines = [wait ? '『' + s.title + '』 출판 신청의 입금 계좌를 안내해 드립니다. 기한 안에 입금하시면 결제가 끝나고 기본 검토를 시작합니다.' : '결제가 끝나 『' + s.title + '』 출판 신청이 접수되었습니다.', '', ...pay,
-      '사양: ' + (s.color === 'color' ? '4도 컬러' : '1도 흑백') + ' · ' + s.pages + '쪽 · ' + s.qty + '권', '',
-      '앞으로 이렇게 진행합니다.', '1. 셀더북 에디터가 원고를 읽고 기본 검토를 합니다.', '2. 편집팀이 인쇄용 표지·본문 파일을 만들어 올리면 컨펌을 요청하는 메일을 보내 드립니다.', '3. 파일을 컨펌하시면 인쇄를 시작하고, 판매가 시작되면 다시 알려 드립니다.'];
+    subject = wait ? '[셀더북] 『' + s.title + '』 입금 계좌를 안내해 드립니다' : '[셀더북] 『' + s.title + '』 결제가 완료되었습니다';
+    hello = wait ? '{name}님, 『' + s.title + '』 출판 신청의 입금 계좌를 안내해 드립니다.' : '{name}님, 결제가 완료되어 신청이 접수되었습니다.';
+    const opts = [s.touch === 'edit' ? '휴먼터치 편집기획' : '', s.cvMode === 'design' ? '표지 디자인' : '', s.msMode === 'layout' ? '내지 디자인' : ''].filter(Boolean);
+    lines = [...(wait ? ['기한 안에 입금하시면 결제가 끝나고 에디터 기본 검토를 시작합니다.'] : []), ...pay,
+      '## 신청 내용', '· 도서: 『' + s.title + '』 · ' + (s.author || ''), '· 사양: ' + (s.color === 'color' ? '4도 컬러' : '1도 흑백') + ' · ' + s.pages + '쪽 · ' + s.qty + '권', ...(opts.length ? ['· 맡긴 작업: ' + opts.join(', ')] : []),
+      '## 향후 진행 절차', '· 에디터 기본 검토 → 표지·본문 컨펌 요청 메일 → 컨펌 후 인쇄 → 판매 시작 안내', ...(s.touch === 'edit' ? [touchNote] : []), ...refundPub];
+    link = '/#progress';
   } else if (o.kind === 'service') {
-    const sn = Array.isArray(s.items) ? (SVC[s.items[0].svc] || '편집') + (s.items.length > 1 ? ' 외 ' + (s.items.length - 1) + '건' : '') : (SVC[s.svc] || '편집 의뢰');
-    subject = wait ? '[셀더북] 입금 계좌를 안내해 드립니다 · ' + sn : '[셀더북] 의뢰가 접수되었습니다 · ' + sn;
-    lines = [wait ? '기한 안에 입금하시면 결제가 끝나고 의뢰가 접수됩니다.' : sn + ' 의뢰가 접수되었습니다. 편집팀이 이 메일 주소로 연락드려 원고를 받은 뒤 일정을 안내해 드립니다.', '', ...pay];
+    const its = Array.isArray(s.items) ? s.items : [s];
+    const sn = (SVC[its[0].svc] || '편집') + (its.length > 1 ? ' 외 ' + (its.length - 1) + '건' : '');
+    subject = wait ? '[셀더북] 입금 계좌를 안내해 드립니다 · ' + sn : '[셀더북] 결제가 완료되었습니다 · ' + sn;
+    hello = wait ? '{name}님, ' + sn + ' 의뢰의 입금 계좌를 안내해 드립니다.' : '{name}님, 결제가 완료되어 신청이 접수되었습니다.';
+    lines = [...(wait ? ['기한 안에 입금하시면 결제가 끝나고 의뢰가 접수됩니다.'] : []), ...pay, '## 신청 내용', ...svcLines(its),
+      '## 향후 진행 절차', '· 편집팀이 이 메일 주소로 연락드려 원고 확인 후 일정을 안내해 드립니다.', ...(its.some(it => it.svc === 'edit') ? [touchNote] : []), ...refundSvc];
+    link = '/#requests';
   } else if (o.kind === 'store') {
-    subject = wait ? '[셀더북] 입금 계좌를 안내해 드립니다 · 『' + s.title + '』 주문' : '[셀더북] 주문이 접수되었습니다 · 『' + s.title + '』';
-    lines = [wait ? '기한 안에 입금하시면 결제가 끝나고 주문이 접수됩니다.' : '『' + s.title + '』 ' + s.qty + '권 주문이 접수되었습니다. 인쇄해 받는 주소로 보내 드립니다.', '', ...pay];
+    subject = wait ? '[셀더북] 『' + s.title + '』 주문 입금 계좌를 안내해 드립니다' : '[셀더북] 『' + s.title + '』 주문 결제가 완료되었습니다';
+    hello = wait ? '{name}님, 『' + s.title + '』 주문의 입금 계좌를 안내해 드립니다.' : '{name}님, 결제가 완료되어 주문이 접수되었습니다.';
+    lines = [...(wait ? ['기한 안에 입금하시면 결제가 끝나고 주문이 접수됩니다.'] : []), ...pay, '## 주문 내용', '· 도서: 『' + s.title + '』 ' + s.qty + '권', '· 셀더북이 인쇄해 받는 주소로 보내 드립니다.', ...refundPub];
   } else if (o.kind === 'extra') {
-    subject = wait ? '[셀더북] 입금 계좌를 안내해 드립니다 · 『' + s.title + '』 추가 결제' : '[셀더북] 추가 결제가 완료되었습니다 · 『' + s.title + '』';
-    lines = [wait ? '기한 안에 입금하시면 추가 결제가 끝나고 작업을 이어 갑니다.' : '『' + s.title + '』 추가 결제(' + s.from + '쪽 → ' + s.to + '쪽)가 끝났습니다. 편집팀이 작업을 이어 갑니다.', '', ...pay];
+    subject = wait ? '[셀더북] 『' + s.title + '』 추가 결제 입금 계좌를 안내해 드립니다' : '[셀더북] 『' + s.title + '』 추가 결제가 완료되었습니다';
+    hello = wait ? '{name}님, 추가 결제의 입금 계좌를 안내해 드립니다.' : '{name}님, 추가 결제가 완료되었습니다.';
+    lines = [wait ? '기한 안에 입금하시면 추가 결제가 끝나고 작업을 이어 갑니다.' : '『' + s.title + '』 추가 결제(' + s.from + '쪽 → ' + s.to + '쪽)가 끝났습니다. 편집팀이 작업을 이어 갑니다.', ...pay];
+    link = s.src_kind === 'publish' ? '/#progress' : '/#requests';
   } else return;
-  await mailMember(env, o.member_id, subject, lines, o.kind === 'publish' || (o.kind === 'extra' && s.src_kind === 'publish') ? '/#progress' : o.kind === 'service' || o.kind === 'extra' ? '/#requests' : null);
+  await mailMember(env, o.member_id, subject, lines, link, { hello, label });
 }
 async function payConfirm(req, env, me) {
   if (!me) throw new HttpError(401, '로그인한 뒤 결제를 확인할 수 있습니다.');
