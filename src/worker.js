@@ -1317,7 +1317,7 @@ async function syncJobs(env, memberId) {
   for (const o of rows) {
     let s = {}; try { s = JSON.parse(o.spec); } catch (e) { }
     const its = Array.isArray(s.items) ? s.items.map((it, i) => [i, it]) : [[-1, s]];
-    const allF = its.flatMap(([, it]) => it.files || []);
+    const allF = its.flatMap(([, it]) => it.files || []).filter((f, i, a) => a.findIndex(g => g.token === f.token) === i);
     const at = o.approved_at || o.created_at;
     for (const [i, it] of its) {
       const id = 'j' + hex(crypto.getRandomValues(new Uint8Array(8)));
@@ -1344,7 +1344,7 @@ async function jobsOut(env, rows) {
     let f0 = []; try { f0 = JSON.parse(j.files0); } catch (e) { }
     out.push({ id: j.id, orderId: j.order_id, svc: j.svc, svcLabel: SVC[j.svc] || j.svc, title: j.title, pages: j.pages, step: j.step, stepLabel: JOB_STEPS[j.step - 1], note: j.note || '', createdAt: j.created_at, updatedAt: j.updated_at,
       member: j.m_name ? j.m_name + ' <' + j.m_email + '>' : undefined,
-      mine: [...f0.map(f => ({ ...f, at: j.created_at })), ...fs.filter(f => f.ref.endsWith(':m')).map(f => ({ token: f.token, name: f.name, size: f.size, at: new Date(f.created_at).toISOString() }))],
+      mine: [...f0.filter((f, i) => f0.findIndex(g => g.token === f.token) === i).map(f => ({ ...f, at: j.created_at })), ...fs.filter(f => f.ref.endsWith(':m')).map(f => ({ token: f.token, name: f.name, size: f.size, at: new Date(f.created_at).toISOString() }))],
       staff: fs.filter(f => f.ref.endsWith(':s')).map(f => ({ token: f.token, name: f.name, size: f.size, at: new Date(f.created_at).toISOString() })),
       log: log.map(l => ({ text: l.text, staff: !!l.by_staff, at: l.at })) });
   }
