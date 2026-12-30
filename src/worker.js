@@ -2157,6 +2157,7 @@ async function adminDash(env, me, url, csv) {
       test: /sandbox/.test(r.receipt_url || ''), net: (r.status === 'DONE' || r.status === 'PARTIAL_CANCELED') && !/sandbox/.test(r.receipt_url || '') && r.kind !== 'repay' ? r.amount - (r.canceled_amount || 0) : 0, status: r.status, statusLabel: ST_K[r.status] || r.status, method: r.method || '', paidAt: r.approved_at || '', createdAt: r.created_at,
       receipt: r.receipt_url || '', member: r.m_name ? r.m_name + ' <' + r.m_email + '>' : (buyer || '-'), files: files.map(f => ({ name: f.name, token: f.token })),
       xable: (r.status === 'DONE' || r.status === 'PARTIAL_CANCELED') && (r.kind === 'publish' || r.kind === 'service'),
+      need: r.kind === 'publish' ? pubNeed(s).filter(x => !(s.files || []).some(f => f.role === x)).map(x => PUB_ROLE[x]) : [],
       xitems: r.kind === 'publish' ? [{ i: -1, label: '출판 · ' + s.pages + '쪽', pages: +s.pages }] : r.kind === 'service' ? (Array.isArray(s.items) ? s.items.map((it, i) => ({ i, label: (SVC[it.svc] || it.svc) + ' · ' + it.title + (it.pages ? ' · ' + it.pages + '쪽' : ''), pages: +it.pages || 0, cover: it.svc === 'cover' })) : [{ i: -1, label: (SVC[s.svc] || s.svc) + (s.pages ? ' · ' + s.pages + '쪽' : ''), pages: +s.pages || 0, cover: s.svc === 'cover' }]) : [] };
   });
   // 진행 단계: 편집·디자인은 작업(job)별 단계, 출판은 책의 컨펌·인쇄 상태
