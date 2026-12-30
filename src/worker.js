@@ -2110,6 +2110,12 @@ async function handleApi(req, env, url) {
   if (p === '/api/admin/extra/cancel' && method === 'POST') return adminExtraCancel(req, env, me);
   if (p === '/api/extras' && method === 'GET') return myExtras(env, me);
   if (p === '/api/cancel' && method === 'POST') return memberCancel(req, env, me);
+  if (p === '/api/admin/toss-check' && method === 'GET') {
+    if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 볼 수 있습니다.');
+    const ck = tossClientKey(env), r = await fetch(TOSS_API + '/orders/STB00000000-000000000000', { headers: { Authorization: tossAuth(env) } });
+    const t = await r.json().catch(() => ({}));
+    return json({ mode: /^live_/.test(ck) ? 'live' : 'test', widgetKey: /_gck_/.test(ck), status: r.status, code: t.code || '', keyOk: r.status === 404 || t.code === 'NOT_FOUND_PAYMENT' });
+  }
   { const cm = /^\/api\/admin\/cancels\/(c[0-9a-f]{16})$/.exec(p); if (cm && method === 'POST') return adminCancelDecide(req, env, me, cm[1]); }
   { const bm = /^\/api\/admin\/books\/(\d+)\/review$/.exec(p); if (bm && method === 'POST') return adminBookReview(env, me, bm[1]); }
   if (p === '/api/jobs' && method === 'GET') return myJobs(env, me);
