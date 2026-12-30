@@ -4,3 +4,4 @@ node_modules/
 .dev.vars
 __pycache__/
 tools/authors/new_urls.txt
+wrangler.test.jsonc

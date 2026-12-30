@@ -926,7 +926,7 @@ async function cfAttach(req, env, me, id) {
 /* ---------- 원고·자료 첨부 (2026-12-30) ----------
    편집·디자인 신청과 기관 견적 문의에 파일을 최대 2개까지 붙인다. 파일은 고를 때 바로 올리고(비회원도 가능, IP당 횟수 제한),
    신청·문의가 접수되면 ref에 연결한다. 편집팀은 /api/admin/uploads/<token>으로 내려받는다. */
-const UP_MAX = 50 * 1024 * 1024, UP_PER = 2, UP_KEEP = 3 * 86400e3;
+const UP_MAX = 95 * 1024 * 1024, UP_PER = 2, UP_KEEP = 3 * 86400e3;
 const UP_EXT = /\.(pdf|jpe?g|png|docx?|hwpx?|zip|xlsx?|pptx?|txt)$/i, UP_TOKEN = /^u[0-9a-f]{24}$/;
 const UP_TYPES = /^(application\/pdf|image\/(jpeg|png)|application\/zip|text\/plain|application\/msword|application\/vnd\.(openxmlformats-officedocument\.[a-z.]+|ms-excel|ms-powerpoint)|application\/(haansofthwpx?|x-hwp|vnd\.hancom\.hwpx?))$/;
 async function uploadFile(req, env, me) {
@@ -935,7 +935,7 @@ async function uploadFile(req, env, me) {
   if (!name || !UP_EXT.test(name)) throw new HttpError(400, 'PDF, 워드, 한글, 이미지, 엑셀, 파워포인트, ZIP 파일만 첨부할 수 있습니다.');
   const len = +(req.headers.get('content-length') || 0);
   if (!len) throw new HttpError(400, '파일이 비어 있습니다.');
-  if (len > UP_MAX) throw new HttpError(413, '파일 하나는 50MB까지 올릴 수 있습니다.');
+  if (len > UP_MAX) throw new HttpError(413, '파일 하나는 95MB까지 올릴 수 있습니다. PDF를 압축해 다시 저장하거나 대표전화 1800-9386으로 알려 주세요.');
   const t = (req.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
   const type = UP_TYPES.test(t) ? t : 'application/octet-stream';
   const token = 'u' + hex(crypto.getRandomValues(new Uint8Array(12)));
@@ -959,6 +959,23 @@ async function claimUploads(env, list, ref) {
   return out;
 }
 const upSize = n => n >= 1048576 ? (Math.round(n / 104857.6) / 10) + 'MB' : Math.max(1, Math.round(n / 1024)) + 'KB';
+/* 출판 신청 파일 (2026-12-30): 본문 PDF(body)·표지 PDF(cover)·원고(doc). 신청 방식에 따라 필요한 파일이 정해진다.
+   전에는 신청 화면이 파일 이름만 기록하고 파일을 보내지 않아, 결제 뒤 내 출판 현황에서 올릴 수 있게 했다 */
+const PUB_ROLE = { body: '본문 PDF', cover: '표지 PDF', doc: '원고' };
+const pubNeed = s => [s.msMode === 'ready' ? 'body' : '', s.cvMode === 'up' ? 'cover' : '', s.msMode === 'layout' ? 'doc' : ''].filter(Boolean);
+async function claimMine(env, me, list, ref, max) {
+  const seen = new Set(), out = [];
+  for (const x of (Array.isArray(list) ? list : [])) {
+    const t = String(x && x.token || ''), role = PUB_ROLE[x && x.role] ? x.role : 'doc';
+    if (!UP_TOKEN.test(t) || seen.has(t)) continue; seen.add(t);
+    const u = await env.DB.prepare('SELECT token, name, size, member_id, ref FROM uploads WHERE token = ?').bind(t).first();
+    if (!u || u.ref || u.member_id !== me.id) throw new HttpError(400, '파일을 찾지 못했습니다. 파일을 다시 골라 주세요.');
+    out.push({ token: u.token, name: u.name, size: u.size, role, at: nowIso() });
+  }
+  if (out.length > max) throw new HttpError(400, '파일은 한 번에 ' + max + '개까지 보낼 수 있습니다.');
+  for (const f of out) await env.DB.prepare('UPDATE uploads SET ref = ? WHERE token = ?').bind(ref, f.token).run();
+  return out;
+}
 const upLines = (files, pre = '') => (files || []).map(f => pre + '첨부: ' + f.name + ' (' + upSize(f.size) + ') ' + SITE + '/api/admin/uploads/' + f.token);
 async function adminUpload(env, me, token) {
   if (!me) throw new HttpError(401, '편집팀 계정으로 로그인한 브라우저에서 열어 주세요.');
@@ -1273,7 +1290,9 @@ async function gxHandle(req, env, url) {
    그 밖에는 대시보드 Secret TOSS_SECRET_KEY를 쓴다. 두 키는 같은 세트여야 한다. */
 const PAY_PRICE = { basePages: 250, minPages: 50, print: { bw: 7000, color: 9000 }, minQty: 10, maxQty: 99999, opt: { edit: 480000, cover: 100000, layout: 250000 } };
 const TOSS_DOCS = { ck: 'test_gck_docs_Ovk5rk1EwkEbP0W43n07xlzm', sk: 'test_gsk_docs_OaPz8L5KdmQXkzRz3y47BMw6' };
-const TOSS_API = 'https://api.tosspayments.com/v1/payments';
+const TOSS_API_LIVE = 'https://api.tosspayments.com/v1/payments';
+// 로컬 시험에서만 모의 결제 서버(localhost)로 바꿀 수 있다. 실서버에는 이 값을 두지 않으며, localhost가 아니면 무시한다
+const tossApi = env => /^http:\/\/(127\.0\.0\.1|localhost):\d+\//.test(env.TOSS_API_MOCK || '') ? env.TOSS_API_MOCK.replace(/\/$/, '') : TOSS_API_LIVE;
 const tossClientKey = env => env.TOSS_CLIENT_KEY || TOSS_DOCS.ck;
 function tossAuth(env) {
   const ck = tossClientKey(env);
@@ -1509,7 +1528,7 @@ async function tossCancel(env, o, amount, reason) {
   const balance = o.amount - (o.canceled_amount || 0);
   const body = { cancelReason: (reason || '고객 요청').slice(0, 200) };
   if (amount < balance) body.cancelAmount = amount;
-  const r = await fetch(TOSS_API + '/' + encodeURIComponent(o.payment_key) + '/cancel', { method: 'POST', headers: { Authorization: tossAuth(env), 'Content-Type': 'application/json', 'Idempotency-Key': 'cx-' + o.order_id + '-' + (o.canceled_amount || 0) + '-' + amount }, body: JSON.stringify(body) });
+  const r = await fetch(tossApi(env) + '/' + encodeURIComponent(o.payment_key) + '/cancel', { method: 'POST', headers: { Authorization: tossAuth(env), 'Content-Type': 'application/json', 'Idempotency-Key': 'cx-' + o.order_id + '-' + (o.canceled_amount || 0) + '-' + amount }, body: JSON.stringify(body) });
   const t = await r.json().catch(() => ({}));
   if (!r.ok) throw new HttpError(400, '결제를 취소하지 못했습니다: ' + (t.message || r.status) + ' 대표전화 1800-9386으로 문의해 주세요.');
   await saveToss(env, o.order_id, t);
@@ -1802,8 +1821,15 @@ async function payOrder(req, env, me) {
   const d = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10).replace(/-/g, '');
   const orderId = 'STB' + d + '-' + hex(crypto.getRandomValues(new Uint8Array(6)));
   const orderName = ((service ? '셀더북 ' + q.name : '셀더북 출판') + ' · ' + title).slice(0, 100);
-  const files = service ? await claimUploads(env, s.files, 'order:' + orderId) : [];
-  const spec = JSON.stringify(service ? { kind: 'service', svc: s.svc, title, pages: s.svc === 'cover' ? 0 : Math.round(+s.pages), due: clean(s.due, 20), msg: clean(s.msg, 2000), files } : { ...s, title, author }).slice(0, 20000);
+  let files;
+  if (service) files = await claimUploads(env, s.files, 'order:' + orderId);
+  else {
+    const roles = (Array.isArray(s.files) ? s.files : []).map(f => f && f.role);
+    const miss = pubNeed(s).filter(r => !roles.includes(r));
+    if (miss.length) throw new HttpError(400, miss.map(r => PUB_ROLE[r]).join(', ') + ' 파일을 올려 주세요.');
+    files = await claimMine(env, me, s.files, 'order:' + orderId, 3);
+  }
+  const spec = JSON.stringify(service ? { kind: 'service', svc: s.svc, title, pages: s.svc === 'cover' ? 0 : Math.round(+s.pages), due: clean(s.due, 20), msg: clean(s.msg, 2000), files } : { ...s, title, author, files }).slice(0, 20000);
   await env.DB.prepare('INSERT INTO pay_orders(order_id, member_id, kind, order_name, supply, vat, amount, spec, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
     .bind(orderId, me.id, service ? 'service' : 'publish', orderName, q.supply, q.vat, q.amount, spec, 'READY', nowIso()).run();
   if (prop) await env.DB.prepare('UPDATE proposals SET order_id = ?, updated_at = ? WHERE id = ?').bind(orderId, Date.now(), prop.id).run();
@@ -1865,7 +1891,8 @@ async function notifyPaid(env, orderId) {
       ? ['작업: ' + (SVC[s.svc] || s.svc), '도서: ' + s.title, s.pages ? '원고 면수: ' + s.pages + '쪽' : '', s.due ? '희망 완료일: ' + s.due : '', s.msg ? '요청 사항: ' + s.msg : '', ...upLines(s.files), s.files && s.files.length ? '(첨부 파일은 편집팀 계정으로 로그인한 브라우저에서 열립니다)' : '']
       : ['도서: ' + s.title + ' / 저자 ' + s.author, '사양: ' + (s.color === 'color' ? '4도 컬러' : '1도 흑백') + ' · ' + s.pages + '쪽 · ' + s.qty + '권', '휴먼터치: ' + (s.touch === 'edit' ? '편집기획(유료)' : '기본 검토'), '표지: ' + (s.cvMode === 'design' ? '디자인 맡김' : s.cvMode === 'up' ? '직접 제작' : '무료 템플릿·AI 시안'), '본문: ' + (s.msMode === 'layout' ? '내지 디자인 맡김' : s.msMode === 'auto' ? 'AI 자동 조판' : '본문 PDF'),
           s.proposalId ? '조판안·표지 시안: ' + SITE + '/api/admin/proposal/' + s.proposalId + ' (편집팀 계정으로 로그인한 브라우저에서 열기)' : '',
-          s.proposalId && s.msMode === 'auto' ? '내지 조판본 PDF(RGB, 입고 전 CMYK·K100 변환): ' + SITE + '/api/admin/proposal/' + s.proposalId + '/pdf' : ''];
+          s.proposalId && s.msMode === 'auto' ? '내지 조판본 PDF(RGB, 입고 전 CMYK·K100 변환): ' + SITE + '/api/admin/proposal/' + s.proposalId + '/pdf' : '',
+          ...(s.files || []).map(f => (PUB_ROLE[f.role] || '파일') + ': ' + f.name + ' (' + upSize(f.size) + ') ' + SITE + '/api/admin/uploads/' + f.token), (s.files || []).length ? '(첨부 파일은 편집팀 계정으로 로그인한 브라우저에서 열립니다)' : ''];
     const head = o.kind === 'store' ? (o.status === 'DONE' ? '내 서점에 독자 주문이 들어왔습니다. 결제가 완료되었습니다.' : '내 서점 독자 주문의 가상계좌가 발급되었습니다. 입금되면 결제가 완료됩니다.') : o.status === 'DONE' ? '결제가 완료되었습니다.' : '가상계좌가 발급되었습니다. 입금되면 결제가 완료됩니다.';
     const text = [head, '', '주문번호: ' + o.order_id, '주문명: ' + o.order_name, '금액: ' + comma(o.amount) + '원' + (o.vat ? ' (부가세 포함)' : ''), '결제 수단: ' + (o.method || ''), '회원: ' + o.m_name + ' <' + o.m_email + '>', '', ...lines.filter(Boolean)].join('\n');
     const html = '<pre style="font-family:Apple SD Gothic Neo,Malgun Gothic,sans-serif;font-size:14px;line-height:1.7;white-space:pre-wrap">' + text.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])) + '</pre>';
@@ -1941,7 +1968,7 @@ async function payConfirm(req, env, me) {
     await env.DB.prepare('UPDATE pay_orders SET status = ?, fail_msg = ?, updated_at = ? WHERE order_id = ?').bind('FAILED', 'amount mismatch ' + amount, nowIso(), orderId).run();
     throw new HttpError(400, '결제 금액이 주문 금액과 달라 승인하지 않았습니다. 카드에서 돈은 빠져나가지 않습니다.');
   }
-  const r = await fetch(TOSS_API + '/confirm', { method: 'POST', headers: { Authorization: tossAuth(env), 'Content-Type': 'application/json', 'Idempotency-Key': paymentKey }, body: JSON.stringify({ paymentKey, orderId, amount }) });
+  const r = await fetch(tossApi(env) + '/confirm', { method: 'POST', headers: { Authorization: tossAuth(env), 'Content-Type': 'application/json', 'Idempotency-Key': paymentKey }, body: JSON.stringify({ paymentKey, orderId, amount }) });
   const t = await r.json().catch(() => ({}));
   if (!r.ok) {
     await env.DB.prepare('UPDATE pay_orders SET status = ?, fail_msg = ?, updated_at = ? WHERE order_id = ?').bind('FAILED', String(t.code || r.status) + ' ' + String(t.message || ''), nowIso(), orderId).run();
@@ -1952,6 +1979,23 @@ async function payConfirm(req, env, me) {
   await notifyPaid(env, orderId);
   return json({ order: orderOut(await find()) });
 }
+/* 결제 상태 대조 (2026-12-30): 입금 대기 주문을 토스에 다시 조회한다. 웹훅이 오지 않거나 실패해도
+   가상계좌 입금(→ 결제 완료 처리·메일)과 기한 만료가 늦어도 10분 안에 반영된다 */
+async function payReconcile(env) {
+  await ensureSchema(env.DB);
+  const since = new Date(Date.now() - 20 * 864e5).toISOString();
+  const rows = (await env.DB.prepare("SELECT order_id, status FROM pay_orders WHERE status = 'WAITING_FOR_DEPOSIT' AND created_at > ? ORDER BY created_at LIMIT 50").bind(since).all()).results || [];
+  let changed = 0;
+  for (const o of rows) {
+    const r = await fetch(tossApi(env) + '/orders/' + encodeURIComponent(o.order_id), { headers: { Authorization: tossAuth(env) } });
+    if (!r.ok) continue;
+    const t = await r.json().catch(() => ({}));
+    if (!t.status || t.status === o.status) continue;
+    await saveToss(env, o.order_id, t); changed++;
+    if (t.status === 'DONE') { await syncBooks(env); await notifyPaid(env, o.order_id); }
+  }
+  return { checked: rows.length, changed };
+}
 // 상태 변경 알림(웹훅): 본문은 믿지 않고 토스에 주문을 다시 조회해 반영한다
 async function payWebhook(req, env) {
   const b = await readBody(req);
@@ -1959,7 +2003,7 @@ async function payWebhook(req, env) {
   if (!/^STB\d{8}-[a-f0-9]{12}$/.test(orderId)) return json({ ok: true });
   const o = await env.DB.prepare('SELECT order_id, status FROM pay_orders WHERE order_id = ?').bind(orderId).first();
   if (!o) return json({ ok: true });
-  const r = await fetch(TOSS_API + '/orders/' + encodeURIComponent(orderId), { headers: { Authorization: tossAuth(env) } });
+  const r = await fetch(tossApi(env) + '/orders/' + encodeURIComponent(orderId), { headers: { Authorization: tossAuth(env) } });
   if (r.ok) {
     const t = await r.json();
     await saveToss(env, orderId, t);
@@ -1994,8 +2038,34 @@ async function syncBooks(env) {
       .bind(o.order_id, o.member_id, clean(s.title, 80) || '제목 없음', clean(s.author, 40) || '', price, pages, SIZE_NAMES[s.size] || 'A5', color, Math.max(0, Math.min(5, +s.tpl || 0)), s.own === false ? 0 : 1, 'MAKING', nowIso()).run();
   }
 }
-const bookOut = b => ({ id: b.id, created: b.created_at, title: b.title, author: b.author, price: b.price, pages: b.pages, size: b.size, color: b.color, tpl: b.tpl, own: !!b.own, status: b.status, locked: !!b.locked_at, cfPending: b.cf_pending || 0, cfCount: b.cf_count || 0, reviewAt: b.review_at || 0, orderId: b.pay_order_id, cancel: b.cx_status || '', cancelNote: b.cx_note || '', refund: b.cx_refund || 0, payLeft: b.pay_left || 0 });
-const CF_COLS = ", (SELECT COUNT(*) FROM confirms c WHERE c.book_id = b.id AND c.status = 'PENDING') AS cf_pending, (SELECT COUNT(*) FROM confirms c WHERE c.book_id = b.id) AS cf_count, (SELECT status FROM cancels x WHERE x.book_id = b.id ORDER BY created_at DESC LIMIT 1) AS cx_status, (SELECT staff_note FROM cancels x WHERE x.book_id = b.id ORDER BY created_at DESC LIMIT 1) AS cx_note, (SELECT refund FROM cancels x WHERE x.book_id = b.id ORDER BY created_at DESC LIMIT 1) AS cx_refund, (SELECT amount - canceled_amount FROM pay_orders p WHERE p.order_id = b.pay_order_id) AS pay_left";
+const bookOut = b => ({ id: b.id, created: b.created_at, title: b.title, author: b.author, price: b.price, pages: b.pages, size: b.size, color: b.color, tpl: b.tpl, own: !!b.own, status: b.status, locked: !!b.locked_at, cfPending: b.cf_pending || 0, cfCount: b.cf_count || 0, reviewAt: b.review_at || 0, orderId: b.pay_order_id, cancel: b.cx_status || '', cancelNote: b.cx_note || '', refund: b.cx_refund || 0, payLeft: b.pay_left || 0, ...bookFiles(b) });
+function bookFiles(b) {
+  if (b.pay_spec === undefined) return {};
+  let s = {}; try { s = JSON.parse(b.pay_spec || '{}'); } catch (e) { }
+  const files = (s.files || []).map(f => ({ name: f.name, size: f.size, role: f.role, at: f.at || '' }));
+  return { files, need: pubNeed(s).filter(r => !files.some(f => f.role === r)) };
+}
+// 공개 서점에는 주문·취소 정보 없이 책 정보만 내보낸다
+const bookPub = b => { const o = bookOut(b); return { id: o.id, created: o.created, title: o.title, author: o.author, price: o.price, pages: o.pages, size: o.size, color: o.color, tpl: o.tpl, own: o.own, status: o.status }; };
+/* 결제 뒤 출판 파일 보내기: 본인 책, 취소·컨펌 확정 전, 한 번에 3개까지 */
+async function bookAttach(req, env, me, id) {
+  if (!me) throw new HttpError(401, '로그인이 필요합니다.');
+  const bk = await env.DB.prepare('SELECT * FROM books WHERE id = ? AND member_id = ?').bind(id, me.id).first();
+  if (!bk) throw new HttpError(404, '책을 찾을 수 없습니다.');
+  if (bk.status === 'CANCELED') throw new HttpError(400, '취소된 신청입니다.');
+  if (bk.locked_at) throw new HttpError(400, '파일을 컨펌해 인쇄를 준비하고 있어 파일을 바꿀 수 없습니다. 편집팀에 문의해 주세요.');
+  const o = await env.DB.prepare('SELECT order_id, spec FROM pay_orders WHERE order_id = ?').bind(bk.pay_order_id).first();
+  if (!o) throw new HttpError(404, '주문을 찾을 수 없습니다.');
+  const b = await readBody(req);
+  const add = await claimMine(env, me, b.files, 'order:' + o.order_id, 3);
+  if (!add.length) throw new HttpError(400, '보낼 파일을 골라 주세요.');
+  let s = {}; try { s = JSON.parse(o.spec); } catch (e) { }
+  s.files = [...(s.files || []), ...add].slice(-12);
+  await env.DB.prepare('UPDATE pay_orders SET spec = ? WHERE order_id = ?').bind(JSON.stringify(s).slice(0, 20000), o.order_id).run();
+  await mailAdmins(env, '[셀더북] 출판 파일 도착 · ' + bk.title, ['출판 신청자가 파일을 보냈습니다.', '', '도서: ' + bk.title + ' / 저자 ' + bk.author, '주문번호: ' + o.order_id, ...add.map(f => (PUB_ROLE[f.role] || '파일') + ': ' + f.name + ' (' + upSize(f.size) + ') ' + SITE + '/api/admin/uploads/' + f.token), '', '(편집팀 계정으로 로그인한 브라우저에서 열립니다)', SITE + '/#admin']);
+  return json({ ok: true, files: add.length });
+}
+const CF_COLS = ", (SELECT COUNT(*) FROM confirms c WHERE c.book_id = b.id AND c.status = 'PENDING') AS cf_pending, (SELECT COUNT(*) FROM confirms c WHERE c.book_id = b.id) AS cf_count, (SELECT status FROM cancels x WHERE x.book_id = b.id ORDER BY created_at DESC LIMIT 1) AS cx_status, (SELECT staff_note FROM cancels x WHERE x.book_id = b.id ORDER BY created_at DESC LIMIT 1) AS cx_note, (SELECT refund FROM cancels x WHERE x.book_id = b.id ORDER BY created_at DESC LIMIT 1) AS cx_refund, (SELECT amount - canceled_amount FROM pay_orders p WHERE p.order_id = b.pay_order_id) AS pay_left, (SELECT spec FROM pay_orders p WHERE p.order_id = b.pay_order_id) AS pay_spec";
 async function myBooks(env, me) {
   if (!me) throw new HttpError(401, '로그인이 필요합니다.');
   await syncBooks(env);
@@ -2034,7 +2104,7 @@ async function publicStore(env, slug) {
   const st = await env.DB.prepare('SELECT * FROM stores WHERE slug = ?').bind(String(slug).toLowerCase()).first();
   if (!st) throw new HttpError(404, '서점을 찾을 수 없습니다. 주소를 다시 확인해 주세요.');
   const o = storeOut(st);
-  return json({ store: { slug: o.slug, name: o.name, intro: o.intro, color: o.color }, books: (await storeBooks(env, st)).map(bookOut) });
+  return json({ store: { slug: o.slug, name: o.name, intro: o.intro, color: o.color }, books: (await storeBooks(env, st)).map(bookPub) });
 }
 async function storeOrder(env, me, s) {
   const st = await env.DB.prepare('SELECT * FROM stores WHERE slug = ?').bind(String(s.slug || '').toLowerCase()).first();
@@ -2269,7 +2339,7 @@ async function handleApi(req, env, url) {
   }
   if (p === '/api/admin/toss-check' && method === 'GET') {
     if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 볼 수 있습니다.');
-    const ck = tossClientKey(env), r = await fetch(TOSS_API + '/orders/STB00000000-000000000000', { headers: { Authorization: tossAuth(env) } });
+    const ck = tossClientKey(env), r = await fetch(tossApi(env) + '/orders/STB00000000-000000000000', { headers: { Authorization: tossAuth(env) } });
     const t = await r.json().catch(() => ({}));
     return json({ mode: /^live_/.test(ck) ? 'live' : 'test', widgetKey: /_gck_/.test(ck), status: r.status, code: t.code || '', keyOk: r.status === 404 || t.code === 'NOT_FOUND_PAYMENT' });
   }
@@ -2278,6 +2348,7 @@ async function handleApi(req, env, url) {
   if (p === '/api/jobs' && method === 'GET') return myJobs(env, me);
   if (p === '/api/admin/jobs' && method === 'GET') return adminJobs(env, me, url);
   { const jm = /^\/api\/jobs\/(j[0-9a-f]{16})\/files$/.exec(p); if (jm && method === 'POST') return jobAttach(req, env, me, jm[1]); }
+  { const bm = /^\/api\/books\/(\d{1,9})\/files$/.exec(p); if (bm && method === 'POST') return bookAttach(req, env, me, +bm[1]); }
   { const jm = /^\/api\/admin\/jobs\/(j[0-9a-f]{16})$/.exec(p); if (jm && method === 'POST') return adminJobUpdate(req, env, me, jm[1]); }
   { const jm = /^\/api\/admin\/jobs\/(j[0-9a-f]{16})\/ask$/.exec(p); if (jm && method === 'POST') return adminJobAsk(req, env, me, jm[1]); }
   { const jm = /^\/api\/jobs\/file\/(u[0-9a-f]{24})$/.exec(p); if (jm && method === 'GET') return jobFile(env, me, jm[1]); }
@@ -2360,7 +2431,7 @@ const RL_RULES = [
   ['/api/auth/signup', 'ip', 10, 3600e3], ['/api/auth/forgot', 'ip', 10, 3600e3], ['/api/auth/reset', 'ip', 20, 3600e3],
   ['/api/auth/google/complete', 'ip', 20, 600e3], ['/api/auth/withdraw', 'ip', 10, 600e3], ['/api/pay/order', 'ip', 40, 3600e3], ['/api/typeset', 'ip', 60, 3600e3],
   ['/api/typeset/cover', 'ip', 30, 3600e3], ['/api/cover/design', 'ip', 30, 3600e3], ['/api/my/drafts/doc', 'ip', 60, 3600e3],
-  ['/api/uploads', 'ip', 30, 3600e3], ['/api/org-quote', 'ip', 10, 3600e3],
+  ['/api/uploads', 'ip', 100, 3600e3], ['/api/org-quote', 'ip', 10, 3600e3],
 ];
 async function rateGuard(req, env, url) {
   if (req.method !== 'POST' || url.pathname === '/api/pay/webhook' || url.pathname.startsWith('/api/gx/')) return;
@@ -2443,7 +2514,11 @@ export default {
     }
   },
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(indexNowRun(env).catch(e => console.error('indexnow', e)));
-    ctx.waitUntil(uploadsCleanup(env).catch(e => console.error('uploads cleanup', e)));
+    // 10분마다: 결제 상태 대조(웹훅을 놓쳐도 가상계좌 입금·만료가 반영되게). 3시간마다: IndexNow·임시 파일 정리
+    ctx.waitUntil(payReconcile(env).catch(e => console.error('pay reconcile', e)));
+    if (event.cron !== '*/10 * * * *') {
+      ctx.waitUntil(indexNowRun(env).catch(e => console.error('indexnow', e)));
+      ctx.waitUntil(uploadsCleanup(env).catch(e => console.error('uploads cleanup', e)));
+    }
   }
 };

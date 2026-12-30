@@ -1,0 +1,326 @@
+"""셀더북 고객 흐름 종단 시험 (로컬 wrangler dev + tools/toss_mock.py).
+실제 요청으로 가입 → 출판 신청(방식별 파일) → 결제 승인 → 진행 현황 → 취소·환불 → 편집 의뢰·장바구니 → 추가 결제
+→ 컨펌 → 내 서점 판매 → 권한 검사까지 돌리고, 항목마다 통과/실패를 출력한다.
+실행: python3 tools/e2e_local.py  (관리자 계정 adm@example.com 이 ADMIN_EMAILS 에 있어야 한다)"""
+import glob, json, os, re, time, uuid, sys
+import requests
+
+B = 'http://localhost:8787'
+MOCK = 'http://127.0.0.1:8799/v1/payments'
+H = {'content-type': 'application/json', 'origin': B}
+OK, BAD = [], []
+PDF = b'%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n'
+
+
+def check(name, cond, info=''):
+    (OK if cond else BAD).append(name)
+    print(('  통과 ' if cond else '  실패 ') + name + ('' if cond else '  → ' + str(info)[:300]))
+    return cond
+
+
+def mails():
+    fs = glob.glob('/home/claude/stb-repo/.wrangler/tmp/**/email-text/*', recursive=True) + glob.glob('/tmp/**/email-text/*', recursive=True)
+    fs += glob.glob('/home/claude/stb-repo/.wrangler/tmp/**/email/**/*', recursive=True)
+    return sorted([f for f in fs if os.path.isfile(f)], key=os.path.getmtime)
+
+
+def last_mail_text(after):
+    out = []
+    for f in mails():
+        if os.path.getmtime(f) >= after:
+            out.append(open(f, encoding='utf-8', errors='ignore').read())
+    return '\n'.join(out)
+
+
+class U:
+    def __init__(s, email, name):
+        s.s = requests.Session(); s.email = email; s.name = name
+
+    def fix(s, r):
+        for c in s.s.cookies:  # 로컬은 http라 Secure 쿠키를 requests가 보내지 않는다
+            c.secure = False
+        return r
+
+    def post(s, path, body=None):
+        return s.fix(s.s.post(B + path, data=json.dumps(body or {}), headers=H))
+
+    def get(s, path):
+        return s.fix(s.s.get(B + path, headers={'origin': B}))
+
+    def up(s, name, data=PDF, ctype='application/pdf'):
+        r = s.s.post(B + '/api/uploads?name=' + requests.utils.quote(name), data=data, headers={'x-stb-upload': '1', 'content-type': ctype, 'origin': B})
+        assert r.status_code == 200, r.text
+        return r.json()['token']
+
+    def auth(s, pw='testpass123'):
+        r = s.post('/api/auth/login', {'email': s.email, 'password': pw})
+        if r.status_code == 200:
+            return
+        t0 = time.time() - 1
+        s.post('/api/auth/email-code', {'email': s.email}); time.sleep(1.2)
+        m = re.findall(r'\b(\d{6})\b', last_mail_text(t0))
+        v = s.post('/api/auth/email-verify', {'email': s.email, 'code': m[-1]}).json()
+        r = s.post('/api/auth/signup', {'name': s.name, 'email': s.email, 'password': 'testpass123', 'agree': True, 'vtoken': v['vtoken']})
+        assert r.status_code in (200, 201), r.text
+
+    def pay(s, o, key=None):
+        k = key or ('pk_' + uuid.uuid4().hex[:20])
+        return s.post('/api/pay/confirm', {'paymentKey': k, 'orderId': o['orderId'], 'amount': o['amount']})
+
+
+def pub_spec(**kw):
+    s = {'title': '시험 책 ' + uuid.uuid4().hex[:4], 'author': '홍길동', 'color': 'bw', 'pages': 200, 'qty': 10, 'size': 'a5', 'price': 18000,
+         'tpl': 1, 'own': True, 'touch': 'basic', 'cvMode': 'up', 'msMode': 'ready', 'cover': 'matte', 'isbn': True, 'ext': True, 'ebook': True}
+    s.update(kw)
+    return s
+
+
+def run():
+    stamp = str(int(time.time()))[-6:]
+    # 인증번호는 IP당 하루 한도가 있어, E2E_USERS=저자,다른회원 으로 이미 만든 시험 계정을 다시 쓸 수 있다
+    pre = os.environ.get('E2E_USERS', '').split(',')
+    au = U(pre[0] if len(pre) == 2 else 'author%s@example.com' % stamp, '저자시험'); au.auth()
+    other = U(pre[1] if len(pre) == 2 else 'other%s@example.com' % stamp, '다른회원'); other.auth()
+    ad = U('adm@example.com', '관리자'); ad.auth('check1234')
+    check('가입·로그인', au.get('/api/me').json().get('member', {}).get('email') == au.email)
+    check('관리자 권한', ad.get('/api/admin/toss-check').status_code == 200)
+    check('일반 회원은 관리자 API 거부', au.get('/api/admin/dashboard').status_code == 403)
+
+    print('\n[출판 신청 · 파일]')
+    r = au.post('/api/pay/order', {'spec': pub_spec()})
+    check('본문·표지 파일 없이 신청하면 거절', r.status_code == 400 and '본문 PDF' in r.text and '표지 PDF' in r.text, r.text)
+    tb, tc = au.up('본문.pdf'), au.up('표지.pdf')
+    r = au.post('/api/pay/order', {'spec': pub_spec(files=[{'token': tb, 'role': 'body'}])})
+    check('표지 파일만 빠져도 거절', r.status_code == 400 and '표지 PDF' in r.text, r.text)
+    tb2 = other.up('남의파일.pdf')
+    r = au.post('/api/pay/order', {'spec': pub_spec(files=[{'token': tb2, 'role': 'body'}, {'token': tc, 'role': 'cover'}])})
+    check('다른 회원 파일 토큰은 거절', r.status_code == 400, r.text)
+    sp = pub_spec(files=[{'token': tb, 'role': 'body'}, {'token': tc, 'role': 'cover'}])
+    o = au.post('/api/pay/order', {'spec': sp}).json()
+    check('파일 붙여 주문 생성', bool(o.get('orderId')), o)
+    r = au.post('/api/pay/order', {'spec': pub_spec(files=[{'token': tb, 'role': 'body'}, {'token': tc, 'role': 'cover'}])})
+    check('이미 쓴 파일 토큰 재사용 거절', r.status_code == 400, r.text)
+    bad = dict(o); bad['amount'] = o['amount'] - 100
+    o_bad = au.post('/api/pay/order', {'spec': pub_spec(files=[{'token': au.up('a.pdf'), 'role': 'body'}, {'token': au.up('b.pdf'), 'role': 'cover'}])}).json()
+    r = au.post('/api/pay/confirm', {'paymentKey': 'pk_' + uuid.uuid4().hex[:20], 'orderId': o_bad['orderId'], 'amount': o_bad['amount'] - 100})
+    check('금액 위조 승인 거절', r.status_code == 400, r.text)
+    t0 = time.time() - 1
+    r = au.pay(o)
+    check('결제 승인(모의) → 결제 완료', r.status_code == 200 and r.json()['order']['status'] == 'DONE', r.text)
+    mt = last_mail_text(t0)
+    check('편집팀 결제 알림에 파일 링크', '본문 PDF: 본문.pdf' in mt and '표지 PDF: 표지.pdf' in mt, mt[-800:])
+    check('회원 결제 완료 메일', '결제가 완료' in mt)
+    r = au.pay(o)
+    check('같은 결제 두 번 승인해도 그대로', r.status_code == 200 and r.json()['order']['status'] == 'DONE', r.text)
+    bk = [b for b in au.get('/api/my/books').json()['books'] if b['orderId'] == o['orderId']]
+    check('책 기록 생성', len(bk) == 1, bk)
+    b = bk[0]
+    check('내 출판 현황에 보낸 파일 표시', sorted(f['role'] for f in b['files']) == ['body', 'cover'] and b['need'] == [], b)
+    check('남은 결제액 표시(취소 버튼 금액)', b['payLeft'] == o['amount'], b)
+    adb = [x for x in ad.get('/api/admin/books').json()['books'] if x['id'] == b['id']][0]
+    check('관리자 책 목록에도 파일', len(adb.get('files', [])) == 2, adb)
+    dash = ad.get('/api/admin/dashboard?status=all').json()
+    row = [x for x in dash['orders'] if x['orderId'] == o['orderId']][0]
+    check('관리자 대시보드 주문에 파일', sorted(f['name'] for f in row['files']) == ['본문.pdf', '표지.pdf'], row['files'])
+    tok = row['files'][0]['token']
+    check('관리자 파일 내려받기', ad.get('/api/admin/uploads/' + tok).content.startswith(b'%PDF'))
+    check('일반 회원은 관리자 파일 거부', other.get('/api/admin/uploads/' + tok).status_code in (401, 403))
+
+    print('\n[결제 뒤 파일 보내기 · 예전 주문]')
+    # 예전 결함으로 파일 없이 결제된 주문을 흉내: 파일 없는 spec 으로 바로 DB에 넣을 수 없으니 원고 방식(layout) 주문을 원고 없이 만든 뒤 파일을 지운다
+    to = au.post('/api/pay/order', {'spec': pub_spec(msMode='layout', cvMode='up', files=[{'token': au.up('원고.docx', b'PK\x03\x04', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'), 'role': 'doc'}, {'token': au.up('표지2.pdf'), 'role': 'cover'}])}).json()
+    check('내지 디자인 맡김 주문(원고·표지)', bool(to.get('orderId')), to)
+    au.pay(to)
+    b2 = [x for x in au.get('/api/my/books').json()['books'] if x['orderId'] == to['orderId']][0]
+    check('원고 방식 책 파일', sorted(f['role'] for f in b2['files']) == ['cover', 'doc'] and b2['need'] == [], b2)
+    t0 = time.time() - 1
+    r = au.post('/api/books/%s/files' % b2['id'], {'files': [{'token': au.up('표지_수정.pdf'), 'role': 'cover'}]})
+    check('결제 뒤 파일 추가로 보내기', r.status_code == 200, r.text)
+    check('편집팀에 파일 도착 메일', '출판 파일 도착' in last_mail_text(t0) or '표지_수정.pdf' in last_mail_text(t0))
+    r = other.post('/api/books/%s/files' % b2['id'], {'files': [{'token': other.up('x.pdf'), 'role': 'cover'}]})
+    check('남의 책에 파일 보내기 거절', r.status_code == 404, r.text)
+
+    print('\n[출판 취소]')
+    t0 = time.time() - 1
+    r = au.post('/api/cancel', {'book': b['id'], 'reason': ''})
+    check('접수 단계 즉시 취소·전액 환불', r.status_code == 200 and r.json().get('state') == 'canceled' and r.json().get('refund') == o['amount'], r.text)
+    bb = [x for x in au.get('/api/my/books').json()['books'] if x['id'] == b['id']][0]
+    check('취소 후 책 상태 취소', bb['status'] == 'CANCELED', bb)
+    check('취소 메일', '취소가 완료' in last_mail_text(t0), last_mail_text(t0)[-400:])
+    r = au.post('/api/cancel', {'book': b['id'], 'reason': ''})
+    check('이미 취소한 건 다시 취소 거절', r.status_code == 409, r.text)
+    # 기본 검토 시작 뒤에는 요청 → 관리자 승인(부분 환불)
+    ad.post('/api/admin/books/%s/review' % b2['id'])
+    b2 = [x for x in au.get('/api/my/books').json()['books'] if x['id'] == b2['id']][0]
+    check('기본 검토 시작이 회원 화면에 반영', b2['reviewAt'] > 0, b2)
+    r = au.post('/api/cancel', {'book': b2['id'], 'reason': ''})
+    check('검토 뒤 사유 없는 취소 요청 거절', r.status_code == 400, r.text)
+    r = au.post('/api/cancel', {'book': b2['id'], 'reason': '사정이 생겼습니다'})
+    check('검토 뒤 취소 요청 접수', r.status_code == 200 and r.json().get('state') == 'requested', r.text)
+    cx = [c for c in ad.get('/api/admin/dashboard?status=all').json()['cancels'] if c.get('bookId') == b2['id'] or c.get('book_id') == b2['id'] or c.get('title', '').find(b2['title']) >= 0]
+    check('관리자 취소 요청 목록', len(cx) >= 1, cx)
+    if cx:
+        cid = cx[0]['id']
+        r = ad.post('/api/admin/cancels/' + cid, {'action': 'approve', 'refund': to['amount'] + 1})
+        check('환불액이 결제액보다 크면 거절', r.status_code == 400, r.text)
+        r = ad.post('/api/admin/cancels/' + cid, {'action': 'approve', 'refund': to['amount'] - 22000, 'note': '검토 작업비 공제'})
+        check('취소 승인·부분 환불', r.status_code == 200, r.text)
+        dd = [x for x in ad.get('/api/admin/dashboard?status=all').json()['orders'] if x['orderId'] == to['orderId']][0]
+        check('주문 부분 환불 상태', dd['status'] in ('PARTIAL_CANCELED', 'CANCELED') and dd['canceled'] == to['amount'] - 22000, dd)
+
+    print('\n[편집·디자인 의뢰 · 장바구니]')
+    so = au.post('/api/pay/order', {'spec': {'kind': 'service', 'svc': 'edit', 'title': '원고 시험', 'pages': 300, 'files': [au.up('원고.pdf')]}}).json()
+    check('편집기획 300쪽 금액(250쪽 넘는 쪽만 비례)', so.get('supply') == 576000, so)
+    au.pay(so)
+    jobs = [j for j in au.get('/api/jobs').json()['jobs'] if j['orderId'] == so['orderId']]
+    check('작업 카드 생성·원고 파일', len(jobs) == 1 and len(jobs[0]['mine']) == 1, jobs)
+    j = jobs[0]
+    r = au.post('/api/jobs/%s/files' % j['id'], {'tokens': [au.up('추가.pdf')]})
+    check('의뢰 파일 추가', r.status_code == 200, r.text)
+    t0 = time.time() - 1
+    r = ad.post('/api/admin/jobs/' + j['id'], {'step': 2, 'note': '원고 확인했습니다', 'notify': True})
+    check('관리자 단계 변경', r.status_code == 200, r.text)
+    j = [x for x in au.get('/api/jobs').json()['jobs'] if x['id'] == j['id']][0]
+    check('회원 화면 단계 반영', j['step'] == 2, j)
+    check('단계 변경 메일', '원고 확인' in last_mail_text(t0))
+    r = au.post('/api/cancel', {'job': j['id'], 'reason': '취소합니다'})
+    check('작업 진행 뒤 취소는 요청으로', r.status_code == 200 and r.json()['state'] == 'requested', r.text)
+    co = au.post('/api/pay/order', {'spec': {'kind': 'cart', 'phone': '010-1234-5678', 'items': [{'svc': 'cover', 'title': '장바구니 책'}, {'svc': 'layout', 'title': '장바구니 책', 'pages': 120, 'files': [au.up('장바구니원고.pdf')]}]}}).json()
+    check('장바구니 금액(표지 10만+내지 25만)', co.get('supply') == 350000, co)
+    au.pay(co)
+    cj = [x for x in au.get('/api/jobs').json()['jobs'] if x['orderId'] == co['orderId']]
+    check('장바구니 품목별 작업 2건', len(cj) == 2, cj)
+    if len(cj) == 2:
+        cover = [x for x in cj if x['svc'] == 'cover'][0]
+        r = au.post('/api/cancel', {'job': cover['id']})
+        check('장바구니 한 품목만 즉시 취소', r.status_code == 200 and r.json()['refund'] == 110000, r.text)
+        dd = [x for x in ad.get('/api/admin/dashboard?status=all').json()['orders'] if x['orderId'] == co['orderId']][0]
+        check('주문 부분 환불 110,000원', dd['status'] == 'PARTIAL_CANCELED' and dd['canceled'] == 110000, dd)
+
+    print('\n[가상계좌 · 실패]')
+    vo = au.post('/api/pay/order', {'spec': {'kind': 'service', 'svc': 'cover', 'title': '가상계좌 시험'}}).json()
+    t0 = time.time() - 1
+    r = au.pay(vo, 'vbank_' + uuid.uuid4().hex[:16])
+    check('가상계좌 발급 → 입금 대기', r.status_code == 200 and r.json()['order']['status'] == 'WAITING_FOR_DEPOSIT', r.text)
+    mt = last_mail_text(t0)
+    check('가상계좌 메일에 입금 기한·자동 취소 안내', '자동' in mt and ('기한' in mt or '까지' in mt), mt[-600:])
+    requests.post(MOCK + '/_deposit', json={'orderId': vo['orderId']})
+    au.post('/api/pay/webhook', {'data': {'orderId': vo['orderId']}})
+    dd = [x for x in ad.get('/api/admin/dashboard?status=all').json()['orders'] if x['orderId'] == vo['orderId']][0]
+    check('입금 웹훅 → 결제 완료', dd['status'] == 'DONE', dd)
+    vo2 = au.post('/api/pay/order', {'spec': {'kind': 'service', 'svc': 'cover', 'title': '웹훅 없는 입금'}}).json()
+    au.pay(vo2, 'vbank_' + uuid.uuid4().hex[:16])
+    requests.post(MOCK + '/_deposit', json={'orderId': vo2['orderId']})
+    t0 = time.time() - 1
+    requests.get(B + '/__scheduled?cron=' + requests.utils.quote('*/10 * * * *'))
+    time.sleep(2)
+    dd = [x for x in ad.get('/api/admin/dashboard?status=all').json()['orders'] if x['orderId'] == vo2['orderId']][0]
+    check('웹훅 없이도 10분 대조로 입금 반영', dd['status'] == 'DONE', dd)
+    check('입금 반영 뒤 작업 카드 생성', any(j['orderId'] == vo2['orderId'] for j in au.get('/api/jobs').json()['jobs']))
+    check('입금 반영 메일', '결제가 완료' in last_mail_text(t0))
+    fo = au.post('/api/pay/order', {'spec': {'kind': 'service', 'svc': 'cover', 'title': '실패 시험'}}).json()
+    r = au.pay(fo, 'fail_' + uuid.uuid4().hex[:16])
+    check('카드 거절 시 오류 안내', r.status_code == 400 and '거절' in r.text, r.text)
+    r = au.pay(fo)
+    check('거절 뒤 다시 결제 가능', r.status_code == 200 and r.json()['order']['status'] == 'DONE', r.text)
+
+    print('\n[추가 결제 · 컨펌 · 내 서점]')
+    po = au.post('/api/pay/order', {'spec': pub_spec(files=[{'token': au.up('c.pdf'), 'role': 'body'}, {'token': au.up('d.pdf'), 'role': 'cover'}])}).json()
+    au.pay(po)
+    pb = [x for x in au.get('/api/my/books').json()['books'] if x['orderId'] == po['orderId']][0]
+    r = ad.post('/api/admin/extra', {'orderId': po['orderId'], 'pages': 240})
+    check('추가 결제 요청', r.status_code == 200, r.text)
+    ex = [x for x in au.get('/api/extras').json().get('extras', []) if x.get('status') == 'PENDING']
+    check('회원 추가 결제 안내', len(ex) >= 1, ex)
+    if ex:
+        eo = au.post('/api/pay/order', {'spec': {'kind': 'extra', 'id': ex[0]['id']}}).json()
+        r = au.pay(eo)
+        check('추가 결제 승인', r.status_code == 200 and r.json()['order']['status'] == 'DONE', r.text)
+        ex2 = [x for x in au.get('/api/extras').json().get('extras', []) if x['id'] == ex[0]['id']][0]
+        check('추가 결제 완료 반영', ex2['status'] == 'PAID', ex2)
+    for kind in ('cover', 'body'):
+        r = ad.s.post(B + '/api/admin/confirms/upload?book=%s&kind=%s&name=%s.pdf' % (pb['id'], kind, kind), data=PDF, headers={'x-stb-upload': '1', 'content-type': 'application/pdf', 'origin': B})
+        check('컨펌 파일 올리기 ' + kind, r.status_code == 200, r.text)
+    cfs = au.get('/api/confirms?book=%s' % pb['id']).json()
+    items = cfs.get('items', [])
+    check('회원 컨펌 목록', len(items) == 2, cfs)
+    for c in items:
+        r = au.post('/api/confirms/%s/decide' % c['id'], {'action': 'confirm', 'agree': True})
+        check('컨펌 ' + c.get('kind', ''), r.status_code == 200, r.text)
+    pb = [x for x in au.get('/api/my/books').json()['books'] if x['id'] == pb['id']][0]
+    check('컨펌 뒤 인쇄 준비(잠김)', pb['locked'], pb)
+    r = au.post('/api/books/%s/files' % pb['id'], {'files': [{'token': au.up('late.pdf'), 'role': 'body'}]})
+    check('컨펌 뒤 파일 교체 거절', r.status_code == 400, r.text)
+    r = au.post('/api/cancel', {'book': pb['id'], 'reason': '취소'})
+    check('컨펌 뒤 취소 거절/요청만', r.status_code in (200, 400, 409), r.text)
+    ad.post('/api/admin/books/status', {'id': pb['id'], 'status': 'ON_SALE'})
+    slug = 'e2e' + stamp
+    r = au.post('/api/my/store', {'slug': slug, 'name': '시험 서재', 'shelf': [pb['id']]})
+    check('내 서점 저장', r.status_code == 200, r.text)
+    pub = requests.get(B + '/api/store/' + slug).json()
+    check('공개 서점에 판매 책', [x['id'] for x in pub['books']] == [pb['id']], pub)
+    check('공개 서점에 주문번호·환불 정보 없음', all('orderId' not in x and 'payLeft' not in x and 'files' not in x for x in pub['books']), pub['books'])
+    so2 = other.post('/api/pay/order', {'spec': {'kind': 'store', 'slug': slug, 'bookId': pb['id'], 'qty': 10, 'ship': {'name': '독자', 'tel': '010-2222-3333', 'addr': '서울 종로구'}}}).json()
+    check('독자 주문 생성', so2.get('amount') == pb['price'] * 10, so2)
+    t0 = time.time() - 1
+    r = other.pay(so2)
+    check('독자 결제 승인', r.status_code == 200 and r.json()['order']['status'] == 'DONE', r.text)
+    so_list = au.get('/api/my/store-orders').json()['orders']
+    check('저자 판매 현황에 주문', any(x['orderId'] == so2['orderId'] for x in so_list), so_list)
+
+    print('\n[수정 요청 · 유료 차수]')
+    ro = au.post('/api/pay/order', {'spec': pub_spec(files=[{'token': au.up('r1.pdf'), 'role': 'body'}, {'token': au.up('r2.pdf'), 'role': 'cover'}])}).json()
+    au.pay(ro)
+    rb = [x for x in au.get('/api/my/books').json()['books'] if x['orderId'] == ro['orderId']][0]
+    def cf_up():
+        return ad.s.post(B + '/api/admin/confirms/upload?book=%s&kind=body&name=body.pdf' % rb['id'], data=PDF, headers={'x-stb-upload': '1', 'content-type': 'application/pdf', 'origin': B}).json()
+    for rnd in (1, 2):
+        c = cf_up()
+        r = au.post('/api/confirms/%s/decide' % c['id'], {'action': 'revise', 'note': '%d차 수정 부탁드립니다' % rnd})
+        check('%d차 수정 요청 무료' % rnd, r.status_code == 200 and r.json().get('status') == 'REVISE', r.text)
+    c = cf_up()
+    r = au.post('/api/confirms/%s/decide' % c['id'], {'action': 'revise', 'note': '3차 수정'})
+    check('3차부터 수정 작업비 안내', r.status_code == 402 and r.json().get('fee') == 20000, r.text)
+    rvo = au.post('/api/pay/order', {'spec': {'kind': 'revise', 'confirmId': c['id'], 'note': '3차 수정 내용'}}).json()
+    check('수정 작업비 주문 20,000원', rvo.get('amount') == 20000, rvo)
+    t0 = time.time() - 1
+    r = au.pay(rvo)
+    check('수정 작업비 결제 → 수정 요청 접수', r.status_code == 200 and r.json()['order']['status'] == 'DONE', r.text)
+    items = au.get('/api/confirms?book=%s' % rb['id']).json().get('items', [])
+    check('3차 파일 상태 수정 요청', any(x['round'] == 3 and x['status'] == 'REVISE' for x in items), items)
+
+    print('\n[계정]')
+    t0 = time.time() - 1
+    r = au.post('/api/auth/forgot', {'email': au.email})
+    tok = re.findall(r'reset=([0-9a-f]{64})', last_mail_text(t0))
+    check('비밀번호 재설정 메일', r.status_code == 200 and bool(tok), r.text)
+    if tok:
+        r = au.post('/api/auth/reset', {'token': tok[-1], 'password': 'testpass123'})
+        check('비밀번호 재설정', r.status_code == 200, r.text)
+        check('재설정 링크 재사용 거절', au.post('/api/auth/reset', {'token': tok[-1], 'password': 'testpass123'}).status_code in (400, 410))
+    au.auth()
+    r = au.post('/api/my/drafts', {'id': str(int(time.time() * 1000)), 'data': {'title': '임시 저장 시험', 'step': 2}})
+    check('작성 중인 책 저장', r.status_code == 200, r.text)
+    ds = au.get('/api/my/drafts').json()
+    check('작성 중인 책 목록', any('임시 저장 시험' in json.dumps(d, ensure_ascii=False) for d in ds.get('drafts', ds.get('items', []))), str(ds)[:300])
+    r = au.post('/api/auth/withdraw', {'agree': True, 'password': 'wrong-pass'})
+    check('탈퇴 시 비밀번호 틀리면 거절', r.status_code == 403, r.text)
+    r = au.post('/api/auth/withdraw', {'agree': True, 'password': 'testpass123', 'reason': '시험'})
+    check('진행 중인 건이 있으면 탈퇴 대기', r.status_code == 200 and r.json().get('state') == 'waiting' and r.json().get('blockers'), r.text)
+    r = au.post('/api/auth/withdraw/cancel')
+    check('탈퇴 요청 취소', r.status_code == 200, r.text)
+
+    print('\n[권한]')
+    check('비로그인 내 책 거절', requests.get(B + '/api/my/books').status_code == 401)
+    check('남의 작업 파일 보내기 거절', other.post('/api/jobs/%s/files' % j['id'], {'tokens': [other.up('z.pdf')]}).status_code in (403, 404))
+    check('남의 주문 결제 승인 거절', other.post('/api/pay/confirm', {'paymentKey': 'pk_x' + uuid.uuid4().hex[:10], 'orderId': po['orderId'], 'amount': po['amount']}).status_code == 404)
+    check('다른 사이트에서 온 요청 거절', requests.post(B + '/api/auth/login', data='{}', headers={'content-type': 'application/json', 'origin': 'https://evil.example'}).status_code == 403)
+
+    print('\n결과: 통과 %d · 실패 %d' % (len(OK), len(BAD)))
+    for x in BAD:
+        print('  실패:', x)
+    return not BAD
+
+
+if __name__ == '__main__':
+    sys.exit(0 if run() else 1)
