@@ -1653,6 +1653,43 @@ async function applyRepay(env, n, s) {
   let os = {}; try { os = JSON.parse(o.spec); } catch (e) { }
   await mailPaid(env, o, os);
 }
+// 테스트 결제(미청구) 주문 취소 처리: 주문·작업·책을 취소로 바꾸고 받은 원고 파일을 지운 뒤, 사과·취소 안내 메일을 보낸다(토스 실결제가 없어 환불 요청은 하지 않음)
+async function adminTestCancel(req, env, me) {
+  if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 처리할 수 있습니다.');
+  const b = await readBody(req);
+  const o = await env.DB.prepare('SELECT * FROM pay_orders WHERE order_id = ?').bind(String(b.orderId || '')).first();
+  if (!o || !/sandbox/.test(o.receipt_url || '') || o.status === 'CANCELED') throw new HttpError(400, '테스트 환경에서 처리된(청구되지 않은) 결제 완료 주문만 이렇게 취소할 수 있습니다.');
+  let s = {}; try { s = JSON.parse(o.spec); } catch (e) { }
+  const now = nowIso();
+  await env.DB.prepare("UPDATE pay_orders SET status = 'CANCELED', canceled_amount = amount, updated_at = ? WHERE order_id = ?").bind(now, o.order_id).run();
+  await env.DB.prepare("UPDATE extras SET status = 'CANCELED' WHERE src_order = ? AND status = 'PENDING'").bind(o.order_id).run();
+  const jobs = ((await env.DB.prepare('SELECT id, files0 FROM jobs WHERE order_id = ?').bind(o.order_id).all()).results) || [];
+  const toks = new Set();
+  for (const j of jobs) {
+    await env.DB.prepare('UPDATE jobs SET canceled = 1, updated_at = ? WHERE id = ?').bind(now, j.id).run();
+    await env.DB.prepare('INSERT INTO job_log(job_id, text, by_staff, at) VALUES (?, ?, 1, ?)').bind(j.id, '테스트 결제로 처리되어 결제를 취소했습니다', now).run();
+    try { JSON.parse(j.files0).forEach(f => f.token && toks.add(f.token)); } catch (e) { }
+    for (const u of ((await env.DB.prepare('SELECT token FROM uploads WHERE ref IN (?, ?)').bind('job:' + j.id + ':m', 'job:' + j.id + ':s').all()).results || [])) toks.add(u.token);
+  }
+  for (const u of ((await env.DB.prepare('SELECT token FROM uploads WHERE ref = ?').bind('order:' + o.order_id).all()).results || [])) toks.add(u.token);
+  if (toks.size && env.FILES) await env.FILES.delete([...toks].map(t => 'uploads/' + t));
+  for (const t of toks) await env.DB.prepare('DELETE FROM uploads WHERE token = ?').bind(t).run();
+  await env.DB.prepare('UPDATE jobs SET files0 = ? WHERE order_id = ?').bind('[]', o.order_id).run();
+  if (o.kind === 'publish') await env.DB.prepare("UPDATE books SET status = 'CANCELED', status_at = ? WHERE pay_order_id = ?").bind(now, o.order_id).run();
+  if (b.mail !== false) {
+    const d = new Date(new Date(o.created_at).getTime() + 9 * 3600e3), day = (d.getUTCMonth() + 1) + '월 ' + d.getUTCDate() + '일';
+    const title = s.title || (Array.isArray(s.items) && s.items[0] && s.items[0].title) || '';
+    const what = o.kind === 'publish' ? '『' + title + '』 출판' : '『' + title + '』 ' + (Array.isArray(s.items) ? s.items.map(it => SVC[it.svc] || '편집').join('·') : (SVC[s.svc] || '편집·디자인'));
+    await mailMember(env, o.member_id, '[셀더북] ' + day + ' 결제 건 취소 안내와 사과 말씀', [
+      day + ' 셀더북에서 신청해 주신 ' + what + ' 결제와 관련해 안내를 드립니다.', '',
+      '셀더북은 현재 베타 오픈 기간으로 결제 시스템을 점검하고 있습니다. 결제가 정식 결제 연동 전에 시험용 결제 환경에서 이루어져 실제 결제가 아닌 테스트 결제로 처리되었고, 자동으로 취소되었습니다. 결제 완료 화면과 안내 메일을 받으셨을 텐데 혼란과 불편을 드려 진심으로 죄송합니다.',
+      '## 결제 취소', '해당 결제는 취소 처리해 드렸습니다. 실제로 청구된 금액이 없어 카드 명세서에도 나타나지 않으며, 따로 하실 일은 없습니다. 혹시 카드사 승인 문자를 받으셨다면 이 메일로 알려 주세요. 바로 확인해 드리겠습니다.',
+      '## 보내 주신 원고', '보내 주신 원고 파일은 결제 취소와 함께 안전하게 정리했습니다. 다시 맡겨 주실 일이 생기면 언제든 편하게 연락 주세요.', '',
+      '셀더북을 믿고 원고를 보내 주셨는데 불편을 드려 거듭 사과드립니다. 더 꼼꼼히 준비하겠습니다.', '',
+      '한 해 마무리 잘하시고, 새해 복 많이 받으십시오.'], null);
+  }
+  return json({ ok: true, files: toks.size, jobs: jobs.length });
+}
 /* ---------- 추가 결제 (2026-12-30) ----------
    신청 때 면수보다 실제 조판·원고 면수가 늘면, 편집팀이 관리자 대시보드에서 실제 면수를 넣어 추가 결제를 요청한다.
    금액은 서버가 같은 요금식으로 다시 계산한 차액만(늘어난 몫) 받고, 회원에게는 결제 메일과 별도의 알림 메일을 보낸다 */
@@ -2223,6 +2260,7 @@ async function handleApi(req, env, url) {
   if (p === '/api/extras' && method === 'GET') return myExtras(env, me);
   if (p === '/api/cancel' && method === 'POST') return memberCancel(req, env, me);
   if (p === '/api/admin/repay' && method === 'POST') return adminRepay(req, env, me);
+  if (p === '/api/admin/test-cancel' && method === 'POST') return adminTestCancel(req, env, me);
   if (p === '/api/admin/mail-samples' && method === 'POST') return adminMailSamples(env, me, await readBody(req));
   if (p === '/api/admin/mail-test' && method === 'POST') {
     if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 보낼 수 있습니다.');
