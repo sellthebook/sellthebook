@@ -121,7 +121,7 @@ def main():
         books = shelf(b['title'], f"{b['author']} · {b['publisher']} · {b['published'][:4]} · {b['pages']}쪽", b['price'], url + 'cover.jpg', b['links'], '신간', '<a class="btn line" href="#serial">본문 연재 읽기</a>')
         books += ''.join(shelf(m['title'], f"{b['author']} · {m['publisher']} · {m['published'][:4]} · {m['pages']}쪽", m['price'], url + m['cover'], m['links'], m['badge']) for m in b['more'])
         body = f'''<section><h2>저자의 책</h2><div class="shelf">{books}</div></section>
-<section><h2>저자 소개</h2><div class="who"><div>{''.join(f'<p>{e(t)}</p>' for t in b['bio'])}</div><div><h3>주요 이력</h3><ul>{''.join(f'<li>{e(c)}</li>' for c in b['career'])}</ul></div></div></section>
+<section class="who"><div><h2>저자 소개</h2>{''.join(f'<p>{e(t)}</p>' for t in b['bio'])}</div><div><h2>주요 이력</h2><ul>{''.join(f'<li>{e(c)}</li>' for c in b['career'])}</ul></div></section>
 <section id="serial"><h2>본문 연재</h2><p class="lead">{e(T)}의 본문 일부를 차례로 싣습니다.</p><table class="board"><thead><tr><th>회</th><th>제목</th><th>날짜</th></tr></thead><tbody>{rows}</tbody></table></section>
 <section><h2>신간 소개</h2><blockquote>{e(b['tagline'])}</blockquote><p>{e(b['summary'])}</p>
 <dl><dt>발행</dt><dd>{dot(b['published'])} · {e(b['publisher'])}</dd><dt>분야</dt><dd>{e(b['field'])}</dd><dt>ISBN</dt><dd>{b['isbn']}</dd><dt>사양</dt><dd>{b['pages']}쪽 · {b['size']}</dd><dt>정가</dt><dd>{b['price']:,}원</dd><dt>서점</dt><dd>{shops}</dd></dl></section>
