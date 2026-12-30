@@ -964,7 +964,7 @@ let WDX=false;try{const q=new URLSearchParams(location.search);if(q.get('wdx')){
 const ymdK=iso=>{const d=new Date(new Date(iso).getTime()+9*3600e3);return d.getUTCFullYear()+'.'+String(d.getUTCMonth()+1).padStart(2,'0')+'.'+String(d.getUTCDate()).padStart(2,'0')};
 async function renderAccount(){const box=$('#acctBox');if(!box||!getMember())return;if(!API){box.innerHTML='<p class="muted">회원 정보는 서버 연동 뒤에 볼 수 있습니다.</p>';return}
   let a;try{a=(await api('my/account')).account}catch(x){box.innerHTML='<p class="err">'+esc(x.message)+'</p>';return}
-  const how=[a.password?'이메일·비밀번호':'',a.google?'Google':''].filter(Boolean).join(', ');
+  const how=[a.password?'이메일·비밀번호':'',a.google?'Google':'',...(a.social||[]).map(k=>PN[k]||k)].filter(Boolean).join(', ');
   let h='<dl class="acct-dl"><dt>이름(필명)</dt><dd>'+esc(a.name)+'</dd><dt>이메일</dt><dd>'+esc(a.email)+'</dd><dt>가입일</dt><dd>'+ymdK(a.joined)+'</dd><dt>로그인 방식</dt><dd>'+esc(how)+'</dd></dl>';
   h+='<div class="wd-box"><h3>회원 탈퇴</h3>';
   if(a.request){h+='<p><b>'+ymdK(a.request.requestedAt)+'에 탈퇴를 요청하셨습니다.</b> 아래 진행 중인 건을 마무리한 뒤 탈퇴를 완료하고 메일로 알려 드립니다.</p><ul>'+(a.blockers.length?a.blockers:a.request.blockers).map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul><button class="btn" type="button" id="wdCancel">탈퇴 요청 취소</button><p class="err" id="wdErr"></p>'}
