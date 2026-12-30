@@ -44,6 +44,9 @@ const SCHEMA = [
   // 2026-12-30 원고·자료 첨부: 편집·디자인 신청, 기관 견적 문의에 붙인 파일(R2 uploads/<token>). ref가 비어 있는 채 3일이 지나면 크론이 지운다
   `CREATE TABLE IF NOT EXISTS uploads(token TEXT PRIMARY KEY, name TEXT NOT NULL, size INTEGER NOT NULL, type TEXT NOT NULL, member_id INTEGER, ip TEXT NOT NULL DEFAULT '', ref TEXT, created_at INTEGER NOT NULL)`,
   // 2026-12-30 네이버·카카오(다음)·페이스북 로그인: 소셜 계정 고유번호 ↔ 회원
+  `CREATE TABLE IF NOT EXISTS extras(id TEXT PRIMARY KEY, src_order TEXT NOT NULL, item INTEGER NOT NULL DEFAULT -1, member_id INTEGER NOT NULL, kind TEXT NOT NULL, title TEXT NOT NULL, pages_from INTEGER NOT NULL, pages_to INTEGER NOT NULL, rows TEXT NOT NULL, supply INTEGER NOT NULL, vat INTEGER NOT NULL, amount INTEGER NOT NULL, note TEXT, status TEXT NOT NULL, pay_order TEXT, created_at TEXT NOT NULL, paid_at TEXT)`,
+  'CREATE INDEX IF NOT EXISTS extras_member ON extras(member_id, status)',
+  'CREATE INDEX IF NOT EXISTS extras_src ON extras(src_order)',
   `CREATE TABLE IF NOT EXISTS social_links(provider TEXT NOT NULL, sub TEXT NOT NULL, member_id INTEGER NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY(provider, sub))`,
   `CREATE INDEX IF NOT EXISTS social_member ON social_links(member_id)`,
   `CREATE TABLE IF NOT EXISTS indexnow(url TEXT PRIMARY KEY, lastmod TEXT NOT NULL, sent_at INTEGER NOT NULL)`,
@@ -489,7 +492,7 @@ function priceHint(msgs) {
   if (pages > 800) return '\n\n[서버 계산 결과]\n' + pages + '쪽은 계산기 범위(24~800쪽)를 넘습니다. 금액을 말하지 말고 편집팀 견적([문의하기](#ask) 또는 1800-9386)으로 안내한다.';
   let p = Math.min(800, Math.max(24, pages || PRICE.base)); if (p % 2) p++;
   const Q = Math.max(PRICE.minQty, qty || PRICE.minQty);
-  const unit = c => Math.ceil(PRICE.print[c] * p / PRICE.base / 100) * 100, opt = v => Math.ceil(v * p / PRICE.base / 1000) * 1000;
+  const unit = c => Math.ceil(PRICE.print[c] * p / PRICE.base / 100) * 100, opt = v => Math.ceil(v * Math.max(p, PRICE.base) / PRICE.base / 1000) * 1000;
   const L = [`조건: ${p}쪽${pages ? '' : '(면수 미지정, 250쪽 기준)'}, ${Q}권${qty && qty < PRICE.minQty ? '(10권 미만이라 10권으로 계산)' : qty ? '' : '(부수 미지정, 최소 10권 기준)'}`];
   for (const c of color ? [color] : ['bw', 'color']) L.push(`${c === 'bw' ? '1도 흑백' : '4도 컬러'}: 1권 ${wonK(unit(c))}, ${Q}권 인쇄비 ${wonK(unit(c) * Q)}`);
   L.push(`편집기획 ${wonK(opt(PRICE.edit))}, 표지 디자인 ${wonK(PRICE.cover)}, 내지 디자인 ${wonK(opt(PRICE.layout))}`);
@@ -1203,7 +1206,8 @@ function quoteOf(s) {
   if (!color || !(pages >= PAY_PRICE.minPages && pages <= 800) || pages % 2 || !(qty >= PAY_PRICE.minQty && qty <= PAY_PRICE.maxQty))
     throw new HttpError(400, '책 사양이 올바르지 않습니다. 신청 내용을 다시 확인해 주세요.');
   const unit = Math.ceil(PAY_PRICE.print[color] * pages / PAY_PRICE.basePages / 100) * 100;
-  const opt = k => k === 'cover' ? PAY_PRICE.opt.cover : Math.ceil(PAY_PRICE.opt[k] * pages / PAY_PRICE.basePages / 1000) * 1000;
+  // 편집기획·내지 디자인: 250쪽까지는 기준가, 넘는 쪽만 비례해 더한다(2026-12-30). 인쇄비는 면수에 비례
+  const opt = k => k === 'cover' ? PAY_PRICE.opt.cover : optPrice(k, pages);
   const rows = [['인쇄 ' + qty + '권 (1권 ' + unit.toLocaleString('ko-KR') + '원)', unit * qty]];
   if (s.touch === 'edit') rows.push(['휴먼터치 편집기획', opt('edit')]);
   if (s.cvMode === 'design') rows.push(['표지 디자인', opt('cover')]);
@@ -1212,6 +1216,7 @@ function quoteOf(s) {
   return { rows, supply, vat, amount: supply + vat };
 }
 const SVC = { edit: '휴먼터치 편집기획', cover: '표지 디자인', layout: '내지 디자인' };
+const optPrice = (k, pages) => Math.ceil(PAY_PRICE.opt[k] * Math.max(pages, PAY_PRICE.basePages) / PAY_PRICE.basePages / 1000) * 1000;
 function serviceQuote(s) {
   const svc = s.svc;
   if (!SVC[svc]) throw new HttpError(400, '신청할 작업을 다시 골라 주세요.');
@@ -1220,9 +1225,93 @@ function serviceQuote(s) {
     pages = Math.round(+s.pages);
     if (!(pages >= 24 && pages <= 800)) throw new HttpError(400, '원고 면수는 24쪽에서 800쪽 사이로 입력해 주세요.');
   }
-  const price = svc === 'cover' ? PAY_PRICE.opt.cover : Math.ceil(PAY_PRICE.opt[svc] * pages / PAY_PRICE.basePages / 1000) * 1000;
+  const price = svc === 'cover' ? PAY_PRICE.opt.cover : optPrice(svc, pages);
   const vat = Math.round(price * 0.1);
   return { name: SVC[svc], rows: [[SVC[svc] + (pages ? ' (' + pages + '쪽)' : ''), price]], supply: price, vat, amount: price + vat };
+}
+/* ---------- 추가 결제 (2026-12-30) ----------
+   신청 때 면수보다 실제 조판·원고 면수가 늘면, 편집팀이 관리자 대시보드에서 실제 면수를 넣어 추가 결제를 요청한다.
+   금액은 서버가 같은 요금식으로 다시 계산한 차액만(늘어난 몫) 받고, 회원에게는 결제 메일과 별도의 알림 메일을 보낸다 */
+const EXTRA_ID = /^x[0-9a-f]{16}$/;
+function extraCalc(kind, s, item, to) {
+  to = Math.round(+to);
+  const won = n => n.toLocaleString('ko-KR') + '원';
+  const rows = [];
+  let from, title = s.title || '';
+  if (kind === 'publish') {
+    from = Math.round(+s.pages); const qty = Math.round(+s.qty), color = s.color === 'color' ? 'color' : 'bw';
+    if (!(to > from)) throw new HttpError(400, '실제 면수는 신청 면수(' + from + '쪽)보다 커야 합니다.');
+    if (to > 800 || to % 2) throw new HttpError(400, '실제 면수는 800쪽 이하의 짝수로 넣어 주세요.');
+    const u = p => Math.ceil(PAY_PRICE.print[color] * p / PAY_PRICE.basePages / 100) * 100, du = u(to) - u(from);
+    if (du > 0) rows.push(['인쇄비 차액 (1권 ' + won(u(from)) + ' → ' + won(u(to)) + ', ' + qty + '권)', du * qty]);
+    if (s.touch === 'edit') rows.push(['휴먼터치 편집기획 차액', optPrice('edit', to) - optPrice('edit', from)]);
+    if (s.msMode === 'layout') rows.push(['내지 디자인 차액', optPrice('layout', to) - optPrice('layout', from)]);
+  } else if (kind === 'service') {
+    const it = Array.isArray(s.items) ? s.items[item] : (item === -1 ? s : null);
+    if (!it || !SVC[it.svc]) throw new HttpError(400, '추가 결제를 요청할 작업을 골라 주세요.');
+    if (it.svc === 'cover') throw new HttpError(400, '표지 디자인은 면수와 관계없는 정액이라 추가 결제가 없습니다.');
+    from = Math.round(+it.pages); title = it.title || title;
+    if (!(to > from)) throw new HttpError(400, '실제 면수는 신청 면수(' + from + '쪽)보다 커야 합니다.');
+    if (to > 800) throw new HttpError(400, '실제 면수는 800쪽 이하로 넣어 주세요.');
+    rows.push([SVC[it.svc] + ' 차액', optPrice(it.svc, to) - optPrice(it.svc, from)]);
+  } else throw new HttpError(400, '출판·편집 주문만 추가 결제를 요청할 수 있습니다.');
+  const r = rows.filter(x => x[1] > 0);
+  if (!r.length) throw new HttpError(400, from + '쪽 → ' + to + '쪽은 추가 금액이 없습니다. 편집기획·내지 디자인은 250쪽까지 같은 금액입니다.');
+  const supply = r.reduce((a, x) => a + x[1], 0), vat = Math.round(supply * 0.1);
+  return { title, from, to, rows: r, supply, vat, amount: supply + vat };
+}
+async function adminExtra(req, env, me) {
+  if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 요청할 수 있습니다.');
+  const b = await readBody(req), item = Number.isInteger(+b.item) ? +b.item : -1;
+  const o = await env.DB.prepare('SELECT * FROM pay_orders WHERE order_id = ?').bind(String(b.orderId || '')).first();
+  if (!o || (o.status !== 'DONE' && o.status !== 'PARTIAL_CANCELED')) throw new HttpError(404, '결제 완료된 주문을 찾을 수 없습니다.');
+  let s = {}; try { s = JSON.parse(o.spec); } catch (e) { }
+  const c = extraCalc(o.kind, s, item, b.pages), note = clean(b.note, 1000);
+  if (b.dry) return json(c);
+  const dup = await env.DB.prepare("SELECT id FROM extras WHERE src_order = ? AND item = ? AND status = 'PENDING'").bind(o.order_id, item).first();
+  if (dup) throw new HttpError(409, '이 주문에 아직 결제되지 않은 추가 결제 요청이 있습니다. 먼저 취소한 뒤 다시 요청해 주세요.');
+  const id = 'x' + hex(crypto.getRandomValues(new Uint8Array(8)));
+  await env.DB.prepare('INSERT INTO extras(id, src_order, item, member_id, kind, title, pages_from, pages_to, rows, supply, vat, amount, note, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(id, o.order_id, item, o.member_id, o.kind, c.title, c.from, c.to, JSON.stringify(c.rows), c.supply, c.vat, c.amount, note || null, 'PENDING', nowIso()).run();
+  const won = n => n.toLocaleString('ko-KR') + '원';
+  await mailMember(env, o.member_id, '[셀더북] 추가 결제 안내 · 『' + c.title + '』', [
+    '『' + c.title + '』 작업과 관련해 추가 결제를 안내해 드립니다.', '',
+    '신청 때 면수는 ' + c.from + '쪽이었으나, 편집팀이 원고를 판형에 맞춰 확인한 실제 면수는 ' + c.to + '쪽입니다.', '늘어난 면수만큼의 차액만 안내해 드립니다.', '',
+    ...c.rows.map(x => '· ' + x[0] + ': ' + won(x[1])), '· 부가세: ' + won(c.vat), '추가 결제 금액: ' + won(c.amount) + ' (부가세 포함)',
+    ...(note ? ['', '편집팀 메모: ' + note] : []), '',
+    '로그인한 뒤 아래 화면의 추가 결제 안내에서 내역을 확인하고 결제해 주세요. 결제가 확인되면 작업을 이어 갑니다.',
+    '궁금한 점은 대표전화 1800-9386으로 문의해 주세요.'], o.kind === 'publish' ? '/#progress' : '/#requests');
+  return json({ id, ...c });
+}
+async function adminExtraCancel(req, env, me) {
+  if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 취소할 수 있습니다.');
+  const b = await readBody(req);
+  const r = await env.DB.prepare("UPDATE extras SET status = 'CANCELED' WHERE id = ? AND status = 'PENDING'").bind(String(b.id || '')).run();
+  if (!r.meta.changes) throw new HttpError(409, '이미 결제되었거나 취소된 요청입니다.');
+  return json({ ok: true });
+}
+const extraOut = x => { let rows = []; try { rows = JSON.parse(x.rows); } catch (e) { } return { id: x.id, src: x.src_order, kind: x.kind, title: x.title, from: x.pages_from, to: x.pages_to, rows, supply: x.supply, vat: x.vat, amount: x.amount, note: x.note || '', status: x.status, payOrder: x.pay_order || '', createdAt: x.created_at, paidAt: x.paid_at || '' }; };
+async function myExtras(env, me) {
+  if (!me) throw new HttpError(401, '로그인이 필요합니다.');
+  const r = (await env.DB.prepare("SELECT * FROM extras WHERE member_id = ? AND (status = 'PENDING' OR (status = 'PAID' AND paid_at > ?)) ORDER BY created_at DESC LIMIT 20").bind(me.id, new Date(Date.now() - 90 * 864e5).toISOString()).all()).results || [];
+  return json({ extras: r.map(extraOut) });
+}
+async function extraOrder(env, me, s) {
+  const x = EXTRA_ID.test(s.id || '') ? await env.DB.prepare('SELECT * FROM extras WHERE id = ? AND member_id = ?').bind(s.id, me.id).first() : null;
+  if (!x) throw new HttpError(404, '추가 결제 요청을 찾을 수 없습니다.');
+  if (x.status !== 'PENDING') throw new HttpError(409, x.status === 'PAID' ? '이미 결제한 요청입니다.' : '편집팀이 취소한 요청입니다.');
+  const d = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10).replace(/-/g, '');
+  const orderId = 'STB' + d + '-' + hex(crypto.getRandomValues(new Uint8Array(6)));
+  const orderName = ('셀더북 추가 결제 · ' + x.title + ' (' + x.pages_from + '→' + x.pages_to + '쪽)').slice(0, 100);
+  const out = extraOut(x);
+  await env.DB.prepare('INSERT INTO pay_orders(order_id, member_id, kind, order_name, supply, vat, amount, spec, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(orderId, me.id, 'extra', orderName, x.supply, x.vat, x.amount, JSON.stringify({ kind: 'extra', id: x.id, src: x.src_order, src_kind: x.kind, title: x.title, from: x.pages_from, to: x.pages_to }), 'READY', nowIso()).run();
+  const customerKey = 'stb_' + (await sha256('customer:' + me.id)).slice(0, 40);
+  return json({ orderId, orderName, amount: x.amount, supply: x.supply, vat: x.vat, rows: out.rows, clientKey: tossClientKey(env), customerKey, customerName: me.name, customerEmail: me.email });
+}
+async function applyExtra(env, o, s) {
+  const r = await env.DB.prepare("UPDATE extras SET status = 'PAID', pay_order = ?, paid_at = ? WHERE id = ? AND status = 'PENDING'").bind(o.order_id, nowIso(), s.id).run();
+  if (!r.meta.changes) await mailAdmins(env, '[셀더북 확인 필요] 추가 결제 건', ['주문번호 ' + o.order_id + ' 추가 결제가 완료됐지만 요청이 이미 결제·취소된 상태입니다. 중복 결제인지 확인해 주세요.']);
 }
 function orderOut(o) {
   let va = null; try { va = o.vbank ? JSON.parse(o.vbank) : null; } catch (e) { }
@@ -1234,6 +1323,7 @@ async function payOrder(req, env, me) {
   if (s.kind === 'store') return storeOrder(env, me, s);
   if (s.kind === 'revise') return reviseOrder(env, me, s);
   if (s.kind === 'cart') return cartOrder(env, me, s);
+  if (s.kind === 'extra') return extraOrder(env, me, s);
   const service = s.kind === 'service';
   let prop = null;
   if (!service && (s.msMode === 'auto' || s.cvMode === 'free')) {
@@ -1299,7 +1389,10 @@ async function notifyPaid(env, orderId) {
     if (!o || (o.status !== 'DONE' && o.status !== 'WAITING_FOR_DEPOSIT')) return;
     let s = {}; try { s = JSON.parse(o.spec); } catch (e) { }
     if (o.kind === 'revise') { if (o.status === 'DONE') await applyRevise(env, o, s); return; }
-    const lines = o.kind === 'store'
+    if (o.kind === 'extra' && o.status === 'DONE') await applyExtra(env, o, s);
+    const lines = o.kind === 'extra'
+      ? ['추가 결제: 『' + s.title + '』 ' + s.from + '쪽 → ' + s.to + '쪽', '원 주문번호: ' + s.src]
+      : o.kind === 'store'
       ? ['도서: ' + s.title + ' / 저자 ' + s.author, '수량: ' + s.qty + '권 (1권 ' + Number(s.price).toLocaleString('ko-KR') + '원)', '서점: sellthebook.net/@' + s.slug, '받는 분: ' + s.ship.name, '연락처: ' + s.ship.tel, '주소: ' + s.ship.addr, s.ship.memo ? '요청 사항: ' + s.ship.memo : '']
       : o.kind === 'service' && Array.isArray(s.items)
       ? ['장바구니 주문 ' + s.items.length + '건', '연락처: ' + (s.phone || ''), ...s.items.flatMap((it, i) => [(i + 1) + '. ' + (SVC[it.svc] || it.svc) + ' · ' + it.title + (it.pages ? ' · ' + it.pages + '쪽' : '') + (it.due ? ' · 희망 완료일 ' + it.due : '') + (it.msg ? ' · 요청: ' + it.msg : ''), ...upLines(it.files, '   ')]), ...(s.items.some(it => it.files && it.files.length) ? ['(첨부 파일은 편집팀 계정으로 로그인한 브라우저에서 열립니다)'] : [])]
@@ -1336,8 +1429,11 @@ async function mailPaid(env, o, s) {
   } else if (o.kind === 'store') {
     subject = wait ? '[셀더북] 입금 계좌를 안내해 드립니다 · 『' + s.title + '』 주문' : '[셀더북] 주문이 접수되었습니다 · 『' + s.title + '』';
     lines = [wait ? '기한 안에 입금하시면 결제가 끝나고 주문이 접수됩니다.' : '『' + s.title + '』 ' + s.qty + '권 주문이 접수되었습니다. 인쇄해 받는 주소로 보내 드립니다.', '', ...pay];
+  } else if (o.kind === 'extra') {
+    subject = wait ? '[셀더북] 입금 계좌를 안내해 드립니다 · 『' + s.title + '』 추가 결제' : '[셀더북] 추가 결제가 완료되었습니다 · 『' + s.title + '』';
+    lines = [wait ? '기한 안에 입금하시면 추가 결제가 끝나고 작업을 이어 갑니다.' : '『' + s.title + '』 추가 결제(' + s.from + '쪽 → ' + s.to + '쪽)가 끝났습니다. 편집팀이 작업을 이어 갑니다.', '', ...pay];
   } else return;
-  await mailMember(env, o.member_id, subject, lines, o.kind === 'publish' ? '/#progress' : o.kind === 'service' ? '/#requests' : null);
+  await mailMember(env, o.member_id, subject, lines, o.kind === 'publish' || (o.kind === 'extra' && s.src_kind === 'publish') ? '/#progress' : o.kind === 'service' || o.kind === 'extra' ? '/#requests' : null);
 }
 async function payConfirm(req, env, me) {
   if (!me) throw new HttpError(401, '로그인한 뒤 결제를 확인할 수 있습니다.');
@@ -1476,7 +1572,7 @@ async function myStoreOrders(env, me) {
 /* ---------- 관리자 대시보드 (2026-12-30) ----------
    매출(결제 완료·입금 대기·환불), 종류별 합계, 주문 목록, 회원·문의 현황을 기간별로 본다. 편집팀만 볼 수 있다.
    기간은 한국 시간 날짜(YYYY-MM-DD)로 받고, 저장된 UTC 시각과 비교한다. */
-const KIND_K = { publish: '출판(인쇄)', service: '편집·디자인', revise: '수정 인쇄', store: '내 서점 판매' };
+const KIND_K = { publish: '출판(인쇄)', service: '편집·디자인', revise: '수정 인쇄', store: '내 서점 판매', extra: '추가 결제' };
 const ST_K = { DONE: '결제 완료', PARTIAL_CANCELED: '부분 환불', CANCELED: '환불', WAITING_FOR_DEPOSIT: '입금 대기', READY: '결제 전', ABORTED: '결제 실패', EXPIRED: '기한 만료', FAILED: '결제 실패' };
 const kstDay = d => new Date(Date.now() + 9 * 3600e3 - (d || 0) * 864e5).toISOString().slice(0, 10);
 const kstStart = ymd => new Date(ymd + 'T00:00:00+09:00').toISOString();
@@ -1496,7 +1592,9 @@ async function adminDash(env, me, url, csv) {
     const buyer = r.kind === 'store' ? clean((s.buyer && (s.buyer.name || s.buyer.email)) || s.name || '', 40) : '';
     return { orderId: r.order_id, kind: r.kind === 'service' && s.cart ? 'service' : r.kind, kindLabel: KIND_K[r.kind] || r.kind, name: r.order_name, supply: r.supply, vat: r.vat, amount: r.amount, canceled: r.canceled_amount || 0,
       net: (r.status === 'DONE' || r.status === 'PARTIAL_CANCELED') ? r.amount - (r.canceled_amount || 0) : 0, status: r.status, statusLabel: ST_K[r.status] || r.status, method: r.method || '', paidAt: r.approved_at || '', createdAt: r.created_at,
-      receipt: r.receipt_url || '', member: r.m_name ? r.m_name + ' <' + r.m_email + '>' : (buyer || '-'), files: files.map(f => ({ name: f.name, token: f.token })) };
+      receipt: r.receipt_url || '', member: r.m_name ? r.m_name + ' <' + r.m_email + '>' : (buyer || '-'), files: files.map(f => ({ name: f.name, token: f.token })),
+      xable: (r.status === 'DONE' || r.status === 'PARTIAL_CANCELED') && (r.kind === 'publish' || r.kind === 'service'),
+      xitems: r.kind === 'publish' ? [{ i: -1, label: '출판 · ' + s.pages + '쪽', pages: +s.pages }] : r.kind === 'service' ? (Array.isArray(s.items) ? s.items.map((it, i) => ({ i, label: (SVC[it.svc] || it.svc) + ' · ' + it.title + (it.pages ? ' · ' + it.pages + '쪽' : ''), pages: +it.pages || 0, cover: it.svc === 'cover' })) : [{ i: -1, label: (SVC[s.svc] || s.svc) + (s.pages ? ' · ' + s.pages + '쪽' : ''), pages: +s.pages || 0, cover: s.svc === 'cover' }]) : [] };
   });
   if (csv) {
     const esc = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
@@ -1521,7 +1619,8 @@ async function adminDash(env, me, url, csv) {
   const inq = ((await env.DB.prepare("SELECT id, name, email, category, title, status, created_at FROM inquiries ORDER BY id DESC LIMIT 15").all()).results || []);
   const inqOpen = await env.DB.prepare("SELECT COUNT(*) AS n FROM inquiries WHERE status = '접수'").first();
   return json({ from, to, kind, status: stq, period, today: todayS, month: monthS, waiting: { count: wait.n || 0, amount: wait.amt || 0 }, canceled: { count: canc.n || 0, amount: canc.amt || 0 },
-    byKind, members: { total: mem.total || 0, today: mem.today || 0, month: mem.month || 0, period: mem.period || 0 }, inquiries: { open: inqOpen.n || 0, list: inq }, orders });
+    byKind, members: { total: mem.total || 0, today: mem.today || 0, month: mem.month || 0, period: mem.period || 0 }, inquiries: { open: inqOpen.n || 0, list: inq }, orders,
+    extras: (((await env.DB.prepare("SELECT x.*, m.name AS m_name FROM extras x LEFT JOIN members m ON m.id = x.member_id ORDER BY CASE x.status WHEN 'PENDING' THEN 0 ELSE 1 END, x.created_at DESC LIMIT 30").all()).results) || []).map(x => ({ ...extraOut(x), item: x.item, member: x.m_name || '' })) });
 }
 async function adminInquiryStatus(req, env, me) {
   if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 바꿀 수 있습니다.');
@@ -1649,6 +1748,9 @@ async function handleApi(req, env, url) {
   if (p === '/api/admin/dashboard' && method === 'GET') return adminDash(env, me, url, false);
   if (p === '/api/admin/dashboard.csv' && method === 'GET') return adminDash(env, me, url, true);
   if (p === '/api/admin/inquiries/status' && method === 'POST') return adminInquiryStatus(req, env, me);
+  if (p === '/api/admin/extra' && method === 'POST') return adminExtra(req, env, me);
+  if (p === '/api/admin/extra/cancel' && method === 'POST') return adminExtraCancel(req, env, me);
+  if (p === '/api/extras' && method === 'GET') return myExtras(env, me);
   if (p === '/api/admin/books' && method === 'GET') return adminBooks(env, me);
   if (p === '/api/admin/books/status' && method === 'POST') return adminBookStatus(req, env, me);
   if (p === '/api/pay/order' && method === 'POST') return payOrder(req, env, me);
