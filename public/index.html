@@ -79,6 +79,7 @@ table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:10px 8px
 .pcalc{border:1px solid var(--line);border-radius:16px;padding:28px}.pc-in{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:16px;margin-top:20px;align-items:end}.pc-in select,.pc-in input[type=file]{width:100%}
 .pc-res{margin-top:18px;padding:20px;border-radius:12px;background:var(--soft)}.pc-big{font-size:34px;font-weight:800;line-height:1.2}.pc-big small{font-size:16px;font-weight:600;color:var(--mute);margin-left:8px}.pc-alt{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 0}.pc-alt button{font-size:13px;padding:5px 10px;border:1px solid var(--line);border-radius:99px;background:var(--bg);cursor:pointer;min-height:0}.pc-alt button.on{border-color:var(--key);font-weight:700}.pc-cost{margin:14px 0 0}.pc-act{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:16px}
 @media(max-width:700px){.pc-in{grid-template-columns:1fr}.pcalc{padding:20px}.pc-big small{display:block;margin:4px 0 0}}
+.perkline{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:18px 0 0}.perk{display:inline-flex;align-items:center;gap:6px;font-size:15px;font-weight:700;padding:7px 14px;border-radius:8px;background:var(--key);color:#fff;white-space:nowrap}
 .ready{display:flex;gap:20px;align-items:center;justify-content:space-between;flex-wrap:wrap;border:2px solid var(--key);border-radius:16px;padding:24px}.ready>div{flex:1 1 420px}
 .base .card b.big{display:block;font-size:26px;font-weight:800;margin:6px 0 2px}
 .why{counter-reset:w;list-style:none;padding:0;margin:24px 0 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 40px}.why li{counter-increment:w;padding-left:48px;position:relative}.why li::before{content:counter(w);position:absolute;left:0;top:0;width:34px;height:34px;border-radius:50%;background:var(--key);color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center}.why b{display:block;font-size:18px;margin-bottom:4px}.why p{margin:0;color:var(--mute)}
@@ -115,7 +116,7 @@ table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:10px 8px
       <div class="card"><span class="chip">에디터</span><b class="big">휴먼터치 기본 검토</b><span class="free">무료</span><p class="muted">출판을 신청하면 에디터가 원고를 한 번 읽고 문체와 표기에서 손볼 곳을 제안합니다. 직접 고쳐 쓰는 작업은 유료 휴먼터치입니다.</p></div>
       <div class="card"><span class="chip">인쇄</span><b class="big">10권부터 인쇄</b><span class="won">흑백 7,000원 · 컬러 9,000원</span><p class="muted">1권 인쇄비, 250쪽 기준. 처음부터 수백 부를 찍지 않고 필요한 부수만 인쇄합니다.</p></div>
     </div>
-    <p style="margin:16px 0 0"><span class="chip">전자책 무료</span> 종이책을 출판하면 전자책도 무료로 함께 만들어 드립니다.</p>
+    <p class="perkline"><span class="perk"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7M7.5 8a2.5 2.5 0 0 1 0-5C9.5 3 12 8 12 8s2.5-5 4.5-5a2.5 2.5 0 0 1 0 5"/></svg>전자책 무료</span><span>종이책을 출판하면 <b>전자책도 무료로</b> 함께 만들어 드립니다.</span></p>
   </div></div>
 
   <div class="band" style="padding-top:0"><div class="wrap"><div class="ready">
