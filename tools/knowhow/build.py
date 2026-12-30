@@ -10,6 +10,7 @@ public/knowhow/index.html(목록), public/knowhow/posts.json(메인 화면용 �
 정책 점검(2026-12-21): 본문에 '모든 원고에 기본 검토 무료'나 '대형 서점 인세 10%' 같은 옛 정책 문장이 있으면 빌드를 멈춘다(POLICY).
 설명문(desc) 규칙(2026-12-19): 공백 포함 80자 이내, 핵심 키워드를 앞에, 이 글에서 무엇을 알 수 있는지 한두 문장 요약. 본문 첫 문단을 잘라 쓰지 않는다.
 posts.json 항목: {"slug","md","date","desc","thumb","imgs":[...], "alt":{파일명: 대체텍스트}}
+  sources: 본문이 근거로 드는 법령·기관이 있으면 SOURCES의 이름표를 적는다(글 끝 '관련 법령·공식 기관'). updated: 내용을 고친 날
   md    : 이 저장소 기준 원고 경로(tools/knowhow/src/…)
   thumb : 대표 이미지 파일명(목록·공유 이미지), imgs: 원고 안 @@IMG 순서대로 쓸 파일명
 """
@@ -43,7 +44,7 @@ article blockquote{margin:24px 0;padding:6px 0 6px 16px;border-left:4px solid va
 .cta-box a{display:inline-block;margin:10px 10px 0 0;background:var(--brand);color:#fff;text-decoration:none;padding:9px 16px;border-radius:8px;font-size:15px}
 .cta-box a.sub{background:transparent;color:var(--brand);border:1px solid var(--brand)}
 .brand{color:var(--mute);font-size:15px;border-top:1px solid var(--line);padding-top:18px;margin-top:40px}
-.more h2{font-size:18px;margin:40px 0 10px}.more a{display:block;padding:10px 0;border-bottom:1px solid var(--line);color:var(--ink);text-decoration:none}
+.src{border-top:1px solid var(--line);margin-top:44px}article .src h2{font-size:16px;margin:18px 0 8px;color:var(--ink)}article .src ul{font-size:15px;margin:0}.more h2{font-size:18px;margin:40px 0 10px}.more a{display:block;padding:10px 0;border-bottom:1px solid var(--line);color:var(--ink);text-decoration:none}
 .list a{display:flex;gap:18px;padding:20px 0;border-bottom:1px solid var(--line);color:var(--ink);text-decoration:none}
 .list img{width:160px;height:100px;object-fit:cover;border-radius:8px;flex:none}.list b{display:block;font-size:18px;line-height:1.5}.list span{color:var(--mute);font-size:15px}
 footer{border-top:1px solid var(--line);margin-top:64px;padding:28px 0 48px;font-size:13px;color:var(--mute)}footer .wrap{max-width:1100px}
@@ -58,6 +59,29 @@ FOOTER = """<footer><div class="wrap">리퍼블릭미디어(OHK출판사)가 운
 CTA = """<div class="cta-box"><b>원고가 있다면 셀더북에서 바로 시작하세요</b>AI 문체 점검과 휴먼터치 기본 검토는 무료이고, 인쇄는 10권부터 가능합니다.<br><a href="/#new-paper">출판하기</a><a class="sub" href="/pricing/">견적 내기</a><a class="sub" href="/humantouch/">휴먼터치 알아보기</a></div>"""
 
 e = lambda s: html.escape(s, quote=True)
+
+# 글쓴이(2026-12-30): '셀더북 편집자' 대신 실명과 이력 페이지를 밝힌다
+AUTHOR = {"name": "오혜교", "job": "책임편집", "url": "https://www.r2publik.com/about-director"}
+AUTHOR_LD = {"@type": "Person", "name": AUTHOR['name'], "jobTitle": AUTHOR['job'], "url": AUTHOR['url'],
+             "worksFor": {"@type": "Organization", "name": "리퍼블릭미디어(OHK출판사)", "url": "https://www.r2publik.com/"}}
+BYLINE = f'<a href="{AUTHOR["url"]}" target="_blank" rel="author noopener">{AUTHOR["name"]} {AUTHOR["job"]}</a>'
+
+# 관련 법령·공식 기관(2026-12-30): posts.json의 "sources"에 아래 이름표를 적으면 글 끝에 링크가 붙는다. 본문이 실제로 그 법령·기관을 근거로 드는 글에만 쓴다
+LAW = 'https://www.law.go.kr/법령/'
+SOURCES = {
+    '국가계약법시행령': ('국가를 당사자로 하는 계약에 관한 법률 시행령', LAW + '국가를당사자로하는계약에관한법률시행령'),
+    '지방계약법시행령': ('지방자치단체를 당사자로 하는 계약에 관한 법률 시행령', LAW + '지방자치단체를당사자로하는계약에관한법률시행령'),
+    '계약집행기준': ('지방자치단체 입찰 및 계약집행기준(행정안전부 예규)', 'https://www.law.go.kr/행정규칙/지방자치단체입찰및계약집행기준'),
+    '출판법': ('출판문화산업 진흥법', LAW + '출판문화산업진흥법'),
+    '도서관법': ('도서관법', LAW + '도서관법'),
+    '저작권법': ('저작권법', LAW + '저작권법'),
+    '개인정보보호법': ('개인정보 보호법', LAW + '개인정보보호법'),
+    '공직선거법': ('공직선거법', LAW + '공직선거법'),
+    'ISBN시스템': ('국립중앙도서관 ISBN·ISSN·UCI·납본 시스템', 'https://www.nl.go.kr/seoji/'),
+    '어문규범': ('국립국어원 한국어 어문 규범', 'https://korean.go.kr/kornorms/main/main.do'),
+    '표준국어대사전': ('국립국어원 표준국어대사전', 'https://stdict.korean.go.kr/'),
+    '대한성서공회': ('대한성서공회', 'https://www.bskorea.or.kr/'),
+}
 
 
 def inline(s):
@@ -140,7 +164,7 @@ def page(p, title, body, faq, tags, brand, others):
     img = f'{SITE}/knowhow/{p["slug"]}/{p["thumb"]}' if p.get('thumb') else ''
     ld = [{"@context": "https://schema.org", "@type": "Article", "headline": title, "description": p['desc'],
            "datePublished": p['date'], "dateModified": p.get('updated', p['date']), "image": [img] if img else [],
-           "author": {"@type": "Organization", "name": "셀더북 편집자"},
+           "author": AUTHOR_LD,
            "publisher": {"@type": "Organization", "name": "셀더북", "url": SITE}, "mainEntityOfPage": url, "keywords": tags},
           {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
               {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in faq]},
@@ -148,6 +172,9 @@ def page(p, title, body, faq, tags, brand, others):
               {"@type": "ListItem", "position": 1, "name": "셀더북", "item": SITE + '/'},
               {"@type": "ListItem", "position": 2, "name": "출판 노하우", "item": SITE + '/knowhow/'},
               {"@type": "ListItem", "position": 3, "name": title, "item": url}]}]
+    if p.get('sources'):
+        ld[0]['citation'] = [SOURCES[k][1] for k in p['sources']]
+    src = ('<section class="src"><h2>관련 법령·공식 기관</h2><ul>' + ''.join(f'<li><a href="{e(SOURCES[k][1])}" target="_blank" rel="noopener">{e(SOURCES[k][0])}</a></li>' for k in p['sources']) + '</ul></section>') if p.get('sources') else ''
     more = ''.join(f'<a href="/knowhow/{o["slug"]}/">{e(o["t"])}</a>' for o in others[:5])
     cover = f'<img src="/knowhow/{p["slug"]}/{e(p["thumb"])}" alt="{e(p.get("alt", {}).get(p["thumb"], title))}">' if p.get('thumb') else ''
     return f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="icon" href="/favicon-96.png" type="image/png" sizes="96x96"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/site.webmanifest">
@@ -161,9 +188,10 @@ def page(p, title, body, faq, tags, brand, others):
 <script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script></head><body>
 {HEADER}
 <main class="wrap"><div class="crumb"><a href="/">셀더북</a> › <a href="/knowhow/">출판 노하우</a></div>
-<article><h1>{e(title)}</h1><time datetime="{p['date']}">{p['date'].replace('-', '.')}</time> · 셀더북 편집자
+<article><h1>{e(title)}</h1><time datetime="{p['date']}">{p['date'].replace('-', '.')}</time>{'<time> · ' + p['updated'].replace('-', '.') + ' 수정</time>' if p.get('updated') else ''} · {BYLINE}
 {cover}
 {body}
+{src}
 {CTA}
 <p class="brand">{e(brand)}</p></article>
 {f'<section class="more"><h2>함께 읽으면 좋은 글</h2>{more}</section>' if more else ''}

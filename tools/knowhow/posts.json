@@ -13,7 +13,10 @@
    "book-publishing-cost-1.jpg": "책 출판 비용을 항목별로 나누는 모습을 표현한 유화풍 그림",
    "book-publishing-cost-2.jpg": "완성된 책 몇 권을 품에 안은 한국인 저자",
    "book-publishing-cost-3.jpg": "책 출판 비용 계산을 표현한 추상 유화"
-  }
+  },
+  "sources": [
+   "ISBN시스템"
+  ]
  },
  {
   "slug": "how-to-make-a-book",
@@ -61,7 +64,12 @@
    "copyright-page-1.jpg": "판권면을 살펴보는 한국인 편집자를 그린 펜화풍 그림",
    "copyright-page-2.jpg": "서가에서 책의 판권면을 확인하는 한국인 여성",
    "copyright-page-3.jpg": "판권면 정보를 함께 대조하는 두 한국인 편집자"
-  }
+  },
+  "sources": [
+   "출판법",
+   "저작권법",
+   "ISBN시스템"
+  ]
  },
  {
   "slug": "book-cover-design",
@@ -93,7 +101,10 @@
    "book-making-sites-1.jpg": "강변 산책로를 걷는 한국인 저자를 그린 점묘화풍 그림",
    "book-making-sites-2.jpg": "완성한 책을 건네는 한국인 저자와 친구",
    "book-making-sites-3.jpg": "전철 안에서 책을 읽는 한국인 독자들"
-  }
+  },
+  "sources": [
+   "ISBN시스템"
+  ]
  },
  {
   "slug": "book-isbn",
@@ -109,7 +120,11 @@
    "book-isbn-1.jpg": "도서관 건물 계단을 오르는 사람을 그린 그림",
    "book-isbn-2.jpg": "책을 선물하는 두 한국인 여성",
    "book-isbn-3.jpg": "도서관에서 책을 읽는 한국인 독자들"
-  }
+  },
+  "sources": [
+   "출판법",
+   "ISBN시스템"
+  ]
  },
  {
   "slug": "book-trim-sizes",
@@ -173,7 +188,11 @@
    "proofreading-copyediting-1.jpg": "교정쇄를 걸어 두고 함께 살펴보는 한국인 두 사람을 그린 목판화풍 그림",
    "proofreading-copyediting-2.jpg": "밤에 원고를 읽으며 고치는 한국인 남성",
    "proofreading-copyediting-3.jpg": "돋보기로 얽힌 실을 풀어 살펴보는 모습"
-  }
+  },
+  "sources": [
+   "어문규범",
+   "표준국어대사전"
+  ]
  },
  {
   "slug": "ai-written-manuscript",
@@ -205,7 +224,11 @@
    "personal-keepsake-book-1.jpg": "거실 소파에서 함께 책을 펼쳐 보는 한국인 삼대 가족을 그린 유화",
    "personal-keepsake-book-2.jpg": "창가에 펼쳐진 책 위로 기억이 피어오르는 모습을 그린 유화",
    "personal-keepsake-book-3.jpg": "리본으로 묶은 책 꾸러미를 준비하는 손을 그린 유화"
-  }
+  },
+  "sources": [
+   "도서관법",
+   "ISBN시스템"
+  ]
  },
  {
   "slug": "small-batch-printing",
@@ -237,7 +260,11 @@
    "isbn-application-1.jpg": "도서관 건물 계단을 오르는 사람을 그린 채색 동판화풍 그림",
    "isbn-application-2.jpg": "봉랍으로 봉투를 봉하는 손과 책, 열쇠를 그린 그림",
    "isbn-application-3.jpg": "밤바다 위 책으로 쌓은 등대를 그린 그림"
-  }
+  },
+  "sources": [
+   "출판법",
+   "ISBN시스템"
+  ]
  },
  {
   "slug": "isbn-barcode",
@@ -253,7 +280,10 @@
    "isbn-barcode-1.jpg": "서점 계산대에서 두 사람이 책 뒤표지를 함께 살펴보는 색연필 그림",
    "isbn-barcode-2.jpg": "기둥 그림자가 물 위에 막대처럼 줄지어 비친 건물과 수영장 색연필 그림",
    "isbn-barcode-3.jpg": "남색 양장본 뒤표지를 든 손과 색 견본 카드, 확대경 그림"
-  }
+  },
+  "sources": [
+   "ISBN시스템"
+  ]
  },
  {
   "slug": "book-interior-design",
@@ -445,7 +475,10 @@
    "sermon-book-publishing-1.jpg": "스테인드글라스 빛이 드는 예배당 강단에서 성경을 읽는 목회자 그림",
    "sermon-book-publishing-2.jpg": "가름끈이 있는 빈 책을 펼쳐 든 두 손과 만년필 그림",
    "sermon-book-publishing-3.jpg": "햇빛이 드는 교회 복도 탁자에 책들이 나란히 놓인 그림"
-  }
+  },
+  "sources": [
+   "대한성서공회"
+  ]
  },
  {
   "slug": "class-anthology",
@@ -493,7 +526,13 @@
    "booklet-printing-sole-source-contract-1.jpg": "도서관 서가 앞에서 책자를 함께 살펴보는 두 직원 페이퍼아트",
    "booklet-printing-sole-source-contract-2.jpg": "색이 다른 책자 시안 세 권을 손에 든 페이퍼아트",
    "booklet-printing-sole-source-contract-3.jpg": "관공서 건물로 이어지는 계단에 책자 묶음이 놓인 페이퍼아트"
-  }
+  },
+  "sources": [
+   "국가계약법시행령",
+   "지방계약법시행령",
+   "계약집행기준"
+  ],
+  "updated": "2026-12-30"
  },
  {
   "slug": "testimony-book-publishing",
@@ -509,7 +548,11 @@
    "testimony-book-publishing-1.jpg": "창가 탁자에서 어르신의 간증을 듣고 받아 적는 두 사람 색연필화",
    "testimony-book-publishing-2.jpg": "책상 위 원고 묶음을 함께 정리하는 두 사람의 손 그림",
    "testimony-book-publishing-3.jpg": "돌 창틀 위 펼친 책에서 꽃잎과 빛이 피어오르는 그림"
-  }
+  },
+  "sources": [
+   "개인정보보호법",
+   "대한성서공회"
+  ]
  },
  {
   "slug": "welfare-center-memoir-class-book",
@@ -525,7 +568,10 @@
    "welfare-center-memoir-class-book-1.jpg": "복지관 교실에서 책을 함께 읽으며 웃는 어르신들과 강사 수채화",
    "welfare-center-memoir-class-book-2.jpg": "녹음기와 안경 옆에 펼친 빈 책에 손을 얹은 어르신 그림",
    "welfare-center-memoir-class-book-3.jpg": "봄꽃 보이는 창턱에 나란히 선 자서전 문집과 낱권들 그림"
-  }
+  },
+  "sources": [
+   "개인정보보호법"
+  ]
  },
  {
   "slug": "one-person-publisher",
@@ -541,7 +587,12 @@
    "one-person-publisher-1.jpg": "작은 출판 사무실 서가에 책을 꽂는 남성 유화",
    "one-person-publisher-2.jpg": "신고 서류와 만년필 옆에서 도장을 집어 드는 손 유화",
    "one-person-publisher-3.jpg": "저녁 골목 모퉁이에 불 켜진 작은 출판사 건물 유화"
-  }
+  },
+  "sources": [
+   "출판법",
+   "도서관법",
+   "ISBN시스템"
+  ]
  },
  {
   "slug": "where-to-sell-ebooks",
@@ -557,7 +608,10 @@
    "where-to-sell-ebooks-1.jpg": "색면으로 나뉜 카페에서 태블릿으로 전자책을 읽는 여성 그림",
    "where-to-sell-ebooks-2.jpg": "전자책 단말기를 든 두 손과 빨간 종이책, 펜 그림",
    "where-to-sell-ebooks-3.jpg": "펼친 책에서 태블릿과 헤드폰이 빛줄기를 타고 퍼지는 그림"
-  }
+  },
+  "sources": [
+   "ISBN시스템"
+  ]
  },
  {
   "slug": "book-writing-software",
@@ -669,7 +723,11 @@
    "case-study-book-making-1.jpg": "공방에서 마주 앉아 사례 인터뷰를 하는 두 사람 수채화",
    "case-study-book-making-2.jpg": "녹음기와 메모지, 사진 옆에서 자료를 정리하는 손 수채화",
    "case-study-book-making-3.jpg": "흩어진 자료 폴더가 리본을 따라 한 권의 책으로 모이는 그림"
-  }
+  },
+  "sources": [
+   "도서관법",
+   "ISBN시스템"
+  ]
  },
  {
   "slug": "ebook-publishing-cost",
@@ -701,7 +759,12 @@
    "copyright-page-what-to-include-1.jpg": "창가 책상에서 펼친 책의 판권면을 살펴보는 남성 수채화",
    "copyright-page-what-to-include-2.jpg": "돋보기를 대고 책장에 연필로 표시하는 두 손 수채화",
    "copyright-page-what-to-include-3.jpg": "종이책과 전자책 사이에 펼친 책과 리본 수채화"
-  }
+  },
+  "sources": [
+   "출판법",
+   "도서관법",
+   "ISBN시스템"
+  ]
  },
  {
   "slug": "book-launch-party",
@@ -717,7 +780,10 @@
    "book-launch-party-1.jpg": "책이 놓인 카페에서 손님들 앞에 선 저자 그림",
    "book-launch-party-2.jpg": "펼친 책 주위에 초대장과 마이크, 꽃다발이 놓인 그림",
    "book-launch-party-3.jpg": "펼친 책에 펜으로 사인하는 손 그림"
-  }
+  },
+  "sources": [
+   "공직선거법"
+  ]
  },
  {
   "slug": "book-legal-deposit",
@@ -733,7 +799,11 @@
    "book-legal-deposit-1.jpg": "도서관이 보이는 창가에서 책을 상자에 담는 여성 그림",
    "book-legal-deposit-2.jpg": "아치형 회랑 안 받침대에 세운 책 두 권과 모래시계 그림",
    "book-legal-deposit-3.jpg": "나란히 놓은 책 두 권과 도장, 봉투 그림"
-  }
+  },
+  "sources": [
+   "도서관법",
+   "ISBN시스템"
+  ]
  },
  {
   "slug": "library-book-request",
@@ -749,7 +819,10 @@
    "library-book-request-1.jpg": "도서관 서가에서 빛나는 책을 꺼내는 여성 그림",
    "library-book-request-2.jpg": "책상 위 책을 두 손으로 집어 드는 그림",
    "library-book-request-3.jpg": "책이 서점을 거쳐 도서관으로 이어지는 페이퍼아트"
-  }
+  },
+  "sources": [
+   "도서관법"
+  ]
  },
  {
   "slug": "pod-meaning",
@@ -813,6 +886,9 @@
    "manuscript-polishing-1.jpg": "밤 서재에서 원고를 고치는 여성 판화풍 그림",
    "manuscript-polishing-2.jpg": "엉킨 실이 만년필을 지나 매끈한 리본이 되는 그림",
    "manuscript-polishing-3.jpg": "돋보기 옆에서 만년필로 원고를 고쳐 쓰는 손 그림"
-  }
+  },
+  "sources": [
+   "저작권법"
+  ]
  }
 ]
