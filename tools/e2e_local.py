@@ -216,6 +216,30 @@ def run():
         txt = '\n'.join(r.json().get('lines', [])) if r.status_code == 200 else r.text
         check('판형만 묻는 메일 미리보기', r.status_code == 200 and '희망하시는 판형' in r.json().get('subject', '') and '판형 확인' not in txt and '회신' in txt, txt[:500])
 
+    print('\n[문의 자동 답변 · 편집팀 알림]')
+    def board_post(pid):
+        ps = au.get('/api/boards/pubinfo').json()
+        ps = ps.get('posts', ps) if isinstance(ps, dict) else ps
+        return [x for x in ps if x['id'] == pid]
+    t0 = time.time() - 1
+    r = au.post('/api/boards/pubinfo', {'title': '인쇄 요금 문의', 'body': '250쪽 흑백 인쇄비가 얼마인가요?'})
+    check('문의 등록', r.status_code == 200, r.text); pid = r.json().get('id'); time.sleep(2.5)
+    bp = board_post(pid)
+    check('일반 문의 자동 답변 등록', bp and bp[0]['r'] and '자동 안내' in bp[0]['r'][0]['b'] and bp[0]['done'], bp)
+    check('자동 답변 알림 메일(회원)', '답변이 등록' in last_mail_text(t0))
+    t0 = time.time() - 1
+    r = au.post('/api/boards/pubinfo', {'title': '결제했는데 확인 부탁드립니다', 'body': '어제 결제한 주문이 반영됐는지 봐 주세요.', 'secret': True})
+    pid2 = r.json().get('id'); time.sleep(2.5)
+    bp2 = board_post(pid2)
+    check('주문 문의는 자동 답변 없음', bp2 and not bp2[0]['r'], bp2)
+    check('에디터 답변 필요 메일(편집팀)', '편집팀 답변이 필요한 문의' in last_mail_text(t0))
+    t0 = time.time() - 1
+    au.post('/api/boards/pubinfo/%s/replies' % pid, {'body': '컬러는 얼마인가요?'}); time.sleep(1.5)
+    check('추가 질문 편집팀 메일', '이어서 글을 남겼습니다' in last_mail_text(t0))
+    t0 = time.time() - 1
+    ad.post('/api/boards/pubinfo/%s/replies' % pid2, {'body': '확인했습니다. 정상 결제되었습니다.'}); time.sleep(1.5)
+    check('편집팀 답변 시 회원 메일', '편집팀이 답변을 남겼습니다' in last_mail_text(t0))
+
     print('\n[저자 확인 · 샘플·시안·최종 승인]')
     def job_of(o, svc=None):
         js = [x for x in au.get('/api/jobs').json()['jobs'] if x['orderId'] == o['orderId'] and (svc is None or x['svc'] == svc)]
