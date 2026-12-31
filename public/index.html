@@ -306,7 +306,7 @@ mark.ck{background:var(--hl);color:inherit;border-radius:3px;padding:0 2px}
     <span class="chip">셀더북 소개</span>
     <h2 class="h1" style="margin-top:14px">편집자가 마지막을 지키는 출판 플랫폼</h2>
     <p style="font-size:18px">전국 서점에 <b>84종</b>을 출간하고, 그중 <b>35종</b>을 교보문고 베스트셀러에 올린 출판사가 직접 운영합니다. 셀더북은 사례집·백서·단행본을 만들어 온 리퍼블릭미디어(OHK출판사)의 POD 출판 플랫폼입니다. 누구나 쉽게 책을 낼 수 있게 하되, 출판하는 모든 원고는 베스트셀러를 만든 편집팀이 한 번 더 읽습니다. AI로 원고를 쓰는 시대일수록 책의 가치는 편집자의 손길이 닿은 글에서 생각의 힘이 발휘된다고 믿기 때문입니다.</p>
-    <div class="intro-video"><video controls playsinline preload="metadata" poster="/media/sellthebook-brand-poster.jpg" width="1920" height="1080" aria-label="셀더북 브랜드 영상"><source src="/media/sellthebook-brand.mp4" type="video/mp4"></video></div>
+    <div class="intro-video"><video id="introVid" muted loop playsinline controls preload="none" poster="/media/sellthebook-brand-poster.jpg" width="1920" height="1080" aria-label="셀더북 브랜드 영상"><source src="/media/sellthebook-brand.mp4" type="video/mp4"></video></div>
   </div></div>
   <div class="band"><div class="wrap">
     <div class="facts">
@@ -1034,6 +1034,8 @@ addEventListener('hashchange',route);
 /* 화면을 옮기면 늘 맨 위에서 시작한다(2026-12-31): 브라우저의 스크롤 복원을 끄고, 지금 화면의 메뉴를 다시 눌러도 맨 위로 올린다.
    내용이 늦게 그려지며 스크롤이 밀리지 않도록 렌더가 끝난 직후 한 번 더 맞춘다 */
 try{history.scrollRestoration='manual'}catch(e){}
+// 소개 영상: 화면에 보이면 소리 없이 자동 재생·반복, 다른 화면으로 가면 멈춘다(브라우저는 소리 있는 자동 재생을 막는다)
+(()=>{const v=document.getElementById('introVid');if(!v)return;v.muted=true;const go=()=>{const p=v.play();if(p&&p.catch)p.catch(()=>{})};if('IntersectionObserver'in window){new IntersectionObserver(es=>{for(const e of es){if(e.isIntersecting)go();else if(!v.paused)v.pause()}},{threshold:.25}).observe(v)}else go()})();
 document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a||e.defaultPrevented||e.metaKey||e.ctrlKey)return;if(a.getAttribute('href')===location.hash&&a.getAttribute('href')!=='#quote'){window.scrollTo(0,0)}});
 addEventListener('hashchange',()=>{if(location.hash!=='#quote'){requestAnimationFrame(()=>window.scrollTo(0,0));setTimeout(()=>window.scrollTo(0,0),350)}});
 /* 검색용 정적 페이지의 로그인·회원가입 링크(/#login, /#join): 첫 화면을 열고 해당 창을 띄운다 */
