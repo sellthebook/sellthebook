@@ -779,7 +779,7 @@ async function inquiryAI(env, title, body) {
   if (env.INQ_FAKE === '1' && env.TOSS_API_MOCK) return /요금/.test(title) ? { route: 'auto', type: '요금', reason: '시험', answer: '셀더북 인쇄비는 250쪽 기준 흑백 1권 7,000원, 컬러 9,000원입니다(부가세 별도).' } : { route: 'editor', type: '주문·결제', reason: '시험', answer: '' };
   if (env.ANTHROPIC_API_KEY) {
     const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-      body: JSON.stringify({ model: env.INQ_MODEL || env.ANTHROPIC_MODEL || 'claude-opus-5-5', max_tokens: 900, temperature: 0, system: INQ_SYS, messages: [{ role: 'user', content: user }] }) });
+      body: JSON.stringify({ model: env.INQ_MODEL || env.ANTHROPIC_MODEL || 'claude-opus-5-5', max_tokens: 900, system: INQ_SYS, messages: [{ role: 'user', content: user }] }) });
     if (!r.ok) throw new Error('claude ' + r.status + ' ' + (await r.text()).slice(0, 200));
     const j = await r.json(); text = (j.content || []).map(c => c.text || '').join('');
   } else {
@@ -2666,7 +2666,7 @@ async function handleApi(req, env, url) {
     if (m && method === 'POST' && m[2] === 'attach') return cfAttach(req, env, me, m[1]);
     if (m && method === 'POST' && m[2] === 'decide') return cfDecide(req, env, me, m[1]); }
   if (p === '/api/typeset' && method === 'POST') return typesetMake(req, env, me);
-  if (p === '/api/admin/inq-test' && method === 'POST') { if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 쓸 수 있습니다.'); const b = await readBody(req); return json(await inquiryAI(env, clean(b.title, 80), clean(b.body, 3000))); }
+  if (p === '/api/admin/inq-test' && method === 'POST') { if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 쓸 수 있습니다.'); const b = await readBody(req); try { return json(await inquiryAI(env, clean(b.title, 80), clean(b.body, 3000))); } catch (e) { return json({ error: String(e && e.message || e).slice(0, 400) }, 502); } }
   if (p === '/api/typeset/cover' && method === 'POST') return proposalCover(req, env, me);
   { const m = p.match(/^\/api\/typeset\/(P[a-f0-9]{20})$/); if (m && method === 'GET') return typesetGet(env, me, m[1]); }
   { const m = p.match(/^\/api\/admin\/proposal\/(P[a-f0-9]{20})(\/pdf)?$/); if (m && method === 'GET') return m[2] ? adminProposalPdf(req, env, me, m[1]) : adminProposal(env, me, m[1]); }
