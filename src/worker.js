@@ -76,6 +76,7 @@ async function ensureSchema(db) {
   try { await db.prepare('ALTER TABLE books ADD COLUMN locked_at INTEGER').run(); } catch (e) { /* duplicate column */ }
   // 2026-12-28: 회원 탈퇴 — 구글 재인증 시각, 탈퇴 처리 시각
   try { await db.prepare('ALTER TABLE sessions ADD COLUMN reauth_at INTEGER').run(); } catch (e) { /* duplicate column */ }
+  try { await db.prepare('ALTER TABLE sessions ADD COLUMN ended TEXT').run(); } catch (e) { /* duplicate column */ }
   try { await db.prepare('ALTER TABLE members ADD COLUMN withdrawn_at TEXT').run(); } catch (e) { /* duplicate column */ }
   try { await db.prepare('ALTER TABLE jobs ADD COLUMN canceled INTEGER NOT NULL DEFAULT 0').run(); } catch (e) { /* duplicate column */ }
   try { await db.prepare('ALTER TABLE books ADD COLUMN review_at INTEGER').run(); } catch (e) { /* duplicate column */ }
@@ -109,12 +110,20 @@ const cookieOf = (req, k) => { const m = (req.headers.get('cookie') || '').match
 const sessionCookie = (token, maxAge) => `sid=${token}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
 const memberOut = (env, m) => m ? { name: m.name, email: m.email, admin: isAdmin(env, m.email) } : null;
 
+/* 중복 로그인 방지 (2026-12-31): 한 계정은 한 곳에서만 로그인된다. 새로 로그인하면 이전 세션에 ended='other'를 표시하고,
+   이전 기기의 다음 요청에서 세션을 지우며 /api/me 가 ended 를 알려 화면이 "다른 곳에서 로그인" 안내를 띄운다 */
+const SESSION_END = new WeakMap();
 async function currentMember(req, env) {
   const token = cookieOf(req, 'sid'); if (!token || !/^[a-f0-9]{64}$/.test(token)) return null;
   const th = await sha256(token), now = Date.now();
-  const row = await env.DB.prepare('SELECT m.id, m.name, m.email, s.last_seen FROM sessions s JOIN members m ON m.id = s.member_id WHERE s.token_hash = ? AND s.expires_at > ?')
+  const row = await env.DB.prepare('SELECT m.id, m.name, m.email, s.last_seen, s.ended FROM sessions s JOIN members m ON m.id = s.member_id WHERE s.token_hash = ? AND s.expires_at > ?')
     .bind(th, now).first();
   if (!row) return null;
+  if (row.ended) {
+    await env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(th).run();
+    SESSION_END.set(req, row.ended);
+    return null;
+  }
   /* 마지막 사용 후 2시간이 지났거나, 자동 로그아웃 도입 전에 만든 세션(last_seen 없음)이면 끝낸다 */
   if (!row.last_seen || now - row.last_seen > SESSION_IDLE_MS) {
     await env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(th).run();
@@ -126,8 +135,10 @@ async function currentMember(req, env) {
 async function startSession(env, memberId) {
   const token = hex(crypto.getRandomValues(new Uint8Array(32)));
   const now = Date.now();
+  const th = await sha256(token);
   await env.DB.prepare('INSERT INTO sessions(token_hash, member_id, expires_at, last_seen) VALUES (?, ?, ?, ?)')
-    .bind(await sha256(token), memberId, now + SESSION_MAX_MS, now).run();
+    .bind(th, memberId, now + SESSION_MAX_MS, now).run();
+  await env.DB.prepare("UPDATE sessions SET ended = 'other' WHERE member_id = ? AND token_hash != ? AND ended IS NULL").bind(memberId, th).run();
   return sessionCookie(token, SESSION_MAX_MS / 1000);
 }
 async function readBody(req) {
@@ -2316,7 +2327,7 @@ async function handleApi(req, env, url) {
   await ensureSchema(env.DB);
   const me = await currentMember(req, env);
   let m;
-  if (p === '/api/me' && method === 'GET') return json({ member: memberOut(env, me), social: socialOn(env) });
+  if (p === '/api/me' && method === 'GET') return json({ member: memberOut(env, me), social: socialOn(env), ended: me ? '' : (SESSION_END.get(req) || '') });
   if ((m = p.match(/^\/api\/auth\/social\/(naver|kakao|facebook)$/)) && method === 'GET') return socialStart(env, url, m[1]);
   if ((m = p.match(/^\/api\/auth\/social\/(naver|kakao|facebook)\/callback$/)) && method === 'GET') return socialCallback(req, env, url, m[1]);
   if (p === '/api/auth/signup' && method === 'POST') return signup(req, env);

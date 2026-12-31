@@ -828,12 +828,20 @@ async function api(path,body){/* 편집팀 심사 캡처용: 이 브라우저에
 const IDLE_MS=2*3600e3;let LASTPING=Date.now();
 const actAt=()=>{try{return +localStorage.getItem('stb_act')||Date.now()}catch(e){return Date.now()}};
 function touchAct(){const n=Date.now();try{if(n-actAt()>30e3)localStorage.setItem('stb_act',String(n))}catch(e){}
-  if(API&&ME&&n-LASTPING>10*60e3){LASTPING=n;fetch('/api/me',{credentials:'same-origin'}).then(r=>r.json()).then(j=>{if(ME&&!j.member)idleOut()}).catch(()=>{})}}
-function idleOut(){if(!ME)return;const was=ME;ME=null;if(API)fetch('/api/auth/logout',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:'{}'}).catch(()=>{});
+  if(API&&ME&&n-LASTPING>10*60e3){LASTPING=n;fetch('/api/me',{credentials:'same-origin'}).then(r=>r.json()).then(j=>{if(ME&&!j.member){if(j.ended==='other')kickedOut();else idleOut()}}).catch(()=>{})}}
+/* 로그아웃 정리 (2026-12-31): 같은 브라우저를 다른 사람이 쓰더라도 앞 사람의 장바구니·결제 대기·임시 저장·관리자 시험 결제 설정이
+   남지 않게 회원 기준 저장값과 화면 캐시를 지우고, 주소의 쿼리와 회원 전용 화면 주소를 첫 화면으로 돌린다 */
+function signOutLocal(){['cart','pay_pending','resume','toss_test','drafts','orders','store','store_orders','reviews','member'].forEach(k=>{try{localStorage.removeItem('stb_'+k)}catch(e){}});
+  try{Object.keys(localStorage).filter(k=>k.startsWith('stb_qa_')).forEach(k=>localStorage.removeItem(k))}catch(e){}
+  try{SRV={books:null,store:null,orders:null};JOBS=null}catch(e){}
+  history.replaceState(null,'',location.pathname==='/'||/^\/(?:@|%40)/.test(location.pathname)?location.pathname:'/');if(typeof route==='function')route()}
+function kickedOut(){if(!ME&&!document.body.classList.contains('is-member'))return;ME=null;signOutLocal();if(typeof renderAuth==='function')renderAuth();
+  if(typeof modal==='function')modal('<h2 id="mdT">다른 곳에서 로그인되어 로그아웃되었습니다</h2><p>같은 계정으로 다른 기기나 브라우저에서 로그인해 이 화면은 로그아웃했습니다. 본인이 로그인한 것이 아니라면 다시 로그인한 뒤 비밀번호를 바꿔 주세요.</p><p style="margin-top:16px"><button class="btn p" type="button" data-open="login">다시 로그인</button></p>')}
+function idleOut(){if(!ME)return;const was=ME;ME=null;signOutLocal();if(API)fetch('/api/auth/logout',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:'{}'}).catch(()=>{});
   if(typeof renderAuth==='function')renderAuth();if(was&&typeof modal==='function')modal('<h2 id="mdT">자동으로 로그아웃되었습니다</h2><p>2시간 동안 사용하지 않아 회원 정보 보호를 위해 로그아웃했습니다. 작성 중이던 출판 신청은 임시 저장돼 있으니, 다시 로그인하면 이어서 쓸 수 있습니다.</p><p style="margin-top:16px"><button class="btn p" type="button" data-open="login">다시 로그인</button></p>')}
 ['pointerdown','keydown','scroll','touchstart'].forEach(ev=>addEventListener(ev,touchAct,{passive:true}));
 setInterval(()=>{if(ME&&Date.now()-actAt()>IDLE_MS)idleOut()},60e3);
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&ME&&Date.now()-actAt()>IDLE_MS)idleOut()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible'||!ME)return;if(Date.now()-actAt()>IDLE_MS){idleOut();return}if(API){LASTPING=Date.now();fetch('/api/me',{credentials:'same-origin'}).then(r=>r.json()).then(j=>{if(ME&&!j.member){if(j.ended==='other')kickedOut();else idleOut()}}).catch(()=>{})}});
 const fsz=b=>b<1048576?Math.max(1,Math.round(b/1024))+'KB':(b/1048576).toFixed(1)+'MB';
 const today=()=>{const d=new Date();return d.getFullYear()+'.'+String(d.getMonth()+1).padStart(2,'0')+'.'+String(d.getDate()).padStart(2,'0')};
 const sizeOf=id=>C.sizes.find(s=>s.id===id)||C.sizes[1];
@@ -2053,7 +2061,7 @@ function resumeAfterAuth(){let r=null;try{r=JSON.parse(sessionStorage.getItem('s
     if(r.hash&&location.hash!==r.hash)location.hash=r.hash;setTimeout(tryOpen,300)}}
 document.addEventListener('click',e=>{const o=e.target.closest('[data-open]');if(o){e.preventDefault();modal(AUTHF[o.dataset.open]);return}
   
-  if(e.target.closest('[data-logout]')){if(API){api('auth/logout',{}).catch(()=>{}).finally(()=>{ME=null;renderAuth()});return}try{localStorage.removeItem('stb_member')}catch(x){}renderAuth();return}
+  if(e.target.closest('[data-logout]')){if(API){api('auth/logout',{}).catch(()=>{}).finally(()=>{ME=null;signOutLocal();renderAuth()});return}try{localStorage.removeItem('stb_member')}catch(x){}renderAuth();return}
   const sb=e.target.closest('[data-social]');if(sb){location.href='/api/auth/social/'+sb.dataset.social+'?next='+encodeURIComponent(/^#[\w-]{0,40}$/.test(location.hash)?location.hash:'');return}
   if(e.target.closest('[data-google]')){location.href='/api/auth/google?next='+encodeURIComponent(/^#[\w-]{0,40}$/.test(location.hash)?location.hash:'');return}
   if(e.target.closest('#gGo')){const n=$('#gName').value.trim(),er=$('#aErr2');
@@ -2081,7 +2089,7 @@ document.addEventListener('click',e=>{const o=e.target.closest('[data-open]');if
     if(pw.length<8){er.textContent='비밀번호는 8자 이상이어야 합니다.';return}if(pw!==pw2){er.textContent='두 비밀번호가 서로 다릅니다.';return}
     const b=$('#rGo');b.disabled=true;api('auth/reset',{token:RESET,password:pw}).then(j=>{RESET='';authDone(j);modal('<h2 id="mdT">비밀번호를 바꿨습니다</h2><p>새 비밀번호로 로그인된 상태입니다. 다른 기기에서는 새 비밀번호로 다시 로그인해 주세요.</p>')}).catch(x=>{er.textContent=x.message;b.disabled=false});return}
   if(e.target.closest('#mdB a[href^="#"]:not([data-open])'))closeM()});
-(async()=>{try{const r=await fetch('/api/me',{credentials:'same-origin'});if(r.ok&&(r.headers.get('content-type')||'').includes('application/json')){const j=await r.json();API=true;ME=j.member||null;(j.social||[]).forEach(k=>document.body.classList.add('soc-'+k))}}catch(e){}
+(async()=>{try{const r=await fetch('/api/me',{credentials:'same-origin'});if(r.ok&&(r.headers.get('content-type')||'').includes('application/json')){const j=await r.json();API=true;ME=j.member||null;(j.social||[]).forEach(k=>document.body.classList.add('soc-'+k));if(!ME&&j.ended==='other')setTimeout(()=>{signOutLocal();modal('<h2 id="mdT">다른 곳에서 로그인되어 로그아웃되었습니다</h2><p>같은 계정으로 다른 기기나 브라우저에서 로그인해 이 브라우저는 로그아웃했습니다. 본인이 로그인한 것이 아니라면 다시 로그인한 뒤 비밀번호를 바꿔 주세요.</p><p style="margin-top:16px"><button class="btn p" type="button" data-open="login">다시 로그인</button></p>')},300)}}catch(e){}
   document.body.classList.toggle('api',API);renderAuth();route();
   if(API&&RESET)modal(AUTHF.reset);
   else if(API&&GJOIN)api('auth/google/pending?t='+GJOIN).then(j=>{modal(AUTHF.gjoin.replace(/Google/g,PN[j.provider]||'Google'));$('#gMail').value=j.email;$('#gName').value=j.name}).catch(x=>{modal(AUTHF.login);$('#aErr2').textContent=x.message});
