@@ -779,7 +779,7 @@ async function inquiryAI(env, title, body) {
   if (env.INQ_FAKE === '1' && env.TOSS_API_MOCK) return /요금/.test(title) ? { route: 'auto', type: '요금', reason: '시험', answer: '셀더북 인쇄비는 250쪽 기준 흑백 1권 7,000원, 컬러 9,000원입니다(부가세 별도).' } : { route: 'editor', type: '주문·결제', reason: '시험', answer: '' };
   if (env.ANTHROPIC_API_KEY) {
     const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-      body: JSON.stringify({ model: env.INQ_MODEL || env.ANTHROPIC_MODEL || 'claude-opus-5-5', max_tokens: 900, system: INQ_SYS, messages: [{ role: 'user', content: user }] }) });
+      body: JSON.stringify({ model: env.INQ_MODEL || env.ANTHROPIC_MODEL || 'claude-opus-5-5', max_tokens: 1500, system: INQ_SYS + priceHint([{ role: 'user', content: title + ' ' + body }]), messages: [{ role: 'user', content: user }] }) });
     if (!r.ok) throw new Error('claude ' + r.status + ' ' + (await r.text()).slice(0, 200));
     const j = await r.json(); text = (j.content || []).map(c => c.text || '').join('');
   } else {
@@ -788,8 +788,8 @@ async function inquiryAI(env, title, body) {
     text = (out && (out.response ?? out.choices?.[0]?.message?.content)) || ''; if (typeof text !== 'string') text = JSON.stringify(text);
   }
   const m = text.replace(/<think>[\s\S]*?<\/think>/g, '').match(/\{[\s\S]*\}/);
-  const o = m ? JSON.parse(m[0]) : null;
-  if (!o || !['auto', 'editor'].includes(o.route)) throw new Error('bad triage output');
+  let o = null; try { o = m ? JSON.parse(m[0]) : null; } catch (e) { o = null; }
+  if (!o || !['auto', 'editor'].includes(o.route)) throw new Error('bad triage output: ' + text.slice(0, 300));
   return { route: o.route, type: clean(o.type, 20) || '기타', reason: clean(o.reason, 200), answer: clean(o.answer, 1500) };
 }
 async function inquiryTriage(env, q) {
