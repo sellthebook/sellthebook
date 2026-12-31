@@ -240,6 +240,23 @@ def run():
     ad.post('/api/boards/pubinfo/%s/replies' % pid2, {'body': '확인했습니다. 정상 결제되었습니다.'}); time.sleep(1.5)
     check('편집팀 답변 시 회원 메일', '편집팀이 답변을 남겼습니다' in last_mail_text(t0))
 
+    print('\n[보안 문지기]')
+    po2 = au.post('/api/pay/order', {'spec': {'kind': 'service', 'svc': 'cover', 'title': '변조 시험'}}).json()
+    r = au.post('/api/pay/confirm', {'paymentKey': 'pk_' + uuid.uuid4().hex[:20], 'orderId': po2['orderId'], 'amount': 100})
+    check('금액 변조 결제 거절', r.status_code >= 400, r.text)
+    for _ in range(3):
+        requests.get(B + '/.env'); requests.get(B + '/wp-login.php')
+    check('관리자 아닌 회원 관리자 API 거절', au.get('/api/admin/members').status_code == 403)
+    t0 = time.time() - 1
+    requests.get(B + '/__scheduled?cron=' + requests.utils.quote('*/10 * * * *')); time.sleep(3)
+    mt = last_mail_text(t0)
+    check('결제 금액 변조 즉시 경보 메일', '결제 금액' in mt and '변조' in mt, mt[-400:])
+    t0 = time.time() - 1
+    r = ad.post('/api/admin/sec-digest', {}); time.sleep(1)
+    mt = last_mail_text(t0)
+    check('일일 보안 보고 메일', r.status_code == 200 and '보안 신호 요약' in mt and '방화벽이 막은 공격 요청' in mt, (mt[-300:] or r.text))
+    check('관리자 아닌 회원 보안 보고 거절', au.post('/api/admin/sec-digest', {}).status_code == 403)
+
     print('\n[저자 확인 · 샘플·시안·최종 승인]')
     def job_of(o, svc=None):
         js = [x for x in au.get('/api/jobs').json()['jobs'] if x['orderId'] == o['orderId'] and (svc is None or x['svc'] == svc)]

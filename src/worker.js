@@ -90,6 +90,9 @@ async function ensureSchema(db) {
   try { await db.prepare('ALTER TABLE jobs ADD COLUMN pick TEXT').run(); } catch (e) { /* duplicate column */ }
   try { await db.prepare('ALTER TABLE jobs ADD COLUMN approved_at TEXT').run(); } catch (e) { /* duplicate column */ }
   try { await db.prepare('ALTER TABLE extras ADD COLUMN job_id TEXT').run(); } catch (e) { /* duplicate column */ }
+  await db.prepare('CREATE TABLE IF NOT EXISTS sec_events(id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, kind TEXT NOT NULL, ip TEXT, path TEXT, detail TEXT, ua TEXT, country TEXT)').run();
+  await db.prepare('CREATE INDEX IF NOT EXISTS sec_events_at ON sec_events(at)').run();
+  await db.prepare('CREATE TABLE IF NOT EXISTS sec_alerts(kind TEXT PRIMARY KEY, at INTEGER NOT NULL)').run();
   await db.prepare('CREATE TABLE IF NOT EXISTS inq_log(id INTEGER PRIMARY KEY AUTOINCREMENT, post_id INTEGER NOT NULL, route TEXT NOT NULL, type TEXT, reason TEXT, at TEXT NOT NULL)').run();
   ready = true;
 }
@@ -111,7 +114,7 @@ async function hashPw(pw, saltB64) {
   const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: 100000 }, key, 256);
   return { hash: b64e(new Uint8Array(bits)), salt: b64e(salt) };
 }
-const adminSet = env => new Set(String(env.ADMIN_EMAILS || '').toLowerCase().split(',').map(s => s.trim()).filter(Boolean));
+const adminSet = env => new Set(String(env.STAFF_EMAILS || env.ADMIN_EMAILS || '').toLowerCase().split(',').map(s => s.trim()).filter(Boolean));
 const isAdmin = (env, email) => adminSet(env).has(String(email || '').toLowerCase());
 function maskName(n) { n = String(n || '').trim(); if (!n) return '회원'; if (n.length <= 2) return n[0] + '*'; return n[0] + '*'.repeat(n.length - 2) + n[n.length - 1]; }
 const shownName = (env, name, email) => isAdmin(env, email) ? '셀더북 편집팀' : maskName(name);
@@ -142,13 +145,14 @@ async function currentMember(req, env) {
   if (now - row.last_seen > 60e3) await env.DB.prepare('UPDATE sessions SET last_seen = ? WHERE token_hash = ?').bind(now, th).run();
   return { id: row.id, name: row.name, email: row.email };
 }
-async function startSession(env, memberId) {
+async function startSession(env, memberId, req) {
   const token = hex(crypto.getRandomValues(new Uint8Array(32)));
   const now = Date.now();
   const th = await sha256(token);
   await env.DB.prepare('INSERT INTO sessions(token_hash, member_id, expires_at, last_seen) VALUES (?, ?, ?, ?)')
     .bind(th, memberId, now + SESSION_MAX_MS, now).run();
   await env.DB.prepare("UPDATE sessions SET ended = 'other' WHERE member_id = ? AND token_hash != ? AND ended IS NULL").bind(memberId, th).run();
+  if (req) await secAdminLogin(env, req, memberId);
   return sessionCookie(token, SESSION_MAX_MS / 1000);
 }
 async function readBody(req) {
@@ -192,7 +196,7 @@ async function signup(req, env) {
   const id = r.meta.last_row_id;
   await env.DB.prepare('DELETE FROM email_codes WHERE email = ?').bind(email).run();
   await mailWelcome(env, id);
-  return json({ member: memberOut(env, { name, email }) }, 200, { 'set-cookie': await startSession(env, id) });
+  return json({ member: memberOut(env, { name, email }) }, 200, { 'set-cookie': await startSession(env, id, req) });
 }
 async function login(req, env) {
   const b = await readBody(req);
@@ -201,9 +205,9 @@ async function login(req, env) {
   const m = await env.DB.prepare('SELECT id, name, email, pw_hash, pw_salt FROM members WHERE email = ?').bind(email).first();
   const { hash } = await hashPw(pw, m ? m.pw_salt : undefined);
   if (m && !m.pw_hash) throw new HttpError(401, '구글로 가입한 계정입니다. 구글로 로그인해 주세요.');
-  if (!m || !safeEq(hash, m.pw_hash)) throw new HttpError(401, '이메일 또는 비밀번호가 맞지 않습니다.');
+  if (!m || !safeEq(hash, m.pw_hash)) { await secLog(env, req, 'login_fail', email.slice(0, 2) + '***@' + email.split('@')[1]); throw new HttpError(401, '이메일 또는 비밀번호가 맞지 않습니다.'); }
   await env.DB.prepare('DELETE FROM sessions WHERE member_id = ? AND expires_at < ?').bind(m.id, Date.now()).run();
-  return json({ member: memberOut(env, m) }, 200, { 'set-cookie': await startSession(env, m.id) });
+  return json({ member: memberOut(env, m) }, 200, { 'set-cookie': await startSession(env, m.id, req) });
 }
 async function logout(req, env) {
   const token = cookieOf(req, 'sid');
@@ -259,7 +263,7 @@ async function googleCallback(req, env, url) {
     m = await env.DB.prepare('SELECT id FROM members WHERE email = ?').bind(email).first();
     if (m) await env.DB.prepare('UPDATE members SET google_sub = ? WHERE id = ?').bind(c.sub, m.id).run();
   }
-  if (m) return redirect('/' + next, [clear, await startSession(env, m.id)]);
+  if (m) return redirect('/' + next, [clear, await startSession(env, m.id, req)]);
   const token = hex(crypto.getRandomValues(new Uint8Array(32)));
   await env.DB.prepare('DELETE FROM g_pending WHERE expires_at < ?').bind(Date.now()).run();
   await env.DB.prepare('INSERT INTO g_pending(token_hash, sub, email, name, expires_at) VALUES (?, ?, ?, ?, ?)')
@@ -332,7 +336,7 @@ async function socialCallback(req, env, url, pv) {
     const m = await env.DB.prepare('SELECT id FROM members WHERE email = ? AND withdrawn_at IS NULL').bind(email).first();
     if (m) { mid = m.id; await env.DB.prepare('INSERT OR IGNORE INTO social_links(provider, sub, member_id, created_at) VALUES (?, ?, ?, ?)').bind(pv, sub, mid, nowIso()).run(); }
   }
-  if (mid) return redirect('/' + next, [clear, await startSession(env, mid)]);
+  if (mid) return redirect('/' + next, [clear, await startSession(env, mid, req)]);
   if (!email || !prof.verified) return fail('noemail');
   const token = hex(crypto.getRandomValues(new Uint8Array(32)));
   await env.DB.prepare('DELETE FROM g_pending WHERE expires_at < ?').bind(Date.now()).run();
@@ -377,7 +381,7 @@ async function googleComplete(req, env) {
   }
   if (pv) await env.DB.prepare('INSERT OR IGNORE INTO social_links(provider, sub, member_id, created_at) VALUES (?, ?, ?, ?)').bind(pv, psub, m.id, nowIso()).run();
   if (fresh) await mailWelcome(env, m.id);
-  return json({ member: memberOut(env, m) }, 200, { 'set-cookie': await startSession(env, m.id) });
+  return json({ member: memberOut(env, m) }, 200, { 'set-cookie': await startSession(env, m.id, req) });
 }
 
 /* ---------- 회원 정보 · 회원 탈퇴 (2026-12-28) ----------
@@ -582,7 +586,9 @@ async function chat(req, env) {
 const RESET_MIN = 30;
 // 보내는 사람: 셀더북 <manage@sellthebook.net>(2026-12-30, 이전 noreply@). 회원이 답장하면 편집팀 메일함(REPLY_TO)으로 간다
 const MAIL_FROM = { email: 'manage@sellthebook.net', name: '셀더북' };
-const REPLY_TO = 'soaprecord@gmail.com';
+// 답장 받을 주소는 코드에 두지 않고 Cloudflare 비밀 값(REPLY_TO, 없으면 STAFF_EMAILS 첫 주소)에서 읽는다(2026-12-31). 요청·예약 작업 시작 때 채운다
+let REPLY_TO = '';
+const setReplyTo = env => { REPLY_TO = String(env.REPLY_TO || [...adminSet(env)][0] || '').trim(); };
 const SITE = 'https://sellthebook.net';
 function resetMail(name, link) {
   const text = `${name}님, 셀더북 비밀번호 재설정 안내입니다.\n\n아래 링크를 눌러 새 비밀번호를 정해 주세요. 링크는 ${RESET_MIN}분 동안 한 번만 쓸 수 있습니다.\n${link}\n\n비밀번호 재설정을 요청하지 않으셨다면 이 메일은 무시하셔도 됩니다. 기존 비밀번호는 그대로 유지됩니다.\n\n셀더북 | 문의: 도움말 > 문의하기 게시판 ${SITE}/#ask\n이 주소로 보내는 답장은 확인되지 않습니다.`;
@@ -685,7 +691,7 @@ async function resetPw(req, env) {
     env.DB.prepare('UPDATE resets SET used = 1 WHERE member_id = ?').bind(r.member_id),
     env.DB.prepare('DELETE FROM sessions WHERE member_id = ?').bind(r.member_id)
   ]);
-  return json({ member: memberOut(env, r) }, 200, { 'set-cookie': await startSession(env, r.member_id) });
+  return json({ member: memberOut(env, r) }, 200, { 'set-cookie': await startSession(env, r.member_id, req) });
 }
 
 /* ---------- 게시판 ---------- */
@@ -902,7 +908,7 @@ function mailHtml(hello, lines, url, label) {
   return '<div style="background:#f4f6f8;padding:28px 12px;' + F + '"><div style="max-width:560px;margin:0 auto;background:#fff;border-radius:12px;overflow:hidden;border:1px solid #e6e9ee">'
     + '<div style="padding:22px 28px;border-bottom:3px solid #017cb7"><span style="font-size:20px;font-weight:800;color:#017cb7;letter-spacing:-0.5px">셀더북</span> <span style="font-size:12px;color:#888">sellthebook · OHK출판사</span></div>'
     + '<div style="padding:26px 28px;font-size:14px;line-height:1.75"><p style="margin:0 0 16px;font-size:16px;font-weight:700;color:#111">' + mEsc(hello) + '</p>' + body + btn + '</div>'
-    + '<div style="padding:18px 28px;background:#fafbfc;border-top:1px solid #eee;font-size:12px;color:#888;line-height:1.7">셀더북 · OHK 편집팀<br>문의: <a href="' + SITE + '/#ask" style="color:#888">도움말 &gt; 문의하기 게시판</a> · <a href="' + SITE + '" style="color:#888">sellthebook.net</a><br>이 메일은 발신 전용입니다. 문의는 사이트 문의하기나 대표전화로 해 주세요.</div></div></div>';
+    + '<div style="padding:18px 28px;background:#fafbfc;border-top:1px solid #eee;font-size:12px;color:#888;line-height:1.7">셀더북 · OHK 편집팀<br>문의: <a href="' + SITE + '/#ask" style="color:#888">도움말 &gt; 문의하기 게시판</a> · <a href="' + SITE + '" style="color:#888">sellthebook.net</a><br>이 메일은 발신 전용입니다. 문의는 사이트 도움말 &gt; 문의하기 게시판에 남겨 주세요.</div></div></div>';
 }
 async function mailMember(env, memberId, subject, lines, link, opt = {}) {
   try {
@@ -912,9 +918,10 @@ async function mailMember(env, memberId, subject, lines, link, opt = {}) {
     const plain = lines.flatMap(l => l.startsWith('## ') ? ['', '[' + l.slice(3) + ']'] : [l]);
     const text = [hello, '', ...plain, '', ...(url ? [label + ': ' + url, ''] : []), '셀더북 · OHK 편집팀', '문의: 도움말 > 문의하기 게시판 ' + SITE + '/#ask'].join('\n');
     // 당분간 회원 안내 메일은 편집팀 주소(env.MAIL_CC)를 참조로 함께 받는다. 인증번호·비밀번호 재설정 메일은 넣지 않는다
-    const cc = String(env.MAIL_CC || '').split(',').map(x => x.trim()).filter(x => x && x.toLowerCase() !== String(m.email).toLowerCase());
+    // MAIL_CC를 따로 두지 않으면 편집팀 주소(STAFF_EMAILS)를 참조로 넣는다
+    const cc = String(env.MAIL_CC !== undefined ? env.MAIL_CC : [...adminSet(env)].join(',')).split(',').map(x => x.trim()).filter(x => x && x.toLowerCase() !== String(m.email).toLowerCase());
     if (env.__pfx) subject = env.__pfx() + subject;
-    await env.EMAIL.send({ to: m.email, ...(cc.length ? { cc } : {}), from: MAIL_FROM, replyTo: REPLY_TO, subject, text, html: mailHtml(hello, lines, url, label) });
+    await env.EMAIL.send({ to: m.email, ...(cc.length ? { cc } : {}), from: MAIL_FROM, ...(REPLY_TO ? { replyTo: REPLY_TO } : {}), subject, text, html: mailHtml(hello, lines, url, label) });
   } catch (e) { console.error('mailMember', e); }
 }
 async function mailWelcome(env, id) {
@@ -2250,6 +2257,7 @@ async function payConfirm(req, env, me) {
   if (!o) throw new HttpError(404, '주문을 찾을 수 없습니다.');
   if (o.status !== 'READY' && o.status !== 'FAILED') return json({ order: orderOut(o) });
   if (o.amount !== amount) {
+    await secLog(env, req, 'pay_tamper', String(orderId || '').slice(0, 40) + ' ' + amount);
     await env.DB.prepare('UPDATE pay_orders SET status = ?, fail_msg = ?, updated_at = ? WHERE order_id = ?').bind('FAILED', 'amount mismatch ' + amount, nowIso(), orderId).run();
     throw new HttpError(400, '결제 금액이 주문 금액과 달라 승인하지 않았습니다. 카드에서 돈은 빠져나가지 않습니다.');
   }
@@ -2666,6 +2674,7 @@ async function handleApi(req, env, url) {
     if (m && method === 'POST' && m[2] === 'attach') return cfAttach(req, env, me, m[1]);
     if (m && method === 'POST' && m[2] === 'decide') return cfDecide(req, env, me, m[1]); }
   if (p === '/api/typeset' && method === 'POST') return typesetMake(req, env, me);
+  if (p === '/api/admin/sec-digest' && method === 'POST') { if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 쓸 수 있습니다.'); await secDigest(env); return json({ ok: true }); }
   if (p === '/api/admin/inq-test' && method === 'POST') { if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 쓸 수 있습니다.'); const b = await readBody(req); try { return json(await inquiryAI(env, clean(b.title, 80), clean(b.body, 3000))); } catch (e) { return json({ error: String(e && e.message || e).slice(0, 400) }, 502); } }
   if (p === '/api/typeset/cover' && method === 'POST') return proposalCover(req, env, me);
   { const m = p.match(/^\/api\/typeset\/(P[a-f0-9]{20})$/); if (m && method === 'GET') return typesetGet(env, me, m[1]); }
@@ -2726,6 +2735,9 @@ const RL_RULES = [
   ['/api/uploads', 'ip', 100, 3600e3], ['/api/org-quote', 'ip', 10, 3600e3],
 ];
 async function rateGuard(req, env, url) {
+  try { await rateGuard0(req, env, url); } catch (e) { if (e instanceof HttpError && e.status === 429) await secLog(env, req, 'rate', url.pathname); throw e; }
+}
+async function rateGuard0(req, env, url) {
   if (req.method !== 'POST' || url.pathname === '/api/pay/webhook' || url.pathname.startsWith('/api/gx/')) return;
   const ip = req.headers.get('cf-connecting-ip') || 'local';
   // 자동 저장(/api/my/drafts)은 입력할 때마다 보내므로 전체 한도에서 뺀다
@@ -2738,6 +2750,80 @@ async function rateGuard(req, env, url) {
       if (em) await rate(env, p + ':e:' + em, max, win);
     }
   }
+}
+
+/* ── 보안 문지기(2026-12-31) ─────────────────────────────────────────────
+   요청 처리 중 의심 신호를 sec_events에 남기고(IP는 끝자리를 가려 저장), 10분마다 묶어 보아 기준을 넘으면 편집팀 지메일로 즉시 알린다.
+   하루 한 번(오전 9시 무렵) 지난 24시간 요약을 보낸다. 같은 종류 경보는 1시간에 한 번만 보낸다. 기록은 30일 뒤 지운다 */
+const SEC_SEEN = new Map();
+const ipMask = ip => ip.includes(':') ? ip.split(':').slice(0, 3).join(':') + '::' : ip.replace(/\.\d+$/, '.x');
+async function secLog(env, req, kind, detail) {
+  try {
+    const ip = ipMask(req.headers.get('cf-connecting-ip') || 'local');
+    const k = kind + '|' + ip + '|' + Math.floor(Date.now() / 60e3), c = (SEC_SEEN.get(k) || 0) + 1;
+    SEC_SEEN.set(k, c); if (SEC_SEEN.size > 5000) SEC_SEEN.clear();
+    if (c > 5) return;   // 같은 IP·같은 종류는 1분에 5건까지만 기록한다(기록이 오히려 부하가 되지 않게)
+    await env.DB.prepare('INSERT INTO sec_events(at, kind, ip, path, detail, ua, country) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      .bind(Date.now(), kind, ip, new URL(req.url).pathname.slice(0, 200), String(detail || '').slice(0, 300), (req.headers.get('user-agent') || '').slice(0, 160), (req.cf && req.cf.country) || '').run();
+  } catch (e) { }
+}
+async function secAdminLogin(env, req, memberId) {
+  try {
+    const m = await env.DB.prepare('SELECT name, email FROM members WHERE id = ?').bind(memberId).first();
+    if (!m || !isAdmin(env, m.email)) return;
+    const ip = ipMask(req.headers.get('cf-connecting-ip') || 'local'), country = (req.cf && req.cf.country) || '';
+    const seen = await env.DB.prepare("SELECT 1 FROM sec_events WHERE kind = 'admin_login' AND detail = ? AND (ip = ? OR country = ?) AND at > ? LIMIT 1").bind(m.email, ip, country, Date.now() - 30 * 864e5).first();
+    await secLog(env, req, 'admin_login', m.email);
+    if (!seen) await mailAdmins(env, '[셀더북 보안] 관리자 계정 새 위치 로그인', ['관리자 계정이 최근 30일 동안 쓰지 않은 위치에서 로그인했습니다.', '', '계정: ' + m.email, '위치: ' + (country || '알 수 없음') + ' · IP ' + ip, '시각: ' + kst(nowIso()), '기기: ' + (req.headers.get('user-agent') || '').slice(0, 160), '', '본인이 로그인한 것이 아니라면 바로 비밀번호를 바꾸고(구글 계정이면 구글 보안 설정에서 로그아웃), 사이트 관리자 화면에서 다시 로그인해 다른 기기 세션을 끊어 주세요.']);
+  } catch (e) { console.error('secAdminLogin', e); }
+}
+const SEC_RULES = [
+  // [종류, 10분 합계 기준, 같은 IP 기준, 제목, 조치 안내]
+  ['login_fail', 50, 15, '로그인 무차별 대입 의심', '같은 IP에서 비밀번호를 계속 틀리고 있습니다. 계정별 시도 제한(10분 8회)이 걸려 있어 뚫리지는 않지만, 계속되면 Cloudflare에서 해당 IP를 막으세요.'],
+  ['waf', 150, 60, '취약점 스캔·공격 요청 차단', '워드프레스·.env 같은 알려진 공격 주소나 SQL 삽입 문구가 들어온 요청을 사이트 방화벽이 막았습니다. 대부분 자동 스캐너입니다.'],
+  ['rate', 80, 40, '요청 폭주(속도 제한 발동)', '짧은 시간에 요청이 몰려 속도 제한이 걸렸습니다. 특정 IP라면 봇일 가능성이 큽니다.'],
+  ['admin_probe', 20, 8, '관리자 기능 무단 접근 시도', '로그인하지 않았거나 관리자가 아닌 사용자가 관리자 API를 반복해서 호출했습니다.'],
+  ['pay_tamper', 1, 1, '결제 금액 변조 시도', '결제 승인 단계에서 주문 금액과 다른 금액이 들어왔습니다. 결제는 막혔고 주문은 실패 처리되었습니다. 같은 회원의 다른 주문도 확인해 주세요.'],
+];
+async function secWatch(env) {
+  const now = Date.now(), from = now - 10 * 60e3;
+  const rows = (await env.DB.prepare('SELECT kind, ip, country, path, ua, detail FROM sec_events WHERE at > ? AND kind != ?').bind(from, 'admin_login').all()).results || [];
+  for (const [kind, total, perIp, title, tip] of SEC_RULES) {
+    const ev = rows.filter(r => r.kind === kind); if (!ev.length) continue;
+    const byIp = {}; ev.forEach(r => { byIp[r.ip] = (byIp[r.ip] || 0) + 1; });
+    const top = Object.entries(byIp).sort((a, b) => b[1] - a[1]);
+    if (ev.length < total && top[0][1] < perIp) continue;
+    const last = await env.DB.prepare('SELECT at FROM sec_alerts WHERE kind = ?').bind(kind).first();
+    if (last && now - last.at < 3600e3) continue;
+    await env.DB.prepare('INSERT INTO sec_alerts(kind, at) VALUES (?, ?) ON CONFLICT(kind) DO UPDATE SET at = excluded.at').bind(kind, now).run();
+    const paths = {}; ev.forEach(r => { paths[r.path] = (paths[r.path] || 0) + 1; });
+    await mailAdmins(env, '[셀더북 보안] ' + title + ' · 10분 ' + ev.length + '건', [title + ' 신호가 기준을 넘었습니다.', '', tip, '',
+      '## 많이 들어온 IP(끝자리 가림)', ...top.slice(0, 5).map(([ip, n]) => '· ' + ip + ' ' + n + '건 · ' + ((ev.find(r => r.ip === ip) || {}).country || '')),
+      '## 요청 주소', ...Object.entries(paths).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([p, n]) => '· ' + p + ' ' + n + '건'),
+      '## 예시', ...ev.slice(0, 3).map(r => '· ' + (r.detail || '') + ' / ' + (r.ua || '').slice(0, 80)), '',
+      'IP 차단: Cloudflare 대시보드 → sellthebook.net → Security → WAF → Tools(IP Access Rules)에서 IP 범위를 Block으로 추가합니다.']);
+  }
+}
+async function secDigest(env) {
+  const now = Date.now(), from = now - 864e5;
+  const rows = (await env.DB.prepare('SELECT kind, ip, country, detail FROM sec_events WHERE at > ?').bind(from).all()).results || [];
+  const cnt = k => rows.filter(r => r.kind === k).length;
+  const ips = {}; rows.filter(r => r.kind !== 'admin_login').forEach(r => { ips[r.ip] = (ips[r.ip] || 0) + 1; });
+  const admins = rows.filter(r => r.kind === 'admin_login');
+  const sinceIso = new Date(from).toISOString();
+  const joins = (await env.DB.prepare('SELECT COUNT(*) AS n FROM members WHERE created_at > ?').bind(sinceIso).first().catch(() => ({ n: '-' }))) || { n: '-' };
+  const pays = (await env.DB.prepare("SELECT COUNT(*) AS n FROM pay_orders WHERE status = 'DONE' AND updated_at > ?").bind(sinceIso).first().catch(() => ({ n: '-' }))) || { n: '-' };
+  const alerts = (await env.DB.prepare('SELECT kind FROM sec_alerts WHERE at > ?').bind(from).all()).results || [];
+  const quiet = !alerts.length && cnt('pay_tamper') === 0;
+  await mailAdmins(env, '[셀더북 보안] 일일 점검 보고 · ' + (quiet ? '특이 사항 없음' : '확인 필요 ' + alerts.length + '건'), [
+    '지난 24시간 보안 신호 요약입니다.', '',
+    '· 방화벽이 막은 공격 요청: ' + cnt('waf') + '건', '· 로그인 실패: ' + cnt('login_fail') + '건', '· 속도 제한 발동: ' + cnt('rate') + '건',
+    '· 관리자 기능 무단 접근: ' + cnt('admin_probe') + '건', '· 결제 금액 변조 시도: ' + cnt('pay_tamper') + '건', '· 관리자 로그인: ' + admins.length + '회 (' + [...new Set(admins.map(a => a.country || '?'))].join(', ') + ')',
+    '· 즉시 경보 발송: ' + (alerts.length ? alerts.map(a => a.kind).join(', ') : '없음'), '',
+    '## 신호가 많았던 IP(끝자리 가림)', ...(Object.keys(ips).length ? Object.entries(ips).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([ip, n]) => '· ' + ip + ' ' + n + '건') : ['· 없음']), '',
+    '## 참고(같은 기간)', '· 새 가입: ' + joins.n + '명 · 결제 완료: ' + pays.n + '건', '',
+    '경보 기준: 10분 동안 로그인 실패 50건(같은 IP 15건), 공격 요청 150건(같은 IP 60건), 속도 제한 80건, 관리자 API 무단 호출 20건, 결제 금액 변조 1건.']);
+  await env.DB.prepare('DELETE FROM sec_events WHERE at < ?').bind(now - 30 * 864e5).run();
 }
 
 // ── IndexNow (2026-12-29) ────────────────────────────────────────────────
@@ -2819,9 +2905,10 @@ async function storeShell(req, env, url) {
 export default {
   async fetch(req, env, ctx) {
     if (ctx) REQ_CTX.set(req, ctx);
+    setReplyTo(env);
     const url = new URL(req.url);
     const blocked = waf(req, url);
-    if (blocked) return withSec(new Response(blocked === 403 ? 'Forbidden' : 'Request rejected', { status: blocked, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } }));
+    if (blocked) { if (ctx) ctx.waitUntil(ensureSchema(env.DB).then(() => secLog(env, req, 'waf', String(blocked))).catch(() => {})); return withSec(new Response(blocked === 403 ? 'Forbidden' : 'Request rejected', { status: blocked, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } })); }
     // 공개 서점 sellthebook.net/@주소 는 같은 화면(index.html)을 내보내고 화면에서 서점을 그린다.
     // 검색엔진이 서점마다 다른 페이지로 보도록 제목·설명·대표 주소를 서버에서 바꿔 넣고, 없는 서점은 404·noindex
     if (/^\/(?:@|%40)[a-z0-9-]{3,30}\/?$/i.test(url.pathname)) return withSec(await storeShell(req, env, url));
@@ -2835,14 +2922,18 @@ export default {
     }
     try { await ensureSchema(env.DB); await rateGuard(req, env, url); return withSec(noIndex(await handleApi(req, env, url))); }
     catch (e) {
-      if (e instanceof HttpError) return withSec(noIndex(json({ error: e.message }, e.status)));
+      if (e instanceof HttpError) { if ((e.status === 401 || e.status === 403) && url.pathname.startsWith('/api/admin/')) await secLog(env, req, 'admin_probe', url.pathname); return withSec(noIndex(json({ error: e.message }, e.status))); }
       console.error(e);
       return withSec(json({ error: '요청을 처리하지 못했습니다. 잠시 뒤 다시 시도해 주세요.' }, 500));
     }
   },
   async scheduled(event, env, ctx) {
+    setReplyTo(env);
     // 10분마다: 결제 상태 대조(웹훅을 놓쳐도 가상계좌 입금·만료가 반영되게). 3시간마다: IndexNow·임시 파일 정리
     ctx.waitUntil(payReconcile(env).catch(e => console.error('pay reconcile', e)));
+    ctx.waitUntil(ensureSchema(env.DB).then(() => secWatch(env)).catch(e => console.error('sec watch', e)));
+    // 일일 보안 보고: 3시간 주기 작업 가운데 한국 시각 오전 9시대(UTC 0시) 실행에서 보낸다
+    if (event.cron !== '*/10 * * * *' && new Date(event.scheduledTime || Date.now()).getUTCHours() === 0) ctx.waitUntil(ensureSchema(env.DB).then(() => secDigest(env)).catch(e => console.error('sec digest', e)));
     if (event.cron !== '*/10 * * * *') {
       ctx.waitUntil(indexNowRun(env).catch(e => console.error('indexnow', e)));
       ctx.waitUntil(uploadsCleanup(env).catch(e => console.error('uploads cleanup', e)));
