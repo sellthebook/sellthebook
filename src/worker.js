@@ -1545,8 +1545,19 @@ async function adminBookAsk(req, env, me, id) {
     doc: '· 원고: 워드·한글 원고 파일 1개.' };
   const btn = need.map(r => '[' + PUB_ROLE[r] + ' 올리기]').join(', ');
   const subject = '[셀더북] 『' + bk.title + '』 ' + need.map(r => r === 'body' ? '본문' : r === 'cover' ? '표지' : '원고').reverse().join('·') + ' 파일을 올려 주세요';
+  // 판형 확인(2026-12-31): 신청서의 판형을 단정하지 않고 저자에게 희망 판형을 먼저 묻는다. 판형이 바뀌면 파일 규격도 달라진다
+  const sizeList = Object.keys(SIZES).map(k => SIZE_NAMES[k] + '(' + SIZES[k][0] + '×' + SIZES[k][1] + 'mm)').join(', ');
+  const sizeAsk = ['## 판형 확인', '출판 신청서에는 판형이 ' + (SIZE_NAMES[s.size] || 'A5') + '(' + w + '×' + h + 'mm)로 선택되어 있습니다. 이 판형으로 만드실지, 다른 판형을 원하시는지 이 메일에 회신해 알려 주세요.', '셀더북에서 고를 수 있는 판형: ' + sizeList + '. 판형을 바꾸시면 그 규격에 맞는 파일 크기를 다시 안내해 드립니다.'];
+  if (b.sizeOnly) {
+    const subj2 = '[셀더북] 『' + bk.title + '』 희망하시는 판형을 알려 주세요';
+    const lines2 = ['앞서 보내 드린 파일 안내 메일에는 출판 신청서에서 고르신 판형(' + (SIZE_NAMES[s.size] || 'A5') + ')을 기준으로 파일 규격을 적었습니다. 파일을 만드시기 전에 원하시는 판형이 맞는지 먼저 확인드리려고 다시 연락드립니다.', '', ...sizeAsk.slice(1), '', '판형이 정해지면 본문·표지 파일 규격을 다시 안내해 드리겠습니다. 그 전에는 파일을 만들지 않으셔도 됩니다.'];
+    if (b.preview) return json({ ok: true, subject: subj2, lines: lines2 });
+    await mailMember(env, bk.member_id, subj2, lines2, '/#progress', { label: '진행 상황 보기' });
+    return json({ ok: true, sent: true });
+  }
   const lines = ['『' + bk.title + '』 출판 신청과 결제가 접수되었습니다. 기본 검토를 시작할 수 있도록 ' + need.map(r => r === 'body' ? '본문' : r === 'cover' ? '표지' : '원고').reverse().join('와 ') + ' 파일을 아래 규격에 맞춰 올려 주세요. 셀더북에 로그인하신 뒤 내 출판 현황에서 ' + btn + '를 누르면 됩니다.', '',
-    '## 올려 주실 파일', ...need.map(r => L[r]), '', '파일 하나는 95MB까지 올릴 수 있습니다. 파일이 도착하는 대로 기본 검토를 시작하겠습니다.'];
+    ...(need.includes('body') || need.includes('cover') ? [...sizeAsk, ''] : []),
+    '## 올려 주실 파일' + (need.includes('body') || need.includes('cover') ? ' (신청하신 판형 기준)' : ''), ...need.map(r => L[r]), '', '파일 하나는 95MB까지 올릴 수 있습니다. 파일이 도착하는 대로 기본 검토를 시작하겠습니다.'];
   if (b.preview) return json({ ok: true, subject, lines });
   await mailMember(env, bk.member_id, subject, lines, '/#progress', { label: '진행 상황 보기' });
   return json({ ok: true, sent: true });

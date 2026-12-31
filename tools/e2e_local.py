@@ -197,6 +197,25 @@ def run():
         dd = [x for x in ad.get('/api/admin/dashboard?status=all').json()['orders'] if x['orderId'] == co['orderId']][0]
         check('주문 부분 환불 110,000원', dd['status'] == 'PARTIAL_CANCELED' and dd['canceled'] == 110000, dd)
 
+    print('\n[파일 요청 메일 · 판형 확인]')
+    # 파일이 빠진 출판 주문(결제 때 파일을 받기 전의 옛 주문 형태)을 관리자 대시보드에서 찾는다
+    miss = [x for x in ad.get('/api/admin/dashboard?status=all').json()['orders'] if x.get('need') and x.get('pub') and not x['pub'].get('canceled')]
+    if not miss:
+        print('  (파일 미도착 출판 주문이 없어 판형 확인 메일 시험은 건너뜀)')
+        nbk = None
+    else:
+        nbk = {'id': miss[0]['pub']['bookId']}
+    r = ad.post('/api/admin/books/%s/ask' % nbk['id'], {'preview': True}) if nbk else None
+    if r is None:
+        class _R: status_code = 0; text = ''
+        r = _R()
+    txt = '\n'.join(r.json().get('lines', [])) if r.status_code == 200 else r.text
+    if nbk: check('파일 요청 메일에 판형 확인 문단', r.status_code == 200 and '판형 확인' in txt and '회신' in txt and '신국판' in txt, txt[:500])
+    if nbk:
+        r = ad.post('/api/admin/books/%s/ask' % nbk['id'], {'preview': True, 'sizeOnly': True})
+        txt = '\n'.join(r.json().get('lines', [])) if r.status_code == 200 else r.text
+        check('판형만 묻는 메일 미리보기', r.status_code == 200 and '희망하시는 판형' in r.json().get('subject', '') and '판형 확인' not in txt and '회신' in txt, txt[:500])
+
     print('\n[저자 확인 · 샘플·시안·최종 승인]')
     def job_of(o, svc=None):
         js = [x for x in au.get('/api/jobs').json()['jobs'] if x['orderId'] == o['orderId'] and (svc is None or x['svc'] == svc)]
