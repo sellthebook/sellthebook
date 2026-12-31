@@ -15,6 +15,10 @@
 @font-face{font-family:'STB Sans';font-weight:400;font-style:normal;font-display:block;src:url(fonts/NotoSansKR-400-hanja.woff2) format('woff2');unicode-range:U+3400-4DBF,U+4E00-9FFF,U+F900-FAFF}
 @font-face{font-family:'STB Sans';font-weight:700;font-style:normal;font-display:block;src:url(fonts/NotoSansKR-700-core.woff2) format('woff2');unicode-range:U+0020-007E,U+00A0-00FF,U+0131,U+0152-0153,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20A9,U+20AC,U+2100-215F,U+2190-21FF,U+2200-22FF,U+2460-24FF,U+25A0-25FF,U+2600-26FF,U+3000-303F,U+3131-318E,U+1100-11FF,U+AC00-D7A3,U+FF01-FFEF}
 @font-face{font-family:'STB Sans';font-weight:700;font-style:normal;font-display:block;src:url(fonts/NotoSansKR-700-hanja.woff2) format('woff2');unicode-range:U+3400-4DBF,U+4E00-9FFF,U+F900-FAFF}
+@font-face{font-family:'STB Serif';font-weight:400;font-style:normal;font-display:block;src:url(fonts/NotoSerifKR-400-extra.woff2) format('woff2');unicode-range:U+0100-0130,U+0132-0151,U+0154-024F,U+0250-02C5,U+02C7-02D9,U+02DB,U+02DD-036F,U+0370-03FF,U+0400-04FF,U+1E00-1EFF,U+2070-209F,U+20A0-20A8,U+20AA-20AB,U+20AD-20CF,U+2160-218F,U+2300-23FF,U+2500-259F,U+2700-27BF,U+2B00-2BFF,U+3200-33FF,U+FE30-FE4F}
+@font-face{font-family:'STB Serif';font-weight:700;font-style:normal;font-display:block;src:url(fonts/NotoSerifKR-700-extra.woff2) format('woff2');unicode-range:U+0100-0130,U+0132-0151,U+0154-024F,U+0250-02C5,U+02C7-02D9,U+02DB,U+02DD-036F,U+0370-03FF,U+0400-04FF,U+1E00-1EFF,U+2070-209F,U+20A0-20A8,U+20AA-20AB,U+20AD-20CF,U+2160-218F,U+2300-23FF,U+2500-259F,U+2700-27BF,U+2B00-2BFF,U+3200-33FF,U+FE30-FE4F}
+@font-face{font-family:'STB Sans';font-weight:400;font-style:normal;font-display:block;src:url(fonts/NotoSansKR-400-extra.woff2) format('woff2');unicode-range:U+0100-0130,U+0132-0151,U+0154-024F,U+0250-02C5,U+02C7-02D9,U+02DB,U+02DD-036F,U+0370-03FF,U+0400-04FF,U+1E00-1EFF,U+2070-209F,U+20A0-20A8,U+20AA-20AB,U+20AD-20CF,U+2160-218F,U+2300-23FF,U+2500-259F,U+2700-27BF,U+2B00-2BFF,U+3200-33FF,U+FE30-FE4F}
+@font-face{font-family:'STB Sans';font-weight:700;font-style:normal;font-display:block;src:url(fonts/NotoSansKR-700-extra.woff2) format('woff2');unicode-range:U+0100-0130,U+0132-0151,U+0154-024F,U+0250-02C5,U+02C7-02D9,U+02DB,U+02DD-036F,U+0370-03FF,U+0400-04FF,U+1E00-1EFF,U+2070-209F,U+20A0-20A8,U+20AA-20AB,U+20AD-20CF,U+2160-218F,U+2300-23FF,U+2500-259F,U+2700-27BF,U+2B00-2BFF,U+3200-33FF,U+FE30-FE4F}
 
 /* 셀더북 내지 자동 조판 엔진 — 규칙: tools/typeset/RULES.md
    이 페이지는 서버(Cloudflare 브라우저 렌더링)에서만 열린다. window.typeset(data)가 조판하고 보고서를 돌려준다. */
@@ -104,6 +108,23 @@ function clean(blocks) {
     out.push({ k, r: merged.filter(r => r.t), t });
   }
   return out;
+}
+
+/* 원고 속 차례 걷어 내기(2026-12-31): 저자가 원고 앞에 직접 넣은 차례는 자동 차례와 겹치고, 차례 줄이 제목 스타일이면
+   에필로그 같은 뒷부분 제목이 앞에 끼어 순서가 뒤엉킨다. 뒤에서 실제 제목으로 다시 나오는 줄이 3줄 넘게 이어지면 원고 속 차례로 보고 뺀다 */
+function dropMsToc(blocks) {
+  const key = t => String(t || '').replace(/[\s.…·ㆍ\-–—_]+\d{1,4}\s*$/, '').replace(/[\s.,·ㆍ…:;'"“”‘’()\[\]「」『』〈〉《》\-–—_]/g, '').toLowerCase();
+  const heads = blocks.map((b, i) => ['part', 'chap', 'sub'].includes(b.k) ? { i, k: key(b.t) } : null).filter(x => x && x.k.length >= 2);
+  const laterHead = (j, k) => k.length >= 2 && heads.some(h => h.i > j && (h.k === k || (Math.min(h.k.length, k.length) >= 4 && (h.k.startsWith(k) || k.startsWith(h.k)))));
+  const LIM = Math.max(40, Math.ceil(blocks.length * 0.2));
+  for (let s = 0; s < Math.min(blocks.length, LIM); s++) {
+    const label = /^(차례|목차|contents|table of contents)$/i.test(blocks[s].t.trim());
+    let j = label ? s + 1 : s;
+    const from = j;
+    while (j < blocks.length && blocks[j].t.length <= 80 && laterHead(j, key(blocks[j].t))) j++;
+    if (j - from >= 3 || (label && j - from >= 1)) return { blocks: [...blocks.slice(0, s), ...blocks.slice(j)], removed: j - s };
+  }
+  return { blocks, removed: 0 };
 }
 
 /* 장 구조 만들기: 부 > 꼭지 > 문단. 부 없이 꼭지만 있어도 된다 */
@@ -493,7 +514,7 @@ function verify(T, S, blocks, D) {
 
 window.typeset = async function (D) {
   const t0 = performance.now();
-  const blocks = clean(D.blocks);
+  const dt = dropMsToc(clean(D.blocks)), blocks = dt.blocks;
   if (!blocks.length) return { ok: false, error: '원고에서 본문을 찾지 못했습니다.' };
   const S = structure(blocks);
   const allText = [D.title, D.sub, D.author, '차례 부 지음 초판 1쇄 발행 지은이 펴낸곳 OHK 오에이치케이 홈페이지 sellthebook.net ISBN 발급 후 기재 출간일 확정 후 이 책은 저작권법에 따라 보호받는 저작물이므로 무단 전재와 복제를 금지합니다 셀더북 미리보기 0123456789 · ©', ...blocks.map(b => b.t)].join(' ');
@@ -514,7 +535,8 @@ window.typeset = async function (D) {
     const w = document.createElement('div'); w.className = 'wm'; w.innerHTML = Array(40).fill('<span>셀더북 미리보기</span>').join(''); p.el.appendChild(w);
   }
   const v = verify(T, S, blocks, D);
-  v.checks.push({ id: 'fonts', ok: fontsOk, msg: '글꼴 로딩: 쓰인 글자 전부 ' + (fontsOk ? '확인' : '일부 누락'), detail: fontsOk ? null : fontsRes.bad.slice(0, 12).join(', ') });
+  if (dt.removed) v.warn.unshift('원고 앞쪽에 있던 차례 ' + dt.removed + '줄은 자동으로 만든 차례로 대신했습니다');
+  v.checks.push({ id: 'fonts', ok: fontsOk, msg: '글꼴 로딩: 쓰인 글자 전부 ' + (fontsOk ? '확인' : '일부 누락'), detail: fontsOk ? null : fontsRes.bad.slice(0, 12).join(', '), chars: fontsOk ? [] : [...new Set(fontsRes.bad.map(x => x.split(' ')[3]))].slice(0, 12) });
   const P = T.pages;
   /* 미리보기로 보여 줄 주요 면: 표제지, 차례 첫 면, 첫 부 도비라(없으면 첫 꼭지), 첫 꼭지 첫 쪽, 그다음 쪽, 책 중간 본문 */
   const firstChap = P.find(p => p.kind === 'chap'), firstPart = P.find(p => p.kind === 'part');

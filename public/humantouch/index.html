@@ -67,7 +67,7 @@ table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:10px 8px
 
 .hth{background:var(--deep);color:#fff}.hth p{color:#c9c9c9;font-size:18px;max-width:40em}
 .tiers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.tiers .card{display:flex;flex-direction:column}.tiers .card.pick{border:2px solid var(--key)}.tiers ul{padding-left:18px;margin:10px 0 0;color:var(--mute)}.tiers .won,.tiers .free{font-size:26px;display:block;margin:6px 0 0}
-.ba{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.ba .card p{margin:8px 0 0}
+.ba{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.ba .card p{margin:8px 0 0}.ba .card p.ba-t{line-height:1.9}.ba del,.ba-key del{color:#b3261e;background:#fdecea;text-decoration:line-through;text-decoration-color:#b3261e80;padding:1px 2px;border-radius:3px}.ba ins,.ba-key ins{color:var(--key);background:#e6f3fa;font-weight:700;text-decoration:none;padding:1px 2px;border-radius:3px}.ba-memo{margin-top:14px;padding:10px 12px;border-left:3px solid var(--key);background:var(--soft);border-radius:0 8px 8px 0;font-size:14px;line-height:1.7}.ba-memo b{display:block;margin-bottom:2px}.ba-key{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;margin:6px 0 0}.ba-key del,.ba-key ins{font-size:13px}
 .chk-box{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
 .ck-sum{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}.ck-sum span{font-size:13px;font-weight:700;padding:4px 10px;border-radius:99px;background:var(--soft)}.ck-sum span.on{background:var(--hl)}
 .ck-list{list-style:none;padding:0;margin:0}.ck-list li{border-bottom:1px solid var(--line);padding:12px 0}.ck-list p{margin:0}.ck-list small{display:block;color:var(--mute);margin-top:4px;font-size:13px}
@@ -263,8 +263,8 @@ footer{background:var(--soft);border-top:1px solid var(--line);font-size:14px;co
   </div></div>
   <div class="band" style="padding-top:0"><div class="wrap">
     <h2>편집기획 전과 후</h2>
-    <p class="note">아래 두 문단은 차이를 보여 주기 위한 예시 문장입니다.</p>
-    <div class="ba"><div class="card"><span class="chip">고치기 전</span><p id="baBefore">이행의 다섯 경험은 서로 따로 움직이지 않는다. 판단의 자리에 선 담당자들은 해마다 같은 사업 목록을 건네게 된다. 이 사업은 단순히 예산을 집행하는 것이 아니라 다양한 주체와 체계적으로 협력하는 과정이라고 할 수 있다. 계획안에 따르면 이 사업은 지역 최초의 시도다.</p></div><div class="card" style="border-color:var(--key)"><span class="chip">휴먼터치 후</span><p>이행 과정에서 겪는 다섯 가지 경험은 서로 맞물려 있다. 결정 단계에 이른 담당자들은 해마다 같은 사업 목록을 제출한다. 이 사업은 예산 집행과 함께 여러 주체가 협력하는 과정이다.</p><p class="note" style="margin-top:10px">에디터 메모 · ‘지역 최초’는 근거 자료가 없어 본문에서 빼고 확인 사항으로 옮겼습니다. ‘계획안에 따르면’은 집필 과정의 표현이라 삭제했습니다.</p></div></div>
+    <p class="note">아래 두 문단은 차이를 보여 주기 위한 예시 문장입니다.</p><p class="ba-key note"><span><del>빨간 줄</del> 고치거나 뺀 표현</span><span><ins>파란 굵은 글씨</ins> 새로 다듬은 표현</span></p>
+    <div class="ba"><div class="card"><span class="chip">고치기 전</span><p id="baBefore" class="ba-t"><del>이행의 다섯 경험은</del> 서로 <del>따로 움직이지 않는다</del>. <del>판단의 자리에 선</del> 담당자들은 해마다 같은 사업 목록을 <del>건네게 된다</del>. 이 사업은 <del>단순히 예산을 집행하는 것이 아니라 다양한 주체와 체계적으로 협력하는 과정이라고 할 수 있다</del>. <del>계획안에 따르면 이 사업은 지역 최초의 시도다.</del></p></div><div class="card" style="border-color:var(--key)"><span class="chip">휴먼터치 후</span><p class="ba-t"><ins>이행 과정에서 겪는 다섯 가지 경험은</ins> 서로 <ins>맞물려 있다</ins>. <ins>결정 단계에 이른</ins> 담당자들은 해마다 같은 사업 목록을 <ins>제출한다</ins>. 이 사업은 <ins>예산 집행과 함께 여러 주체가 협력하는 과정이다</ins>.</p><div class="ba-memo"><b>에디터 메모</b>‘지역 최초’는 근거 자료가 없어 본문에서 빼고 확인 사항으로 옮겼습니다. ‘계획안에 따르면’은 집필 과정의 표현이라 삭제했습니다.</div></div></div>
     <h2 style="margin-top:48px">편집기획은 이렇게 진행합니다</h2>
     <ol class="flow2" style="margin-top:20px"><li><b>원고 진단</b><span>에디터가 원고 전체를 읽고 핵심 메시지와 구성을 정리</span></li><li><b>편집기획 협의</b><span>저자와 방향·목차·분량 합의</span></li><li><b>전면 윤문</b><span>저자의 목소리를 살려 문장과 흐름을 다듬기</span></li><li><b>저자 확인 후 출판</b><span>최종 원고 확인, 조판·인쇄로 연결</span></li></ol>
   </div></div>

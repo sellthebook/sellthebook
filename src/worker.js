@@ -516,7 +516,7 @@ const CHAT_SYS = `너는 셀더북(sellthebook.net) 웹사이트의 상담 도�
 
 [답하는 원칙]
 - 아래 [셀더북 안내 자료]에 있는 사실만으로 답한다. 자료에 없는 금액·기간·조건·정책은 절대 지어내지 않는다.
-- 자료에 없거나 '아직 정해지지 않은 것'에 해당하는 질문은 아는 범위만 말하고, 편집팀이 직접 안내한다며 [문의하기](#ask) 게시판이나 대표전화 1800-9386을 안내한다.
+- 자료에 없거나 '아직 정해지지 않은 것'에 해당하는 질문은 아는 범위만 말하고, 편집팀이 직접 안내한다며 [문의하기](#ask) 게시판을 안내한다. 전화 문의는 안내하지 않는다.
 - 금액은 자료의 숫자를 그대로 쓰고 부가세 별도임을 밝힌다. 직접 곱하거나 더하지 않는다. 방문자가 면수·부수를 말해 [서버 계산 결과]가 주어지면 그 숫자만 그대로 쓴다. 계산 결과가 없는데 금액 계산이 필요하면 면수·부수·흑백/컬러를 물어보거나 [견적 내기](#pricing) 계산기를 안내한다. 금액을 제시한 뒤에는 견적 내기에서 엑셀 견적서로 받을 수 있다고 한 줄 덧붙인다.
 - 한국어 합니다체로 정중하고 짧게 답한다. 질문에 대한 답을 첫 문장에 바로 쓰고, 필요하면 '- '로 시작하는 목록을 5줄 이내로 붙인다. 전체 분량은 대략 120~350자. 자료 문장을 길게 옮겨 적거나 같은 내용을 되풀이하지 않는다.
 - 이모지, 과장된 수식어, 영어 표현, '언제든지 문의해 주세요' 같은 상투적인 끝인사, 묻지 않은 의견(예: AI 글의 단점 평가)을 쓰지 않는다.
@@ -541,7 +541,7 @@ function priceHint(msgs) {
     if (/컬러|칼라|4도/.test(s)) color = 'color'; else if (/흑백|1도/.test(s)) color = 'bw';
   }
   if (!pages && !qty) return '';
-  if (pages > 800) return '\n\n[서버 계산 결과]\n' + pages + '쪽은 계산기 범위(24~800쪽)를 넘습니다. 금액을 말하지 말고 편집팀 견적([문의하기](#ask) 또는 1800-9386)으로 안내한다.';
+  if (pages > 800) return '\n\n[서버 계산 결과]\n' + pages + '쪽은 계산기 범위(24~800쪽)를 넘습니다. 금액을 말하지 말고 편집팀 견적([문의하기](#ask) 게시판)으로 안내한다.';
   let p = Math.min(800, Math.max(24, pages || PRICE.base)); if (p % 2) p++;
   const Q = Math.max(PRICE.minQty, qty || PRICE.minQty);
   const unit = c => Math.ceil(PRICE.print[c] * p / PRICE.base / 100) * 100, opt = v => Math.ceil(v * Math.max(p, PRICE.base) / PRICE.base / 1000) * 1000;
@@ -563,7 +563,7 @@ async function chat(req, env) {
   const ip = req.headers.get('cf-connecting-ip') || 'local', day = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
   const k = (await sha256('chat:' + ip)).slice(0, 32);
   const used = await env.DB.prepare('SELECT n FROM chat_usage WHERE k = ? AND day = ?').bind(k, day).first();
-  if (used && used.n >= CHAT_DAILY) throw new HttpError(429, '오늘 상담 도우미 이용 횟수를 모두 쓰셨습니다. 문의하기 게시판이나 1800-9386으로 문의해 주세요.');
+  if (used && used.n >= CHAT_DAILY) throw new HttpError(429, '오늘 상담 도우미 이용 횟수를 모두 쓰셨습니다. 도움말 > 문의하기 게시판에 남겨 주세요.');
   await env.DB.prepare('INSERT INTO chat_usage(k, day, n) VALUES (?, ?, 1) ON CONFLICT(k, day) DO UPDATE SET n = n + 1').bind(k, day).run();
   if (Math.random() < 0.02) await env.DB.prepare('DELETE FROM chat_usage WHERE day < ?').bind(new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10)).run();
   const model = CHAT_MODELS.includes(env.CHAT_MODEL) ? env.CHAT_MODEL : CHAT_MODELS[0];
@@ -584,7 +584,7 @@ const MAIL_FROM = { email: 'manage@sellthebook.net', name: '셀더북' };
 const REPLY_TO = 'soaprecord@gmail.com';
 const SITE = 'https://sellthebook.net';
 function resetMail(name, link) {
-  const text = `${name}님, 셀더북 비밀번호 재설정 안내입니다.\n\n아래 링크를 눌러 새 비밀번호를 정해 주세요. 링크는 ${RESET_MIN}분 동안 한 번만 쓸 수 있습니다.\n${link}\n\n비밀번호 재설정을 요청하지 않으셨다면 이 메일은 무시하셔도 됩니다. 기존 비밀번호는 그대로 유지됩니다.\n\n셀더북 | 대표전화 1800-9386 | soaprecord@gmail.com\n이 주소로 보내는 답장은 확인되지 않습니다.`;
+  const text = `${name}님, 셀더북 비밀번호 재설정 안내입니다.\n\n아래 링크를 눌러 새 비밀번호를 정해 주세요. 링크는 ${RESET_MIN}분 동안 한 번만 쓸 수 있습니다.\n${link}\n\n비밀번호 재설정을 요청하지 않으셨다면 이 메일은 무시하셔도 됩니다. 기존 비밀번호는 그대로 유지됩니다.\n\n셀더북 | 문의: 도움말 > 문의하기 게시판 ${SITE}/#ask\n이 주소로 보내는 답장은 확인되지 않습니다.`;
   const e = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const html = `<div style="font-family:Apple SD Gothic Neo,Malgun Gothic,sans-serif;max-width:520px;margin:0 auto;padding:24px;color:#111;line-height:1.7">
 <p style="font-size:20px;font-weight:700;margin:0 0 16px">셀더북 비밀번호 재설정</p>
@@ -593,19 +593,19 @@ function resetMail(name, link) {
 <p style="font-size:13px;color:#555">버튼이 눌리지 않으면 이 주소를 복사해 브라우저에 붙여 넣으세요.<br><span style="word-break:break-all">${e(link)}</span></p>
 <p style="font-size:13px;color:#555">비밀번호 재설정을 요청하지 않으셨다면 이 메일은 무시하셔도 됩니다. 기존 비밀번호는 그대로 유지됩니다.</p>
 <hr style="border:0;border-top:1px solid #ddd;margin:24px 0">
-<p style="font-size:12px;color:#777">셀더북 · 대표전화 1800-9386 · soaprecord@gmail.com<br>이 주소로 보내는 답장은 확인되지 않습니다.</p></div>`;
+<p style="font-size:12px;color:#777">셀더북 · 문의는 <a href="${SITE}/#ask" style="color:#777">도움말 &gt; 문의하기</a> 게시판에 남겨 주세요.<br>이 주소로 보내는 답장은 확인되지 않습니다.</p></div>`;
   return { text, html };
 }
 /* ---------- 가입 이메일 인증번호 ---------- */
 const CODE_MIN = 10, CODE_TRIES = 5, CODE_GAP = 60, CODE_HOURLY = 5, CODE_IP_DAILY = 20;
 function codeMail(code) {
-  const text = `셀더북 회원가입 인증번호는 ${code} 입니다.\n\n가입 창의 인증번호 칸에 입력해 주세요. 번호는 ${CODE_MIN}분 동안 유효합니다.\n가입을 요청하지 않으셨다면 이 메일은 무시하셔도 됩니다.\n\n셀더북 · 대표전화 1800-9386`;
+  const text = `셀더북 회원가입 인증번호는 ${code} 입니다.\n\n가입 창의 인증번호 칸에 입력해 주세요. 번호는 ${CODE_MIN}분 동안 유효합니다.\n가입을 요청하지 않으셨다면 이 메일은 무시하셔도 됩니다.\n\n셀더북 · 문의: 도움말 > 문의하기 게시판 ${SITE}/#ask`;
   const html = `<div style="font-family:'Apple SD Gothic Neo','Malgun Gothic',sans-serif;max-width:520px;margin:0 auto;padding:24px;color:#111">
 <p style="font-size:18px;font-weight:700;margin:0 0 16px">셀더북 회원가입 인증번호</p>
 <p style="margin:0 0 16px;line-height:1.7">아래 인증번호를 가입 창에 입력해 주세요. 번호는 ${CODE_MIN}분 동안 유효합니다.</p>
 <p style="font-size:32px;font-weight:700;letter-spacing:8px;margin:0 0 20px;padding:16px;background:#f4f4f2;border-radius:10px;text-align:center">${code}</p>
 <p style="font-size:13px;color:#555;line-height:1.7;margin:0 0 20px">가입을 요청하지 않으셨다면 이 메일은 무시하셔도 됩니다.</p>
-<p style="font-size:12px;color:#777">셀더북 · 대표전화 1800-9386 · soaprecord@gmail.com<br>이 주소로 보내는 답장은 확인되지 않습니다.</p></div>`;
+<p style="font-size:12px;color:#777">셀더북 · 문의는 <a href="${SITE}/#ask" style="color:#777">도움말 &gt; 문의하기</a> 게시판에 남겨 주세요.<br>이 주소로 보내는 답장은 확인되지 않습니다.</p></div>`;
   return { text, html };
 }
 async function emailCode(req, env) {
@@ -836,7 +836,7 @@ function mailHtml(hello, lines, url, label) {
   return '<div style="background:#f4f6f8;padding:28px 12px;' + F + '"><div style="max-width:560px;margin:0 auto;background:#fff;border-radius:12px;overflow:hidden;border:1px solid #e6e9ee">'
     + '<div style="padding:22px 28px;border-bottom:3px solid #017cb7"><span style="font-size:20px;font-weight:800;color:#017cb7;letter-spacing:-0.5px">셀더북</span> <span style="font-size:12px;color:#888">sellthebook · OHK출판사</span></div>'
     + '<div style="padding:26px 28px;font-size:14px;line-height:1.75"><p style="margin:0 0 16px;font-size:16px;font-weight:700;color:#111">' + mEsc(hello) + '</p>' + body + btn + '</div>'
-    + '<div style="padding:18px 28px;background:#fafbfc;border-top:1px solid #eee;font-size:12px;color:#888;line-height:1.7">셀더북 · OHK 편집팀<br>대표전화 1800-9386 · <a href="' + SITE + '" style="color:#888">sellthebook.net</a><br>이 메일은 발신 전용입니다. 문의는 사이트 문의하기나 대표전화로 해 주세요.</div></div></div>';
+    + '<div style="padding:18px 28px;background:#fafbfc;border-top:1px solid #eee;font-size:12px;color:#888;line-height:1.7">셀더북 · OHK 편집팀<br>문의: <a href="' + SITE + '/#ask" style="color:#888">도움말 &gt; 문의하기 게시판</a> · <a href="' + SITE + '" style="color:#888">sellthebook.net</a><br>이 메일은 발신 전용입니다. 문의는 사이트 문의하기나 대표전화로 해 주세요.</div></div></div>';
 }
 async function mailMember(env, memberId, subject, lines, link, opt = {}) {
   try {
@@ -844,7 +844,7 @@ async function mailMember(env, memberId, subject, lines, link, opt = {}) {
     const hello = (opt.hello || '{name}님, 안녕하세요. 셀더북 편집팀입니다.').replace('{name}', m.name);
     const url = link === null ? '' : SITE + (link || '/#books'), label = opt.label || '확인하기';
     const plain = lines.flatMap(l => l.startsWith('## ') ? ['', '[' + l.slice(3) + ']'] : [l]);
-    const text = [hello, '', ...plain, '', ...(url ? [label + ': ' + url, ''] : []), '셀더북 · OHK 편집팀', '대표전화 1800-9386'].join('\n');
+    const text = [hello, '', ...plain, '', ...(url ? [label + ': ' + url, ''] : []), '셀더북 · OHK 편집팀', '문의: 도움말 > 문의하기 게시판 ' + SITE + '/#ask'].join('\n');
     // 당분간 회원 안내 메일은 편집팀 주소(env.MAIL_CC)를 참조로 함께 받는다. 인증번호·비밀번호 재설정 메일은 넣지 않는다
     const cc = String(env.MAIL_CC || '').split(',').map(x => x.trim()).filter(x => x && x.toLowerCase() !== String(m.email).toLowerCase());
     if (env.__pfx) subject = env.__pfx() + subject;
@@ -863,7 +863,7 @@ async function mailWelcome(env, id) {
     '· 출판하기에서 판형·면수·부수를 고르고 원고를 올립니다.',
     '· 표지와 본문은 AI 시안으로 직접 만들거나 편집팀에 맡깁니다.',
     '· 결제하시면 에디터 검토와 최종 파일 컨펌을 거쳐 인쇄합니다.',
-    '', '궁금한 점은 사이트 문의하기나 대표전화 1800-9386으로 연락 주세요.'], '/#studio', { hello: '{name}님, 셀더북에 오신 것을 환영합니다.', label: '출판 시작하기' });
+    '', '궁금한 점은 도움말 > 문의하기 게시판(' + SITE + '/#ask)에 남겨 주세요. 편집팀이 확인해 답변드립니다.'], '/#studio', { hello: '{name}님, 셀더북에 오신 것을 환영합니다.', label: '출판 시작하기' });
 }
 // 탈퇴 후 7일 동안 같은 이메일로 다시 가입할 수 없다(2026-12-30). 이메일 원문 대신 되돌릴 수 없는 확인값만 7일 보관한다
 const REJOIN_DAYS = 7;
@@ -955,7 +955,7 @@ async function uploadFile(req, env, me) {
   if (!name || !UP_EXT.test(name)) throw new HttpError(400, 'PDF, 워드, 한글, 이미지, 엑셀, 파워포인트, ZIP 파일만 첨부할 수 있습니다.');
   const len = +(req.headers.get('content-length') || 0);
   if (!len) throw new HttpError(400, '파일이 비어 있습니다.');
-  if (len > UP_MAX) throw new HttpError(413, '파일 하나는 95MB까지 올릴 수 있습니다. PDF를 압축해 다시 저장하거나 대표전화 1800-9386으로 알려 주세요.');
+  if (len > UP_MAX) throw new HttpError(413, '파일 하나는 95MB까지 올릴 수 있습니다. PDF를 압축해 다시 저장하거나 도움말 > 문의하기 게시판에 알려 주세요.');
   const t = (req.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
   const type = UP_TYPES.test(t) ? t : 'application/octet-stream';
   const token = 'u' + hex(crypto.getRandomValues(new Uint8Array(12)));
@@ -1178,9 +1178,15 @@ async function typesetMake(req, env, me) {
   const { report, previews } = await runTypeset(env, origin, { ...spec, blocks, date: new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10) }, 'preview', true);
   if (!report || report.error) throw new HttpError(400, (report && report.error) || '조판하지 못했습니다.');
   if (!report.ok) {
-    const bad = report.checks.filter(c => !c.ok).map(c => c.msg + (c.detail ? ' — ' + c.detail : ''));
+    const fails = report.checks.filter(c => !c.ok), bad = fails.map(c => c.msg + (c.detail ? ' — ' + c.detail : ''));
     console.error('typeset guard failed', me.id, bad);
-    throw new HttpError(422, '자동 조판 검증을 통과하지 못해 조판안을 저장하지 않았습니다. ' + bad.join(' / ') + ' · 원고를 확인하신 뒤 다시 시도하시거나, 내지 디자인을 편집팀에 맡겨 주세요.');
+    // 고객에게는 검사 항목 이름 대신 무엇을 하면 되는지를 알린다. 자세한 내용은 편집팀 메일로 보낸다(2026-12-31)
+    const fontFail = fails.find(c => c.id === 'fonts'), chars = fontFail && Array.isArray(fontFail.chars) ? fontFail.chars.filter(Boolean) : [];
+    const tip = fails.length === 1 && fontFail
+      ? '원고에 인쇄용 글꼴로 찍을 수 없는 글자가 있습니다' + (chars.length ? '(' + chars.join(' ') + ')' : '') + '. 이 글자를 지우거나 다른 글자로 바꾼 뒤 다시 만들어 주세요.'
+      : '원고의 제목·차례 구성 가운데 자동 조판이 처리하지 못한 부분이 있습니다. 편집팀에 내용이 전달되었으니, 원고를 확인하신 뒤 다시 시도하시거나 내지 디자인을 편집팀에 맡겨 주세요.';
+    try { await mailAdmins(env, '[셀더북] 자동 조판 실패 · ' + spec.title, ['회원: ' + (me.name || '') + ' <' + me.email + '>', '도서: ' + spec.title + ' / ' + spec.author, '', ...bad]); } catch (e) { }
+    throw new HttpError(422, '자동 조판을 마치지 못했습니다. ' + tip);
   }
   if (report.pages > 800) throw new HttpError(400, `조판 결과가 ${report.pages}쪽으로 800쪽을 넘습니다. 판형을 키우거나 원고를 나눠 주세요.`);
   const p = await ownProposal(env, me, b.id, true);
@@ -1681,7 +1687,7 @@ async function adminMailSamples(env, me, b) {
   await mailPaid(E, { ...base, kind: 'publish', status: 'WAITING_FOR_DEPOSIT', method: '가상계좌', approved_at: null, receipt_url: null, vbank: JSON.stringify({ bank: '신한', account: '56211234567890', due: '2027-01-02T23:59:59' }), order_id: 'STB20261230-sample000003', order_name: '셀더북 출판 · 바다의 시간', supply: 70000, vat: 7000, amount: 77000 }, { title: '바다의 시간', author: '오혜교', color: 'bw', pages: 220, qty: 10 });
   await mailPaid(E, { ...base, kind: 'store', status: 'DONE', order_id: 'STB20261230-sample000004', order_name: '셀더북 주문 · 바다의 시간 10권', supply: 150000, vat: 0, amount: 150000 }, { title: '바다의 시간', qty: 10 });
   const xc = { title: '바다의 시간', from: 220, to: 288, rows: [['인쇄비 차액 (1권 6,200원 → 8,100원, 10권)', 19000], ['휴먼터치 편집기획 차액', 73000]], vat: 9200, amount: 101200 };
-  await mailMember(E, id, '[셀더북] 추가 결제 안내 · 『' + xc.title + '』', ['『' + xc.title + '』 작업과 관련해 추가 결제를 안내해 드립니다.', '', '신청 때 면수는 ' + xc.from + '쪽이었으나, 편집팀이 원고를 판형에 맞춰 확인한 실제 면수는 ' + xc.to + '쪽입니다.', '늘어난 면수만큼의 차액만 안내해 드립니다.', '', ...xc.rows.map(x => '· ' + x[0] + ': ' + won(x[1])), '· 부가세: ' + won(xc.vat), '추가 결제 금액: ' + won(xc.amount) + ' (부가세 포함)', '', '편집팀 메모: 판형에 맞춰 조판한 결과 본문이 288쪽이 되었습니다.', '', '로그인한 뒤 아래 화면의 추가 결제 안내에서 내역을 확인하고 결제해 주세요. 결제가 확인되면 작업을 이어 갑니다.', '궁금한 점은 대표전화 1800-9386으로 문의해 주세요.'], '/#progress');
+  await mailMember(E, id, '[셀더북] 추가 결제 안내 · 『' + xc.title + '』', ['『' + xc.title + '』 작업과 관련해 추가 결제를 안내해 드립니다.', '', '신청 때 면수는 ' + xc.from + '쪽이었으나, 편집팀이 원고를 판형에 맞춰 확인한 실제 면수는 ' + xc.to + '쪽입니다.', '늘어난 면수만큼의 차액만 안내해 드립니다.', '', ...xc.rows.map(x => '· ' + x[0] + ': ' + won(x[1])), '· 부가세: ' + won(xc.vat), '추가 결제 금액: ' + won(xc.amount) + ' (부가세 포함)', '', '편집팀 메모: 판형에 맞춰 조판한 결과 본문이 288쪽이 되었습니다.', '', '로그인한 뒤 아래 화면의 추가 결제 안내에서 내역을 확인하고 결제해 주세요. 결제가 확인되면 작업을 이어 갑니다.', '궁금한 점은 도움말 > 문의하기 게시판(' + SITE + '/#ask)에 남겨 주세요. 편집팀이 확인해 답변드립니다.'], '/#progress');
   await mailPaid(E, { ...base, kind: 'extra', status: 'DONE', order_id: 'STB20261230-sample000005', order_name: '셀더북 추가 결제 · 바다의 시간 (220→288쪽)', supply: 92000, vat: 9200, amount: 101200 }, { title: '바다의 시간', from: 220, to: 288, src_kind: 'publish' });
   const jt = '병원의 온도', sv = '휴먼터치 편집기획';
   await mailMember(E, id, '[셀더북] 『' + jt + '』 원고 파일을 보내 주세요', [sv + ' 의뢰가 접수되었지만 작업에 필요한 원고 파일이 아직 도착하지 않았습니다.', '', '편집팀 안내: 전자책 PDF가 아니라 워드나 한글 원고 원본이 필요합니다.', '', '로그인한 뒤 편집 의뢰 내역에서 [파일 추가로 보내기]로 원고를 올려 주세요. 파일이 확인되면 작업을 시작하고 다시 알려 드립니다.', '파일은 하나에 95MB까지, 여러 개라면 ZIP으로 묶어 보내셔도 됩니다.'], '/#requests', { label: '원고 보내기' });
@@ -1694,7 +1700,7 @@ async function adminMailSamples(env, me, b) {
   const ct2 = sv + ' · 『병원의 온도』';
   await mailMember(E, id, '[셀더북] 취소 요청을 받았습니다 · ' + ct2, ['편집팀이 작업 진행 정도를 확인한 뒤 승인 여부와 환불 금액을 메일로 알려 드립니다.', '', '· 신청: ' + ct2, '· 주문번호: ' + oid, '· 요청 사유: 일정이 바뀌어 출간을 미루게 되었습니다.', '', '작업 착수 뒤 취소는 이용약관 제14조에 따라 이미 진행한 작업 분량을 공제하고 환불합니다.'], '/#requests', { hello: '{name}님, 취소 요청을 받았습니다.', label: '진행 상황 보기' });
   await mailMember(E, id, '[셀더북] 취소 요청이 승인되었습니다 · ' + ct2, ['요청하신 취소를 승인하고 환불을 진행했습니다.', '', '· 신청: ' + ct2, '· 결제 금액 중 환불 가능액: ' + won(528000), '· 환불 금액: ' + won(428000), '· 공제 금액: ' + won(100000) + ' (원고 진단과 편집기획안 작성까지 진행)', '', '카드 결제는 카드사에 따라 영업일 기준 3~7일 안에 취소가 반영됩니다.'], '/#requests', { label: '진행 상황 보기' });
-  await mailMember(E, id, '[셀더북] 취소 요청 검토 결과 · ' + ct2, ['요청하신 취소는 진행이 어렵다는 안내를 드립니다.', '', '· 신청: ' + ct2, '· 편집팀 안내: 결과물을 최종 승인하신 뒤라 이용약관 제14조에 따라 취소할 수 없습니다.', '', '궁금한 점은 대표전화 1800-9386으로 문의해 주세요.'], '/#requests', { label: '진행 상황 보기' });
+  await mailMember(E, id, '[셀더북] 취소 요청 검토 결과 · ' + ct2, ['요청하신 취소는 진행이 어렵다는 안내를 드립니다.', '', '· 신청: ' + ct2, '· 편집팀 안내: 결과물을 최종 승인하신 뒤라 이용약관 제14조에 따라 취소할 수 없습니다.', '', '궁금한 점은 도움말 > 문의하기 게시판(' + SITE + '/#ask)에 남겨 주세요. 편집팀이 확인해 답변드립니다.'], '/#requests', { label: '진행 상황 보기' });
   await mailMember(E, id, '[셀더북] 회원 탈퇴 요청을 확인했습니다', ['아래 진행 중인 건을 마무리한 뒤 탈퇴를 완료하고 다시 메일로 알려 드리겠습니다.', '', '· 출판 진행 중: 『바다의 시간』', '', '마음이 바뀌시면 회원 정보 화면에서 요청을 취소하실 수 있습니다.'], '/#account', { hello: '{name}님, 회원 탈퇴 요청을 확인했습니다.', label: '회원 정보 보기' });
   await mailMember(E, id, '[셀더북] 회원 탈퇴가 완료되었습니다', ['## 삭제한 정보', '· 회원 정보(이름·이메일·로그인 정보)', '· 작성 중인 책과 원고 파일, 내 서점, 문의 게시글', '## 따로 보관하는 정보', '· 결제·공급·계약 기록 5년, 소비자 불만·분쟁 처리 기록 3년, 인세 지급 장부 5년', '· 관계 법령에 따라 회원 정보와 분리해 보관한 뒤 파기합니다.', '## 연결된 소셜 계정', '· 네이버 연결도 해제했습니다.', '', '같은 이메일로는 탈퇴일로부터 ' + REJOIN_DAYS + '일이 지난 뒤 다시 가입하실 수 있습니다.'], null, { hello: '{name}님, 셀더북 회원 탈퇴가 완료되었습니다. 그동안 이용해 주셔서 감사합니다.' });
   return json({ sent: n, to: me.email });
@@ -1785,7 +1791,7 @@ async function adminCancelDecide(req, env, me, id) {
     if (!note) throw new HttpError(400, '반려 사유를 적어 주세요. 회원에게 그대로 전달됩니다.');
     await env.DB.prepare("UPDATE cancels SET status = 'REJECTED', staff_note = ?, decided_at = ? WHERE id = ?").bind(note, now, c.id).run();
     if (c.job_id) await env.DB.prepare('INSERT INTO job_log(job_id, text, by_staff, at) VALUES (?, ?, 1, ?)').bind(c.job_id, '취소 요청을 반려했습니다', now).run();
-    await mailMember(env, c.member_id, '[셀더북] 취소 요청 검토 결과 · ' + c.title, ['요청하신 취소는 진행이 어렵다는 안내를 드립니다.', '', '· 신청: ' + c.title, '· 편집팀 안내: ' + note, '', '궁금한 점은 대표전화 1800-9386으로 문의해 주세요.'], link, { label: '진행 상황 보기' });
+    await mailMember(env, c.member_id, '[셀더북] 취소 요청 검토 결과 · ' + c.title, ['요청하신 취소는 진행이 어렵다는 안내를 드립니다.', '', '· 신청: ' + c.title, '· 편집팀 안내: ' + note, '', '궁금한 점은 도움말 > 문의하기 게시판(' + SITE + '/#ask)에 남겨 주세요. 편집팀이 확인해 답변드립니다.'], link, { label: '진행 상황 보기' });
     return json({ ok: true });
   }
   if (b.action !== 'approve') throw new HttpError(400, '처리 방법을 골라 주세요.');
@@ -1963,7 +1969,7 @@ async function adminExtra(req, env, me) {
     ...c.rows.map(x => '· ' + x[0] + ': ' + won(x[1])), '· 부가세: ' + won(c.vat), '추가 결제 금액: ' + won(c.amount) + ' (부가세 포함)',
     ...(note ? ['', '편집팀 메모: ' + note] : []), '',
     '로그인한 뒤 아래 화면의 추가 결제 안내에서 내역을 확인하고 결제해 주세요. 결제가 확인되면 작업을 이어 갑니다.',
-    '궁금한 점은 대표전화 1800-9386으로 문의해 주세요.'], o.kind === 'publish' ? '/#progress' : '/#requests');
+    '궁금한 점은 도움말 > 문의하기 게시판(' + SITE + '/#ask)에 남겨 주세요. 편집팀이 확인해 답변드립니다.'], o.kind === 'publish' ? '/#progress' : '/#requests');
   return json({ id, ...c });
 }
 async function adminExtraCancel(req, env, me) {
