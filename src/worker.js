@@ -1451,8 +1451,36 @@ async function adminJobAsk(req, env, me, id) {
   await env.DB.prepare("UPDATE jobs SET note = ?, updated_at = ? WHERE id = ?").bind('작업에 필요한 원고 파일을 아래 [파일 추가로 보내기]로 보내 주세요. 파일이 확인되면 작업을 시작합니다.', now, j.id).run();
   await mailMember(env, j.member_id, '[셀더북] 『' + j.title + '』 원고 파일을 보내 주세요', [
     (SVC[j.svc] || '작업') + ' 의뢰가 접수되었지만 작업에 필요한 원고 파일이 아직 도착하지 않았습니다.', ...(msg ? ['', '편집팀 안내: ' + msg] : []), '',
-    '로그인한 뒤 편집 의뢰 내역에서 [파일 추가로 보내기]로 원고를 올려 주세요. 파일이 확인되면 작업을 시작하고 다시 알려 드립니다.', '파일은 하나에 50MB까지, 여러 개라면 ZIP으로 묶어 보내셔도 됩니다.'], '/#requests', { label: '원고 보내기' });
+    '로그인한 뒤 편집 의뢰 내역에서 [파일 추가로 보내기]로 원고를 올려 주세요. 파일이 확인되면 작업을 시작하고 다시 알려 드립니다.', '파일은 하나에 95MB까지, 여러 개라면 ZIP으로 묶어 보내셔도 됩니다.'], '/#requests', { label: '원고 보내기' });
   return json({ ok: true });
+}
+/* 출판 파일 요청 (2026-12-31): 신청 사양(판형·면수·날개)에 맞춘 본문·표지 규격을 담아 파일을 요청한다.
+   preview:true 면 보내지 않고 문안만 돌려준다. 책등은 계산값(쪽당 0.06mm + 0.5mm)이고 spine으로 바꿀 수 있다 */
+async function adminBookAsk(req, env, me, id) {
+  if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 요청할 수 있습니다.');
+  const bk = await env.DB.prepare('SELECT * FROM books WHERE id = ?').bind(+id).first();
+  if (!bk) throw new HttpError(404, '책을 찾을 수 없습니다.');
+  if (bk.status === 'CANCELED') throw new HttpError(409, '취소된 책입니다.');
+  const o = await env.DB.prepare('SELECT spec FROM pay_orders WHERE order_id = ?').bind(bk.pay_order_id).first();
+  let s = {}; try { s = JSON.parse(o && o.spec || '{}'); } catch (e) { }
+  const b = await readBody(req);
+  const need = pubNeed(s).filter(r => !(s.files || []).some(f => f.role === r));
+  if (!need.length) throw new HttpError(400, '필요한 파일이 이미 도착했습니다.');
+  const [w, h] = SIZES[s.size] || SIZES.a5, pages = Math.round(+s.pages) || 0;
+  const wing = !!s.wing && s.size !== 'a4';
+  const spine = +b.spine > 0 && +b.spine < 100 ? Math.round(+b.spine * 10) / 10 : Math.round((pages * 0.06 + 0.5) * 10) / 10;
+  const cw = Math.round((w * 2 + spine + (wing ? 160 : 0) + 6) * 10) / 10;
+  const L = {
+    body: '· 본문 PDF: ' + (SIZE_NAMES[s.size] || '') + '(' + w + '×' + h + 'mm), ' + pages + '쪽. 사방 3mm 재단 여유를 넣어 ' + (w + 6) + '×' + (h + 6) + 'mm로 만들어 주세요.',
+    cover: '· 표지 PDF: ' + (wing ? '뒤날개·뒤표지·책등·앞표지·앞날개' : '뒤표지·책등·앞표지') + ' 펼침면 한 장. ' + cw + '×' + (h + 6) + 'mm(재단 여유 포함, 책등 ' + spine + 'mm' + (wing ? ', 날개 각 80mm' : '') + ').',
+    doc: '· 원고: 워드·한글 원고 파일 1개.' };
+  const btn = need.map(r => '[' + PUB_ROLE[r] + ' 올리기]').join(', ');
+  const subject = '[셀더북] 『' + bk.title + '』 ' + need.map(r => r === 'body' ? '본문' : r === 'cover' ? '표지' : '원고').reverse().join('·') + ' 파일을 올려 주세요';
+  const lines = ['『' + bk.title + '』 출판 신청과 결제가 접수되었습니다. 기본 검토를 시작할 수 있도록 ' + need.map(r => r === 'body' ? '본문' : r === 'cover' ? '표지' : '원고').reverse().join('와 ') + ' 파일을 아래 규격에 맞춰 올려 주세요. 셀더북에 로그인하신 뒤 내 출판 현황에서 ' + btn + '를 누르면 됩니다.', '',
+    '## 올려 주실 파일', ...need.map(r => L[r]), '', '파일 하나는 95MB까지 올릴 수 있습니다. 파일이 도착하는 대로 기본 검토를 시작하겠습니다.'];
+  if (b.preview) return json({ ok: true, subject, lines });
+  await mailMember(env, bk.member_id, subject, lines, '/#progress', { label: '진행 상황 보기' });
+  return json({ ok: true, sent: true });
 }
 async function adminJobUpdate(req, env, me, id) {
   if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 바꿀 수 있습니다.');
@@ -1492,7 +1520,7 @@ async function adminMailSamples(env, me, b) {
   await mailMember(E, id, '[셀더북] 추가 결제 안내 · 『' + xc.title + '』', ['『' + xc.title + '』 작업과 관련해 추가 결제를 안내해 드립니다.', '', '신청 때 면수는 ' + xc.from + '쪽이었으나, 편집팀이 원고를 판형에 맞춰 확인한 실제 면수는 ' + xc.to + '쪽입니다.', '늘어난 면수만큼의 차액만 안내해 드립니다.', '', ...xc.rows.map(x => '· ' + x[0] + ': ' + won(x[1])), '· 부가세: ' + won(xc.vat), '추가 결제 금액: ' + won(xc.amount) + ' (부가세 포함)', '', '편집팀 메모: 판형에 맞춰 조판한 결과 본문이 288쪽이 되었습니다.', '', '로그인한 뒤 아래 화면의 추가 결제 안내에서 내역을 확인하고 결제해 주세요. 결제가 확인되면 작업을 이어 갑니다.', '궁금한 점은 대표전화 1800-9386으로 문의해 주세요.'], '/#progress');
   await mailPaid(E, { ...base, kind: 'extra', status: 'DONE', order_id: 'STB20261230-sample000005', order_name: '셀더북 추가 결제 · 바다의 시간 (220→288쪽)', supply: 92000, vat: 9200, amount: 101200 }, { title: '바다의 시간', from: 220, to: 288, src_kind: 'publish' });
   const jt = '병원의 온도', sv = '휴먼터치 편집기획';
-  await mailMember(E, id, '[셀더북] 『' + jt + '』 원고 파일을 보내 주세요', [sv + ' 의뢰가 접수되었지만 작업에 필요한 원고 파일이 아직 도착하지 않았습니다.', '', '편집팀 안내: 전자책 PDF가 아니라 워드나 한글 원고 원본이 필요합니다.', '', '로그인한 뒤 편집 의뢰 내역에서 [파일 추가로 보내기]로 원고를 올려 주세요. 파일이 확인되면 작업을 시작하고 다시 알려 드립니다.', '파일은 하나에 50MB까지, 여러 개라면 ZIP으로 묶어 보내셔도 됩니다.'], '/#requests', { label: '원고 보내기' });
+  await mailMember(E, id, '[셀더북] 『' + jt + '』 원고 파일을 보내 주세요', [sv + ' 의뢰가 접수되었지만 작업에 필요한 원고 파일이 아직 도착하지 않았습니다.', '', '편집팀 안내: 전자책 PDF가 아니라 워드나 한글 원고 원본이 필요합니다.', '', '로그인한 뒤 편집 의뢰 내역에서 [파일 추가로 보내기]로 원고를 올려 주세요. 파일이 확인되면 작업을 시작하고 다시 알려 드립니다.', '파일은 하나에 95MB까지, 여러 개라면 ZIP으로 묶어 보내셔도 됩니다.'], '/#requests', { label: '원고 보내기' });
   await mailMember(E, id, '[셀더북] 『' + jt + '』 진행 단계: ' + JOB_STEPS[2], [sv + ' 작업이 「' + JOB_STEPS[2] + '」 단계로 넘어갔습니다.', '', '편집팀 안내: 예상 완료 1월 9일 전후', '', '## 진행 단계', '· ' + JOB_STEPS.map((x, i) => i === 2 ? '[' + x + ']' : x).join(' → '), '', '편집 의뢰 내역에서 진행 상황과 파일을 확인하실 수 있습니다.'], '/#requests', { label: '진행 상황 보기' });
   await mailMember(E, id, '[셀더북] 『' + jt + '』 편집팀이 파일을 보냈습니다', [sv + ' 작업과 관련해 편집팀이 파일을 보냈습니다.', '', '· 병원의온도_편집기획안.pdf', '', '편집 의뢰 내역에서 파일을 내려받아 확인해 주세요.'], '/#requests', { label: '파일 확인하기' });
   await mailMember(E, id, '[셀더북] 『바다의 시간』 기본 검토를 시작했습니다', ['결제와 원고 확인을 마치고 에디터가 기본 검토를 시작했습니다.', '', '## 진행 단계', '· 결제 → [기본 검토] → 파일 컨펌 → 인쇄 → 판매 시작', '', '표지·본문 컨펌 파일이 준비되면 다시 알려 드립니다.'], '/#progress', { label: '진행 상황 보기' });
@@ -2088,13 +2116,13 @@ async function saveStore(req, env, me) {
   const taken = await env.DB.prepare('SELECT member_id FROM stores WHERE slug = ? AND member_id != ?').bind(slug, me.id).first();
   if (taken) throw new HttpError(409, '이미 다른 서점이 쓰는 주소입니다. 다른 주소를 정해 주세요.');
   const mine = new Set(((await env.DB.prepare('SELECT id FROM books WHERE member_id = ? AND own = 1').bind(me.id).all()).results || []).map(r => r.id));
-  const shelf = [...new Set((Array.isArray(b.shelf) ? b.shelf : []).map(Number))].filter(id => mine.has(id)).slice(0, 100);
+  const shelf = [...new Set((Array.isArray(b.shelf) ? b.shelf : []).map(Number))].filter(id => mine.has(id)).slice(0, 90);
   await env.DB.prepare('INSERT INTO stores(member_id, slug, name, intro, color, shelf, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(member_id) DO UPDATE SET slug = excluded.slug, name = excluded.name, intro = excluded.intro, color = excluded.color, shelf = excluded.shelf, updated_at = excluded.updated_at')
     .bind(me.id, slug, name, intro, color, JSON.stringify(shelf), nowIso()).run();
   return json({ store: { slug, name, intro, color, shelf } });
 }
 async function storeBooks(env, st) {
-  const shelf = storeOut(st).shelf;
+  const shelf = storeOut(st).shelf.slice(0, 90);   // D1 바인딩 한도(100) 안에서 조회
   if (!shelf.length) return [];
   const r = await env.DB.prepare(`SELECT * FROM books WHERE member_id = ? AND own = 1 AND status = 'ON_SALE' AND id IN (${shelf.map(() => '?').join(',')})`).bind(st.member_id, ...shelf).all();
   const by = new Map((r.results || []).map(x => [x.id, x]));
@@ -2164,9 +2192,10 @@ async function adminDash(env, me, url, csv) {
   await syncJobs(env, null); await fillJobFiles(env);
   const ids = orders.filter(o => o.kind === 'service' || o.kind === 'publish').map(o => o.orderId).slice(0, 300);
   if (ids.length) {
-    const ph = ids.map(() => '?').join(',');
-    const js = ((await env.DB.prepare(`SELECT id, order_id, item, svc, title, step, canceled, (SELECT status FROM cancels x WHERE x.job_id = jobs.id ORDER BY created_at DESC LIMIT 1) AS cx, (SELECT COUNT(*) FROM uploads u WHERE u.ref = 'job:' || jobs.id || ':m') + (CASE WHEN files0 = '[]' THEN 0 ELSE 1 END) AS mf FROM jobs WHERE order_id IN (${ph}) ORDER BY item`).bind(...ids).all()).results) || [];
-    const bk = ((await env.DB.prepare(`SELECT b.id, b.pay_order_id, b.status, b.locked_at, b.review_at, (SELECT status FROM cancels x WHERE x.book_id = b.id ORDER BY created_at DESC LIMIT 1) AS cx, (SELECT COUNT(*) FROM confirms c WHERE c.book_id = b.id AND c.status = 'PENDING') AS pend, (SELECT COUNT(*) FROM confirms c WHERE c.book_id = b.id) AS cnt FROM books b WHERE b.pay_order_id IN (${ph})`).bind(...ids).all()).results) || [];
+    // D1은 한 문장에 바인딩 값을 100개까지 받으므로 주문번호를 90개씩 나눠 조회한다
+    const inChunks = async sql => { const out = []; for (let k = 0; k < ids.length; k += 90) { const part = ids.slice(k, k + 90); out.push(...((await env.DB.prepare(sql(part.map(() => '?').join(','))).bind(...part).all()).results || [])); } return out; };
+    const js = await inChunks(ph => `SELECT id, order_id, item, svc, title, step, canceled, (SELECT status FROM cancels x WHERE x.job_id = jobs.id ORDER BY created_at DESC LIMIT 1) AS cx, (SELECT COUNT(*) FROM uploads u WHERE u.ref = 'job:' || jobs.id || ':m') + (CASE WHEN files0 = '[]' THEN 0 ELSE 1 END) AS mf FROM jobs WHERE order_id IN (${ph}) ORDER BY item`);
+    const bk = await inChunks(ph => `SELECT b.id, b.pay_order_id, b.status, b.locked_at, b.review_at, (SELECT status FROM cancels x WHERE x.book_id = b.id ORDER BY created_at DESC LIMIT 1) AS cx, (SELECT COUNT(*) FROM confirms c WHERE c.book_id = b.id AND c.status = 'PENDING') AS pend, (SELECT COUNT(*) FROM confirms c WHERE c.book_id = b.id) AS cnt FROM books b WHERE b.pay_order_id IN (${ph})`);
     const PST = ['결제', '기본 검토', '파일 컨펌', '인쇄', '판매 시작'];
     for (const o of orders) {
       if (o.kind === 'service') o.jobs = js.filter(j => j.order_id === o.orderId).map(j => ({ id: j.id, svc: SVC[j.svc] || j.svc, title: j.title, step: j.step, stepLabel: JOB_STEPS[j.step - 1], hasFile: j.mf > 0, canceled: !!j.canceled, cancel: j.cx || '' }));
@@ -2332,6 +2361,7 @@ async function handleApi(req, env, url) {
   if (p === '/api/cancel' && method === 'POST') return memberCancel(req, env, me);
   if (p === '/api/admin/repay' && method === 'POST') return adminRepay(req, env, me);
   if (p === '/api/admin/test-cancel' && method === 'POST') return adminTestCancel(req, env, me);
+  { const am = /^\/api\/admin\/books\/(\d{1,9})\/ask$/.exec(p); if (am && method === 'POST') return adminBookAsk(req, env, me, +am[1]); }
   if (p === '/api/admin/mail-samples' && method === 'POST') return adminMailSamples(env, me, await readBody(req));
   if (p === '/api/admin/mail-test' && method === 'POST') {
     if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 보낼 수 있습니다.');
