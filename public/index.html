@@ -370,6 +370,7 @@ mark.ck{background:var(--hl);color:inherit;border-radius:3px;padding:0 2px}
     <a href="#requests" data-p="requests" class="m-only">편집 의뢰 내역 <span class="cnt" id="cOrd" hidden></span></a>
     <h4 class="a-only">편집팀</h4>
     <a href="#admin" data-p="admin" class="a-only">관리자 대시보드 <span class="cnt" id="cAdm" hidden></span></a>
+    <a href="#members" data-p="members" class="a-only">회원 명단</a>
   </nav>
   <div>
     <div class="guest" id="guestBar"><span>지금은 둘러보기 화면입니다. 작성한 내용은 이 브라우저에만 임시로 저장됩니다.</span><button class="btn p" data-open="login">로그인</button></div>
@@ -411,7 +412,7 @@ mark.ck{background:var(--hl);color:inherit;border-radius:3px;padding:0 2px}
 .wz-tabs{display:flex;gap:6px;overflow-x:auto;margin:16px 0 20px;padding:0 0 4px;list-style:none}.wz-tabs li{flex:none}.wz-tabs button{white-space:nowrap}.wz-tabs button{flex:none;min-height:44px;border:1px solid var(--line);background:var(--bg);color:var(--mute);border-radius:99px;padding:0 14px;font:600 14px var(--ff);cursor:pointer}.wz-tabs button.on{background:var(--key);border-color:var(--key);color:#fff}.wz-tabs button.done{color:var(--brand);border-color:var(--brand)}
 .gsteps{list-style:none;counter-reset:g;padding:0;margin:14px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:10px}.gsteps li{counter-increment:g;border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:4px}.gsteps li::before{content:counter(g);font-weight:800;color:var(--brand);font-size:14px}.gsteps span{color:var(--mute);font-size:14px}
 body:not(.is-member) .side .m-only,body.is-member .side .g-only,body:not(.is-admin) .side .a-only{display:none}
-.adm-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin:0 0 18px}.adm-bar label{font-size:13px;color:var(--mute);display:block;margin-bottom:4px}.adm-bar input,.adm-bar select{min-height:40px}.adm-bar .seg button{min-height:40px;padding:0 12px}.adm-kpi{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:18px}.adm-kpi .card{padding:16px}.adm-kpi b{display:block;font-size:24px;font-weight:800;margin-top:4px;white-space:nowrap}.adm-kpi small{color:var(--mute)}.adm-tbl{width:100%;border-collapse:collapse;font-size:14px}.adm-tbl th,.adm-tbl td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.adm-tbl th{font-size:13px;color:var(--mute);font-weight:600;white-space:nowrap}.adm-tbl td.n{text-align:right;white-space:nowrap}.adm-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px;margin-bottom:22px}.st-DONE{color:#127a3a;font-weight:700}.st-WAITING_FOR_DEPOSIT{color:#b26a00;font-weight:700}.st-CANCELED,.st-PARTIAL_CANCELED{color:#c0392b;font-weight:700}.adm-kind{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}.adm-kind span{padding:6px 12px;border-radius:99px;background:var(--soft);font-size:14px}
+.adm-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin:0 0 18px}.adm-bar label{font-size:13px;color:var(--mute);display:block;margin-bottom:4px}.adm-bar input,.adm-bar select{min-height:40px}.adm-bar .seg button{min-height:40px;padding:0 12px}.adm-kpi{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:18px}.adm-kpi .card{padding:16px}.adm-kpi b{display:block;font-size:24px;font-weight:800;margin-top:4px;white-space:nowrap}.adm-kpi small{color:var(--mute)}.adm-tbl{width:100%;border-collapse:collapse;font-size:14px}.adm-tbl.mem td{white-space:nowrap}.adm-tbl th,.adm-tbl td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.adm-tbl th{font-size:13px;color:var(--mute);font-weight:600;white-space:nowrap}.adm-tbl td.n{text-align:right;white-space:nowrap}.adm-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px;margin-bottom:22px}.st-DONE{color:#127a3a;font-weight:700}.st-WAITING_FOR_DEPOSIT{color:#b26a00;font-weight:700}.st-CANCELED,.st-PARTIAL_CANCELED{color:#c0392b;font-weight:700}.adm-kind{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}.adm-kind span{padding:6px 12px;border-radius:99px;background:var(--soft);font-size:14px}
 @media(max-width:900px){.adm-kpi{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .wz{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:24px;align-items:start}
 .opt{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}.opt label{position:relative;display:block;border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer;min-height:64px}.opt input{position:absolute;opacity:0;pointer-events:none}.opt label:has(input:checked){border-color:var(--key);background:var(--brand2)}.opt label:has(input:disabled){opacity:.45;cursor:not-allowed}.opt b{display:block}.opt small{color:var(--mute);font-size:13px}.opt label:has(input:focus-visible){outline:3px solid var(--brand)}
@@ -581,6 +582,7 @@ body:not(.is-member) .side .m-only,body.is-member .side .g-only,body:not(.is-adm
     <div class="pane" id="p-requests" hidden><h2 class="h1">편집 의뢰 내역</h2><p class="muted">편집기획과 디자인 등 맡긴 작업의 진행 상태입니다.</p><div id="xBoxR"></div><div id="ordList"></div></div>
     <div class="pane" id="p-sales" hidden><h2 class="h1">판매·인세</h2><p class="muted">판매처와 도서별 판매 부수, 인세입니다.</p><table class="stack"><thead><tr><th>판매월</th><th>도서</th><th>판매처</th><th>부수</th><th>인세</th></tr></thead><tbody><tr><td colspan="5" class="muted" style="text-align:center;padding:32px">판매 기록이 없습니다.</td></tr></tbody></table></div>
     <div class="pane" id="p-settle" hidden><h2 class="h1">정산 내역</h2><p class="muted">계좌로 입금된 기록입니다. 입금 계좌는 회원정보에서 등록합니다.</p><table class="stack"><thead><tr><th>입금일</th><th>대상 기간</th><th>인세 합계</th><th>원천징수</th><th>입금액</th></tr></thead><tbody><tr><td colspan="5" class="muted" style="text-align:center;padding:32px">정산 기록이 없습니다.</td></tr></tbody></table></div>
+    <div class="pane" id="p-members" hidden><h2 class="h1">회원 명단</h2><div id="memBox"><p class="muted">불러오는 중입니다.</p></div></div>
     <div class="pane" id="p-admin" hidden><h2 class="h1">관리자 대시보드</h2><div id="admBox"><p class="muted">불러오는 중입니다.</p></div></div>
     <div class="pane" id="p-account" hidden><h2 class="h1">회원 정보</h2><div id="acctBox"><p class="muted">불러오는 중입니다.</p></div></div>
   </div>
@@ -1017,7 +1019,7 @@ document.addEventListener('click',async e=>{
     if(j.state==='done'){ME=null;renderAuth();location.hash='#home';modal('<h2 id="mdT">탈퇴가 완료되었습니다</h2><p>그동안 셀더북을 이용해 주셔서 감사합니다. 회원 정보와 원고를 삭제했으며, 법령에 따라 보관하는 기록은 기간이 지나면 파기합니다. 같은 이메일로는 탈퇴일로부터 7일이 지난 뒤 다시 가입하실 수 있습니다.</p>')}
     else renderAccount()}catch(x){go.disabled=false;er.textContent=x.message}});
 /* ---- 라우팅 ---- */
-const STUDIO=['studio','drafts','new-paper','progress','mystore','books','sales','settle','calc','requests','account','admin'];
+const STUDIO=['studio','drafts','new-paper','progress','mystore','books','sales','settle','calc','requests','account','admin','members'];
 const HELP=['help','guide','knowhow','ask'];
 const SIMPLE={home:'v-home',intro:'v-intro',humantouch:'v-humantouch',design:'v-design',pricing:'v-pricing',published:'v-published',org:'v-org',quote:'v-org',store:'v-store',terms:'v-terms',privacy:'v-privacy',cart:'v-cart',checkout:'v-checkout'};
 let faqC='전체';
@@ -1029,7 +1031,7 @@ function route(){
   $$('.gnb a').forEach(a=>a.classList.toggle('on',a.dataset.g===g));
   if(pane){const sec=$('#'+view);sec.querySelectorAll('.pane').forEach(p=>p.hidden=p.id!=='p-'+pane);sec.querySelectorAll('.side a').forEach(a=>a.classList.toggle('on',a.dataset.p===pane))}
   if(h==='quote')$('#quote').scrollIntoView();else window.scrollTo(0,0);
-  const r={admin:renderAdmin,cart:renderCart,checkout:renderCheckout,account:renderAccount,store:renderStore,mystore:renderMyStore,drafts:renderTemp,progress:renderRev,requests:renderOrd,books:renderBooks,published:renderPublished,calc:drawSpec,knowhow:()=>loadKnow().then(()=>{renderKnowList();renderBoard('column')}),home:()=>colPreview($('#homeNotice')),help:renderHelp,guide:renderFaq,ask:()=>{renderPinned();renderBoard('pubinfo')},'new-paper':()=>{wzRender();resumeBar();docRestore()},pricing:est}[pane||h];
+  const r={admin:renderAdmin,members:renderMembers,cart:renderCart,checkout:renderCheckout,account:renderAccount,store:renderStore,mystore:renderMyStore,drafts:renderTemp,progress:renderRev,requests:renderOrd,books:renderBooks,published:renderPublished,calc:drawSpec,knowhow:()=>loadKnow().then(()=>{renderKnowList();renderBoard('column')}),home:()=>colPreview($('#homeNotice')),help:renderHelp,guide:renderFaq,ask:()=>{renderPinned();renderBoard('pubinfo')},'new-paper':()=>{wzRender();resumeBar();docRestore()},pricing:est}[pane||h];
   if(r)r();counts();
 }
 addEventListener('hashchange',route);
@@ -1054,16 +1056,16 @@ $('#coreItems').innerHTML=CORE.map(c=>'<div class="card"><span class="chip" styl
 $('#etcItems').innerHTML=ETC.map(x=>'<div class="card"><h3>'+x.t+'</h3><p class="muted">'+x.d+'</p><button class="btn" type="button" data-req="'+x.t+'" data-price="견적 상담">견적 문의</button></div>').join('');
 document.addEventListener('click',e=>{const b=e.target.closest('[data-req]');if(!b)return;const t=b.dataset.req,p=b.dataset.price,k=b.dataset.k||'';
   if(k){svcOpen(k,t);return}
-  modal('<h2 id="mdT">'+esc(t)+'</h2><p class="muted" style="margin:0">OHK 편집팀 · <b style="color:var(--ink)">'+esc(p)+'</b></p><form onsubmit="return false"><label class="f" for="oBook">도서 제목·분량</label><input id="oBook" placeholder="예: 에세이, 약 220쪽"><label class="f" for="oDue">희망 완료일</label><input id="oDue" type="date"><label class="f" for="oMsg">요청 사항</label><textarea id="oMsg" rows="3"></textarea><p class="err" id="oErr" role="alert"></p><p class="note">편집팀이 내용을 확인하고 가입하신 이메일로 견적을 안내합니다.</p><button class="btn p" type="button" id="oGo" style="width:100%">견적 문의하기</button></form>');
-  $('#oGo').addEventListener('click',()=>{const bk=$('#oBook').value.trim(),due=$('#oDue').value,msg=$('#oMsg').value.trim(),er=$('#oErr');
+  modal('<h2 id="mdT">'+esc(t)+'</h2><p class="muted" style="margin:0">OHK 편집팀 · <b style="color:var(--ink)">'+esc(p)+'</b></p><form onsubmit="return false"><label class="f" for="oBook">도서 제목·분량</label><input id="oBook" placeholder="예: 에세이, 약 220쪽"><label class="f" for="oMsg">요청 사항</label><textarea id="oMsg" rows="3"></textarea><p class="err" id="oErr" role="alert"></p><p class="note">편집팀이 내용을 확인하고 가입하신 이메일로 견적을 안내합니다.</p><button class="btn p" type="button" id="oGo" style="width:100%">견적 문의하기</button></form>');
+  $('#oGo').addEventListener('click',()=>{const bk=$('#oBook').value.trim(),msg=$('#oMsg').value.trim(),er=$('#oErr');
     if(!bk){er.textContent='도서 제목과 분량을 입력해 주세요.';return}
     const done=()=>{const o=S.get('orders',[]);o.unshift({t:t+' · '+bk,s:'OHK 편집팀',d:today(),st:'견적 문의'});S.set('orders',o);closeM();location.hash='requests'};
     if(!API){done();return}
     if(!getMember()){er.textContent='로그인한 뒤 문의할 수 있습니다.';return}
-    $('#oGo').disabled=true;api('inquiries',{category:'기타',title:t+' 견적 문의 · '+bk.slice(0,40),body:'도서 제목·분량: '+bk+'\n희망 완료일: '+(due||'미정')+'\n요청 사항: '+(msg||'없음')}).then(done).catch(x=>{er.textContent=x.message;$('#oGo').disabled=false})})});
+    $('#oGo').disabled=true;api('inquiries',{category:'기타',title:t+' 견적 문의 · '+bk.slice(0,40),body:'도서 제목·분량: '+bk+'\n요청 사항: '+(msg||'없음')}).then(done).catch(x=>{er.textContent=x.message;$('#oGo').disabled=false})})});
 /* 편집·디자인 단독 의뢰: 면수로 금액을 계산하고 바로 결제한다 (표지 디자인은 정액) */
 function svcOpen(k,t,pre){const cover=k==='cover',files=Array.isArray(pre)?pre.slice(0,UPL_MAX):[];
-  modal('<h2 id="mdT">'+esc(t)+'</h2><p class="muted" style="margin:0">OHK 편집팀 · '+(cover?'앞·뒤표지·책등 정액':'250쪽까지 기준가, 넘는 쪽만 쪽당 추가')+'</p><form onsubmit="return false"><label class="f" for="oTitle">도서 제목</label><input id="oTitle" maxlength="80" placeholder="예: 나의 첫 번째 책">'+(cover?'':'<label class="f" for="oPages">원고 면수 <small class="note">책으로 만들었을 때의 예상 쪽수</small></label><input id="oPages" type="number" min="24" max="800" step="1" inputmode="numeric" placeholder="예: 220">')+'<label class="f" for="oDue">희망 완료일</label><input id="oDue" type="date"><label class="f" for="oMsg">요청 사항</label><textarea id="oMsg" rows="3"></textarea><label class="f" for="oFiles">원고·참고 파일 <small class="note">최대 2개 · 파일당 95MB</small></label><input type="file" id="oFiles" multiple accept=".pdf,.doc,.docx,.hwp,.hwpx,.jpg,.jpeg,.png,.zip,.xls,.xlsx,.ppt,.pptx,.txt"><ul class="upl" id="oFileList"></ul><p class="note" id="oFileNote" aria-live="polite" style="margin:4px 0 0"></p><dl class="paysum" id="oSum"></dl><p class="err" id="oErr" role="alert"></p><div style="display:flex;gap:8px"><button class="btn" type="button" id="oCart" style="flex:1">장바구니 담기</button><button class="btn p" type="button" id="oGo" style="flex:1">'+(API?'바로 결제하고 신청':'신청하기')+'</button></div><p class="note" style="margin-bottom:0">'+(cover?'':'실제 원고 분량이 입력한 면수와 크게 다르면 편집팀이 차액을 안내합니다. ')+'원고를 지금 첨부하지 않으셔도 결제 후 편집팀이 가입하신 이메일로 연락드려 원고를 받은 뒤 편집일정을 별도로 안내해드립니다.</p></form>');
+  modal('<h2 id="mdT">'+esc(t)+'</h2><p class="muted" style="margin:0">OHK 편집팀 · '+(cover?'앞·뒤표지·책등 정액':'250쪽까지 기준가, 넘는 쪽만 쪽당 추가')+'</p><form onsubmit="return false"><label class="f" for="oTitle">도서 제목</label><input id="oTitle" maxlength="80" placeholder="예: 나의 첫 번째 책">'+(cover?'':'<label class="f" for="oPages">원고 면수 <small class="note">책으로 만들었을 때의 예상 쪽수</small></label><input id="oPages" type="number" min="24" max="800" step="1" inputmode="numeric" placeholder="예: 220">')+'<label class="f" for="oMsg">요청 사항</label><textarea id="oMsg" rows="3"></textarea><label class="f" for="oFiles">'+(cover?'희망 레퍼런스 <small class="note">참고하고 싶은 표지 이미지·자료 · 최대 2개 · 파일당 95MB</small>':'원고·참고 파일 <small class="note">최대 2개 · 파일당 95MB</small>')+'</label><input type="file" id="oFiles" multiple accept=".pdf,.doc,.docx,.hwp,.hwpx,.jpg,.jpeg,.png,.zip,.xls,.xlsx,.ppt,.pptx,.txt"><ul class="upl" id="oFileList"></ul><p class="note" id="oFileNote" aria-live="polite" style="margin:4px 0 0"></p><dl class="paysum" id="oSum"></dl><p class="err" id="oErr" role="alert"></p><div style="display:flex;gap:8px"><button class="btn" type="button" id="oCart" style="flex:1">장바구니 담기</button><button class="btn p" type="button" id="oGo" style="flex:1">'+(API?'바로 결제하고 신청':'신청하기')+'</button></div><p class="note" style="margin-bottom:0">'+(cover?'':'실제 원고 분량이 입력한 면수와 크게 다르면 편집팀이 차액을 안내합니다. ')+(cover?'희망 레퍼런스를 지금 첨부하지 않으셔도 결제 후 편집팀이 가입하신 이메일로 연락드려 표지 방향을 협의한 뒤 일정을 안내해드립니다.':'원고를 지금 첨부하지 않으셔도 결제 후 편집팀이 가입하신 이메일로 연락드려 원고를 받은 뒤 편집일정을 별도로 안내해드립니다.')+'</p></form>');
   const pg=()=>cover?0:Math.round(+($('#oPages').value||0)),ok=()=>cover||(pg()>=24&&pg()<=800);
   const sum=()=>{const el=$('#oSum');if(!ok()){el.innerHTML='<dt>결제 금액</dt><dd>면수를 입력하면 계산됩니다</dd>';return}const s=optOf(k,pg()),v=Math.round(s*.1);el.innerHTML='<dt>'+esc(t)+(cover?'':' ('+pg()+'쪽)')+'</dt><dd>'+won(s)+'</dd><dt>부가세 (10%)</dt><dd>'+won(v)+'</dd><dt class="tot">결제 금액</dt><dd class="tot">'+won(s+v)+'</dd>'};sum();
   if(!cover)$('#oPages').addEventListener('input',sum);
@@ -1071,17 +1073,17 @@ function svcOpen(k,t,pre){const cover=k==='cover',files=Array.isArray(pre)?pre.s
   $('#oGo').addEventListener('click',async()=>{const er=$('#oErr'),title=$('#oTitle').value.trim();er.textContent='';
     if(!title){er.textContent='도서 제목을 입력해 주세요.';return}
     if(!ok()){er.textContent='원고 면수를 24쪽에서 800쪽 사이로 입력해 주세요.';return}
-    const req={k,t,title,pages:pg(),due:$('#oDue').value,msg:$('#oMsg').value.trim(),files:files.slice()};
+    const req={k,t,title,pages:pg(),msg:$('#oMsg').value.trim(),files:files.slice()};
     if(!API){const o=S.get('orders',[]);o.unshift({t:t+' · '+title,s:'OHK 편집팀',d:today()});S.set('orders',o);closeM();location.hash='requests';return}
     if(!getMember()){askJoin('결제하고 신청하려면 셀더북 회원가입이 필요합니다. 가입을 마치면 지금 쓰신 내용 그대로 이어서 결제할 수 있습니다.',{type:'svc',hash:location.hash,req});return}
     const b=$('#oGo');b.disabled=true;let o;
-    try{o=await api('pay/order',{spec:{kind:'service',svc:k,title,pages:req.pages,due:req.due,msg:req.msg,files:uplTokens(files)}})}catch(x){er.textContent=x.message;b.disabled=false;return}
+    try{o=await api('pay/order',{spec:{kind:'service',svc:k,title,pages:req.pages,msg:req.msg,files:uplTokens(files)}})}catch(x){er.textContent=x.message;b.disabled=false;return}
     payOpen(o,{kind:'service',req})});
   $('#oCart').addEventListener('click',()=>{const er=$('#oErr'),title=$('#oTitle').value.trim();er.textContent='';
     if(!title){er.textContent='도서 제목을 입력해 주세요.';return}
     if(!ok()){er.textContent='원고 면수를 24쪽에서 800쪽 사이로 입력해 주세요.';return}
     const c=cartGet();if(c.length>=CART_MAX){er.textContent='장바구니에는 '+CART_MAX+'건까지 담을 수 있습니다.';return}
-    c.push({id:Date.now(),k,t,title,pages:pg(),due:$('#oDue').value,msg:$('#oMsg').value.trim(),files:files.slice()});cartSet(c);
+    c.push({id:Date.now(),k,t,title,pages:pg(),msg:$('#oMsg').value.trim(),files:files.slice()});cartSet(c);
     modal('<h2 id="mdT">장바구니에 담았습니다</h2><p>'+esc(t)+' · '+esc(title)+'</p><p class="note">장바구니에 '+c.length+'건이 있습니다. 다른 서비스도 함께 담아 한 번에 주문할 수 있습니다.</p><div style="display:flex;gap:8px"><button class="btn" type="button" data-close style="flex:1">계속 둘러보기</button><a class="btn p" href="#cart" data-close style="flex:1;text-align:center">장바구니 보기</a></div>')})}
 
 /* ---- 장바구니 (2026-12-29) ----
@@ -1093,7 +1095,7 @@ function cartBadge(){const n=cartGet().length;$$('[data-cartn]').forEach(e=>{e.t
 const cartPrice=it=>optOf(it.k,it.k==='cover'?0:it.pages);
 function cartSumHtml(c,tail){const sp=c.reduce((a,it)=>a+cartPrice(it),0),v=Math.round(sp*.1);
   return '<h3 style="margin:0 0 12px">결제 예정 금액</h3><dl class="paysum"><dt>상품 '+c.length+'건</dt><dd>'+won(sp)+'</dd><dt>부가세 (10%)</dt><dd>'+won(v)+'</dd><dt class="tot">합계</dt><dd class="tot">'+won(sp+v)+'</dd></dl>'+tail}
-function cartRowInfo(it){const n=(it.files||[]).length;return esc(it.title)+(it.k==='cover'?' · 정액':' · '+it.pages+'쪽')+(it.due?'<br><small class="note">희망 완료일 '+esc(it.due)+'</small>':'')+(n?'<br><small class="note">첨부 '+(it.files||[]).map(f=>esc(f.name)).join(', ')+'</small>':'')}
+function cartRowInfo(it){const n=(it.files||[]).length;return esc(it.title)+(it.k==='cover'?' · 정액':' · '+it.pages+'쪽')+(n?'<br><small class="note">첨부 '+(it.files||[]).map(f=>esc(f.name)).join(', ')+'</small>':'')}
 function renderCart(){const c=cartGet(),L=$('#cartList'),Sm=$('#cartSum');if(!L)return;
   if(!c.length){Sm.hidden=true;L.innerHTML='<div class="empty">장바구니가 비어 있습니다.<br><br><a class="btn p" href="#design">편집·디자인 서비스 보기</a> <a class="btn" href="#pricing">견적 내기</a></div>';return}
   Sm.hidden=false;
@@ -1115,7 +1117,7 @@ function renderCheckout(){const c=cartGet(),M=$('#ckMain'),Sm=$('#ckSum');if(!M)
     if(!$('#ckAgree').checked){er.textContent='주문 내용과 취소·환불 규정 확인에 동의해 주세요.';return}
     if(!API){er.textContent='지금은 결제를 진행할 수 없습니다. 대표전화 1800-9386으로 문의해 주세요.';return}
     const b=$('#ckGo');b.disabled=true;let o;
-    try{o=await api('pay/order',{spec:{kind:'cart',phone:tel,items:cartGet().map(it=>({svc:it.k,title:it.title,pages:it.k==='cover'?0:it.pages,due:it.due||'',msg:it.msg||'',files:uplTokens(it.files)}))}})}catch(x){er.textContent=x.message;b.disabled=false;return}
+    try{o=await api('pay/order',{spec:{kind:'cart',phone:tel,items:cartGet().map(it=>({svc:it.k,title:it.title,pages:it.k==='cover'?0:it.pages,msg:it.msg||'',files:uplTokens(it.files)}))}})}catch(x){er.textContent=x.message;b.disabled=false;return}
     payOpen(o,{kind:'service',cart:true,n:c.length})})}
 addEventListener('storage',e=>{if(e.key==='stb_cart')cartBadge()});cartBadge();
 
@@ -1297,6 +1299,32 @@ document.addEventListener('click',e=>{const a=e.target.closest('[data-scrollto]'
 let ADM={from:'',to:'',kind:'',status:'paid'};
 const kstYmd=(d=0)=>new Date(Date.now()+9*3600e3-d*864e5).toISOString().slice(0,10);
 const kstTime=iso=>iso?new Date(new Date(iso).getTime()+9*3600e3).toISOString().slice(5,16).replace('T',' '):'';
+/* 회원 명단 (편집팀): 요약 카드, 이름·이메일·연락처 검색, 가입 방식·상태 필터, 정렬, 엑셀(CSV) 내려받기 */
+const MEM={q:'',via:'',st:'',sort:'joined',list:null};
+async function renderMembers(){const box=$('#memBox');if(!box)return;const m=getMember();
+  if(!m||!m.admin){box.innerHTML='<div class="empty">편집팀 계정으로 로그인해야 볼 수 있습니다.</div>';return}
+  let d;try{d=await api('admin/members')}catch(x){box.innerHTML='<p class="err">'+esc(x.message)+'</p>';return}
+  MEM.list=d.members;const s=d.summary;
+  box.innerHTML='<div class="adm-kpi"><div class="card"><small>전체 회원</small><b>'+s.total.toLocaleString('ko-KR')+'명</b><small>탈퇴 완료 '+s.withdrawn+'명 별도</small></div>'+
+    '<div class="card"><small>오늘 가입</small><b>'+s.today+'명</b><small>이번 달 '+s.month+'명</small></div>'+
+    '<div class="card"><small>결제한 회원</small><b>'+s.paying+'명</b><small>전체의 '+(s.total?Math.round(s.paying/s.total*100):0)+'%</small></div>'+
+    '<div class="card"><small>마케팅 수신 동의</small><b>'+s.marketing+'명</b><small>탈퇴 대기 '+s.waiting+'명</small></div></div>'+
+    '<div class="adm-bar" style="margin-top:14px"><div style="flex:1 1 240px"><label for="memQ">검색</label><input id="memQ" type="search" placeholder="이름·이메일·연락처" value="'+esc(MEM.q)+'"></div>'+
+    '<div><label for="memVia">가입 방식</label><select id="memVia"><option value="">전체</option><option>이메일</option><option>Google</option><option>네이버</option><option>카카오</option></select></div>'+
+    '<div><label for="memSt">구분</label><select id="memSt"><option value="">전체</option><option value="paid">결제한 회원</option><option value="active">진행 중인 건 있음</option><option value="mkt">마케팅 수신 동의</option><option value="wd">탈퇴 대기</option></select></div>'+
+    '<div><label for="memSort">정렬</label><select id="memSort"><option value="joined">최근 가입순</option><option value="seen">최근 접속순</option><option value="paid">결제액순</option></select></div>'+
+    '<a class="btn" href="/api/admin/members.csv" download>엑셀(CSV) 내려받기</a></div><p class="note" id="memN" style="margin:10px 0 6px"></p><div class="adm-wrap" id="memT"></div>'+
+    '<p class="note" style="margin-top:8px">연락처는 가입 때 받지 않아, 회원이 주문할 때 남긴 번호 가운데 가장 최근 것을 보여 줍니다. 회원 개인정보는 업무 외 용도로 쓰거나 밖으로 보내지 마세요.</p>';
+  $('#memVia').value=MEM.via;$('#memSt').value=MEM.st;$('#memSort').value=MEM.sort;memDraw()}
+function memDraw(){const t=$('#memT');if(!t||!MEM.list)return;const q=MEM.q.trim().toLowerCase().replace(/-/g,'');
+  let L=MEM.list.filter(o=>(!q||(o.name+' '+o.email+' '+o.phone.replace(/-/g,'')).toLowerCase().includes(q))&&(!MEM.via||o.via.split('·').includes(MEM.via))&&
+    (!MEM.st||(MEM.st==='paid'?o.paidCount>0:MEM.st==='active'?o.books+o.jobs>0:MEM.st==='mkt'?o.marketing:o.status==='탈퇴 대기')));
+  if(MEM.sort==='seen')L=L.slice().sort((a,b)=>(b.lastSeen||'').localeCompare(a.lastSeen||''));else if(MEM.sort==='paid')L=L.slice().sort((a,b)=>b.paidSum-a.paidSum);
+  $('#memN').textContent=L.length.toLocaleString('ko-KR')+'명'+(L.length>300?' · 앞의 300명을 보여 줍니다. 검색으로 좁히거나 엑셀로 내려받으세요.':'');
+  t.innerHTML=L.length?'<table class="adm-tbl mem"><thead><tr><th>이름</th><th>이메일</th><th>가입일</th><th>가입 방식</th><th>연락처</th><th>최근 접속</th><th class="n">결제</th><th>진행 중</th><th>상태</th></tr></thead><tbody>'+
+    L.slice(0,300).map(o=>'<tr><td><b>'+esc(o.name)+'</b>'+(o.admin?' <span class="badge">편집팀</span>':'')+'</td><td>'+esc(o.email)+'</td><td>'+esc(o.joined.slice(0,10))+'<br><small class="note">'+esc(o.joined.slice(11))+'</small></td><td>'+esc(o.via)+(o.marketing?'<br><small class="note">마케팅 동의</small>':'')+'</td><td>'+(o.phone?esc(o.phone):'<small class="note">-</small>')+'</td><td>'+(o.lastSeen?esc(o.lastSeen.slice(5)):'<small class="note">-</small>')+'</td><td class="n">'+(o.paidCount?o.paidCount+'건<br><small class="note">'+won(o.paidSum)+'</small>':'<small class="note">-</small>')+'</td><td>'+([o.books?'책 '+o.books:'',o.jobs?'작업 '+o.jobs:'',o.drafts?'작성 중 '+o.drafts:''].filter(Boolean).join('<br>')||'<small class="note">-</small>')+'</td><td>'+(o.status==='정상'?'정상':'<span class="badge" style="background:#fff4e5;color:#8a5300">'+esc(o.status)+'</span>')+'</td></tr>').join('')+'</tbody></table>':'<div class="empty">조건에 맞는 회원이 없습니다.</div>'}
+document.addEventListener('input',e=>{if(e.target.id==='memQ'){MEM.q=e.target.value;memDraw()}});
+document.addEventListener('change',e=>{const id=e.target.id;if(id==='memVia'){MEM.via=e.target.value;memDraw()}else if(id==='memSt'){MEM.st=e.target.value;memDraw()}else if(id==='memSort'){MEM.sort=e.target.value;memDraw()}});
 async function renderAdmin(){const box=$('#admBox');if(!box)return;const m=getMember();
   if(!m||!m.admin){box.innerHTML='<div class="empty">편집팀 계정으로 로그인해야 볼 수 있습니다.</div>';return}
   if(!ADM.from){ADM.to=kstYmd();ADM.from=ADM.to.slice(0,8)+'01'}
@@ -1611,7 +1639,7 @@ document.addEventListener('click',async e=>{
     $('#xrCalc').addEventListener('click',async()=>{$('#xrErr').textContent='';try{const c=await api('admin/extra',body(true));$('#xrOut').innerHTML='<dl class="paysum"><dt>면수</dt><dd>'+c.from+' → '+c.to+'쪽</dd>'+c.rows.map(r=>'<dt>'+esc(r[0])+'</dt><dd>'+won(r[1])+'</dd>').join('')+'<dt>부가세</dt><dd>'+won(c.vat)+'</dd><dt class="tot">추가 결제 금액</dt><dd class="tot">'+won(c.amount)+'</dd></dl>';$('#xrSend').disabled=false}catch(x){$('#xrErr').textContent=x.message}});
     $('#xrSend').addEventListener('click',async()=>{const b=$('#xrSend');b.disabled=true;$('#xrErr').textContent='';try{const c=await api('admin/extra',body(false));closeM();renderAdmin();alert('추가 결제 요청('+won(c.amount)+')을 보냈습니다.')}catch(x){$('#xrErr').textContent=x.message;b.disabled=false}})}
 });
-function admProg(o){if(o.jobs&&o.jobs.length)return o.jobs.map(j=>j.canceled?'<div style="margin:0 0 8px;min-width:150px"><small class="note">'+esc(j.svc)+'</small><br><b style="color:#b3261e">취소됨</b></div>':'<div style="margin:0 0 8px;min-width:150px"><small class="note">'+esc(j.svc)+'</small><br><b>'+j.step+'. '+esc(j.stepLabel)+'</b>'+(j.cancel==='PENDING'?' <span class="badge" style="background:#fff4e5;color:#8a5300">취소 요청</span>':'')+(j.hasFile?'':' <span class="badge" style="background:#fdecea;color:#b3261e">원고 없음</span>')+'<br><button class="btn'+(j.step<3?' p':'')+'" type="button" data-jedit="'+esc(j.id)+'" style="min-height:0;padding:4px 9px;font-size:12.5px;margin-top:4px">'+(j.step<3?'확인·승인':'처리')+'</button></div>').join('');
+function admProg(o){if(o.jobs&&o.jobs.length)return o.jobs.map(j=>j.canceled?'<div style="margin:0 0 8px;min-width:150px"><small class="note">'+esc(j.svc)+'</small><br><b style="color:#b3261e">취소됨</b></div>':'<div style="margin:0 0 8px;min-width:150px"><small class="note">'+esc(j.svc)+'</small><br><b>'+j.step+'. '+esc(j.stepLabel)+'</b>'+(j.cancel==='PENDING'?' <span class="badge" style="background:#fff4e5;color:#8a5300">취소 요청</span>':'')+(j.hasFile||j.svc==='표지 디자인'?'':' <span class="badge" style="background:#fdecea;color:#b3261e">원고 없음</span>')+'<br><button class="btn'+(j.step<3?' p':'')+'" type="button" data-jedit="'+esc(j.id)+'" style="min-height:0;padding:4px 9px;font-size:12.5px;margin-top:4px">'+(j.step<3?'확인·승인':'처리')+'</button></div>').join('');
   if(o.pub){if(o.pub.canceled)return '<b style="color:#b3261e">취소됨</b>';return '<div style="min-width:150px"><b>'+o.pub.step+'. '+esc(o.pub.stepLabel)+'</b>'+(o.pub.cancel==='PENDING'?' <span class="badge" style="background:#fff4e5;color:#8a5300">취소 요청</span>':'')+(o.pub.detail?'<br><small class="note">'+esc(o.pub.detail)+'</small>':'')+((o.need||[]).length?'<br><span class="badge" style="background:#fdecea;color:#b3261e">파일 미도착: '+esc(o.need.join('·'))+'</span> <button class="btn" type="button" data-bask="'+o.pub.bookId+'" style="min-height:0;padding:3px 8px;font-size:12px">파일 요청</button>':'')+'<br>'+(o.pub.step===1?'<button class="btn p" type="button" data-breview="'+o.pub.bookId+'" data-bneed="'+esc((o.need||[]).join('·'))+'" style="min-height:0;padding:4px 9px;font-size:12.5px;margin-top:4px">확인·승인</button>':'<a href="#books" style="font-size:12.5px">컨펌 파일 관리</a>')+'</div>'}return '<small class="note">-</small>'}
 document.addEventListener('click',async e=>{const bq=e.target.closest('[data-bask]');if(!bq)return;const u=['admin/books',bq.dataset.bask,'ask'].join('/');
   try{const pv=await api(u,{preview:true});if(!confirm('신청자에게 아래 메일을 보낼까요?\n\n'+pv.subject+'\n\n'+pv.lines.filter(Boolean).join('\n')))return;bq.disabled=true;await api(u,{});bq.textContent='요청함'}catch(x){alert(x.message);bq.disabled=false}});
@@ -2055,7 +2083,7 @@ function resumeAfterAuth(){let r=null;try{r=JSON.parse(sessionStorage.getItem('s
   if(!r||!getMember())return;
   if(r.type==='check'){const box=PENDCK;PENDCK=null;if(box&&box.isConnected&&box.querySelector('.ck-in').value.trim())runCheck(box);return}
   if(r.type==='cart'){location.hash='checkout';return}
-  if(r.type==='svc'&&r.req){const q=r.req,go=()=>{svcOpen(q.k,q.t,q.files);$('#oTitle').value=q.title||'';if($('#oPages'))$('#oPages').value=q.pages||'';$('#oDue').value=q.due||'';$('#oMsg').value=q.msg||'';const pi=$('#oPages');if(pi)pi.dispatchEvent(new Event('input'))};
+  if(r.type==='svc'&&r.req){const q=r.req,go=()=>{svcOpen(q.k,q.t,q.files);$('#oTitle').value=q.title||'';if($('#oPages'))$('#oPages').value=q.pages||'';$('#oMsg').value=q.msg||'';const pi=$('#oPages');if(pi)pi.dispatchEvent(new Event('input'))};
     if(r.hash&&location.hash!==r.hash){location.hash=r.hash;setTimeout(go,300)}else go();return}
   if(r.type==='buy'){if(r.path&&location.pathname!==r.path)return;let n=0;const tryOpen=()=>{const b=document.querySelector('[data-buy="'+r.id+'"]');if(b){b.click();return}if(++n<20)setTimeout(tryOpen,250)};
     if(r.hash&&location.hash!==r.hash)location.hash=r.hash;setTimeout(tryOpen,300)}}

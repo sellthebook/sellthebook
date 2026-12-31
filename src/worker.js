@@ -1465,6 +1465,42 @@ async function adminJobAsk(req, env, me, id) {
     '로그인한 뒤 편집 의뢰 내역에서 [파일 추가로 보내기]로 원고를 올려 주세요. 파일이 확인되면 작업을 시작하고 다시 알려 드립니다.', '파일은 하나에 95MB까지, 여러 개라면 ZIP으로 묶어 보내셔도 됩니다.'], '/#requests', { label: '원고 보내기' });
   return json({ ok: true });
 }
+/* 회원 명단 (2026-12-31): 편집팀 전용. 이름·이메일·가입일·가입 방식·연락처(가입 때 받지 않으므로 최근 주문에 남긴 번호)·
+   마케팅 수신·최근 접속·결제 건수와 순결제액·진행 중인 책과 작업·탈퇴 대기 여부. csv=true 면 엑셀용 CSV */
+async function adminMembers(env, me, url, csv) {
+  if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 볼 수 있습니다.');
+  const paid = "p.status IN ('DONE', 'PARTIAL_CANCELED') AND COALESCE(p.receipt_url, '') NOT LIKE '%sandbox%' AND p.kind != 'repay'";
+  const rows = (await env.DB.prepare(`SELECT m.id, m.name, m.email, m.created_at, m.marketing, m.google_sub, m.pw_hash,
+      (SELECT group_concat(provider) FROM social_links s WHERE s.member_id = m.id) AS socials,
+      (SELECT MAX(last_seen) FROM sessions x WHERE x.member_id = m.id) AS last_seen,
+      (SELECT COUNT(*) FROM pay_orders p WHERE p.member_id = m.id AND ${paid}) AS paid_n,
+      (SELECT COALESCE(SUM(p.amount - p.canceled_amount), 0) FROM pay_orders p WHERE p.member_id = m.id AND ${paid}) AS paid_sum,
+      (SELECT COALESCE(json_extract(p.spec, '$.phone'), json_extract(p.spec, '$.ship.tel')) FROM pay_orders p WHERE p.member_id = m.id AND COALESCE(json_extract(p.spec, '$.phone'), json_extract(p.spec, '$.ship.tel')) IS NOT NULL ORDER BY p.created_at DESC LIMIT 1) AS phone,
+      (SELECT COUNT(*) FROM books b WHERE b.member_id = m.id AND b.status != 'CANCELED') AS books,
+      (SELECT COUNT(*) FROM jobs j WHERE j.member_id = m.id AND j.canceled = 0 AND j.step < 5) AS jobs,
+      (SELECT COUNT(*) FROM drafts d WHERE d.member_id = m.id) AS drafts,
+      (SELECT status FROM withdrawals w WHERE w.member_id = m.id) AS wd
+    FROM members m ORDER BY m.id DESC LIMIT 5000`).all()).results || [];
+  const kst = iso => iso ? new Date(new Date(iso).getTime() + 9 * 3600e3).toISOString().slice(0, 16).replace('T', ' ') : '';
+  const kstMs = ms => ms ? kst(new Date(ms).toISOString()) : '';
+  const PN = { naver: '네이버', kakao: '카카오', facebook: 'Facebook' };
+  const list = rows.map(r => {
+    const via = [r.pw_hash ? '이메일' : '', r.google_sub ? 'Google' : '', ...String(r.socials || '').split(',').filter(Boolean).map(x => PN[x] || x)].filter(Boolean);
+    return { id: r.id, name: r.name, email: r.email, joined: kst(r.created_at), via: via.join('·') || '이메일', phone: r.phone || '', marketing: !!r.marketing,
+      lastSeen: kstMs(r.last_seen), paidCount: r.paid_n || 0, paidSum: r.paid_sum || 0, books: r.books || 0, jobs: r.jobs || 0, drafts: r.drafts || 0,
+      status: r.wd === 'WAITING' ? '탈퇴 대기' : '정상', admin: isAdmin(env, r.email) };
+  });
+  if (csv) {
+    const esc = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+    const head = ['회원번호', '이름', '이메일', '가입일시(KST)', '가입 방식', '연락처(최근 주문)', '마케팅 수신', '최근 접속(KST)', '결제 건수', '순결제액', '진행 중인 책', '진행 중인 작업', '작성 중인 책', '상태'];
+    const body = list.map(o => [o.id, o.name, o.email, o.joined, o.via, o.phone, o.marketing ? '동의' : '', o.lastSeen, o.paidCount, o.paidSum, o.books, o.jobs, o.drafts, o.status].map(esc).join(','));
+    return new Response('\uFEFF' + [head.map(esc).join(','), ...body].join('\r\n'), { headers: { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="sellthebook-members-${kst(nowIso()).slice(0, 10)}.csv"`, 'cache-control': 'no-store' } });
+  }
+  const today = kst(nowIso()).slice(0, 10), month = today.slice(0, 7);
+  const wdn = (await env.DB.prepare('SELECT COUNT(*) AS n FROM withdrawn_members').first() || {}).n || 0;
+  return json({ members: list, summary: { total: list.length, today: list.filter(o => o.joined.startsWith(today)).length, month: list.filter(o => o.joined.startsWith(month)).length,
+    marketing: list.filter(o => o.marketing).length, paying: list.filter(o => o.paidCount > 0).length, waiting: list.filter(o => o.status === '탈퇴 대기').length, withdrawn: wdn } });
+}
 /* 출판 파일 요청 (2026-12-31): 신청 사양(판형·면수·날개)에 맞춘 본문·표지 규격을 담아 파일을 요청한다.
    preview:true 면 보내지 않고 문안만 돌려준다. 책등은 계산값(쪽당 0.06mm + 0.5mm)이고 spine으로 바꿀 수 있다 */
 async function adminBookAsk(req, env, me, id) {
@@ -2365,6 +2401,8 @@ async function handleApi(req, env, url) {
   if ((m = p.match(/^\/api\/store\/([a-z0-9-]{3,30})$/)) && method === 'GET') return publicStore(env, m[1]);
   if (p === '/api/admin/dashboard' && method === 'GET') return adminDash(env, me, url, false);
   if (p === '/api/admin/dashboard.csv' && method === 'GET') return adminDash(env, me, url, true);
+  if (p === '/api/admin/members' && method === 'GET') return adminMembers(env, me, url, false);
+  if (p === '/api/admin/members.csv' && method === 'GET') return adminMembers(env, me, url, true);
   if (p === '/api/admin/inquiries/status' && method === 'POST') return adminInquiryStatus(req, env, me);
   if (p === '/api/admin/extra' && method === 'POST') return adminExtra(req, env, me);
   if (p === '/api/admin/extra/cancel' && method === 'POST') return adminExtraCancel(req, env, me);
