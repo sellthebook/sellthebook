@@ -1,0 +1,78 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8">
+<link rel="stylesheet" href="../npm/node_modules/@fontsource/noto-serif-kr/400.css">
+<link rel="stylesheet" href="../npm/node_modules/@fontsource/noto-serif-kr/700.css">
+<link rel="stylesheet" href="../npm/node_modules/@fontsource/gowun-batang/400.css">
+<link rel="stylesheet" href="../npm/node_modules/@fontsource/gowun-batang/700.css">
+<link rel="stylesheet" href="../npm/node_modules/@fontsource/gowun-dodum/400.css">
+<link rel="stylesheet" href="../npm/node_modules/@fontsource/hahmlet/700.css">
+<style>
+@font-face{font-family:Pretendard;font-weight:400;src:url(../npm/node_modules/pretendard/dist/web/static/woff2/Pretendard-Regular.woff2)}
+@font-face{font-family:Pretendard;font-weight:600;src:url(../npm/node_modules/pretendard/dist/web/static/woff2/Pretendard-SemiBold.woff2)}
+@font-face{font-family:Pretendard;font-weight:800;src:url(../npm/node_modules/pretendard/dist/web/static/woff2/Pretendard-ExtraBold.woff2)}
+*{box-sizing:border-box;margin:0;padding:0;word-break:keep-all}
+body{background:#e9e7e2;padding:10mm;font-family:Pretendard}
+.row{display:flex;gap:0;margin-bottom:6mm;box-shadow:0 3mm 8mm rgba(0,0,0,.15);width:max-content}
+.cap{font:600 4mm/1.5 Pretendard;color:#333;margin:0 0 3mm}.cap small{font-weight:400;color:#666;margin-left:2mm}
+.pg{width:152mm;height:225mm;background:#fff;position:relative;overflow:hidden}
+.pg.l{border-right:.2mm solid #ddd}
+/* 판면: 20행 기준 — 10.5pt, 행간 20pt(약 7.06mm) × 20행 = 141mm */
+.tb{position:absolute;top:32mm;height:141.2mm;width:110mm;font-size:10.5pt;line-height:20pt;text-align:justify}
+.l .tb{left:24mm}.r .tb{left:18mm}
+.tb p{text-indent:1em;word-break:normal;line-break:strict}
+.folio{position:absolute;bottom:20mm;font:400 8pt/1 Pretendard;color:#777;display:flex;gap:3mm}
+.l .folio{left:24mm}.r .folio{right:24mm}
+.folio b{font-weight:800;color:var(--ac)}
+
+/* 템플릿 1: 명조 본문형 (인문·종교·경영) */
+.t1{--ac:#9B3B2B}.t1 .tb{font-family:'Noto Serif KR';color:#222}
+.t1 .ch{position:absolute;left:18mm;top:42mm;width:112mm}
+.t1 .ch .no{font:800 9pt/1 Pretendard;color:var(--ac);letter-spacing:.06em}
+.t1 .ch h2{font:700 19pt/1.4 'Noto Serif KR';margin-top:5mm;color:#1c1c1c}
+.t1 .ch .lead{margin-top:6mm;max-width:96mm;font:400 9pt/1.75 Pretendard;color:#6b6b6b}
+.t1 .ch .bar{margin-top:8mm;width:10mm;height:.6mm;background:var(--ac)}
+.t1 .r.open .tb{top:112mm;height:63.5mm}
+.t1 h3{font:800 10.5pt/20pt Pretendard;color:#1c1c1c;text-indent:0;margin-top:20pt}
+.t1 .toc{position:absolute;left:24mm;top:32mm;width:104mm}
+.t1 .toc h2{font:800 13pt/1 Pretendard;color:var(--ac);letter-spacing:.3em;margin-bottom:12mm}
+.t1 .toc .part{font:800 10pt/1 Pretendard;color:var(--ac);margin:8mm 0 4mm}
+.t1 .toc .it{display:flex;justify-content:space-between;font:400 9.5pt/1 'Noto Serif KR';padding:2.4mm 0;border-bottom:.15mm solid #e5e1da}
+.t1 .toc .it b{font:800 9pt/1 Pretendard;color:#999;margin-right:3mm}
+.t1 .toc .it span:last-child{font:600 8.5pt/1 Pretendard;color:#777}
+
+/* 템플릿 2: 고운 에세이형 (에세이·시·회고) */
+.t2{--ac:#5F7A6E}.t2 .tb{font-family:'Gowun Batang';color:#2a2725;font-size:10.5pt;line-height:20pt}
+.t2 .ch{position:absolute;left:0;right:0;top:56mm;text-align:center}
+.t2 .ch .no{font:400 9pt/1 'Gowun Dodum';letter-spacing:.4em;color:var(--ac)}
+.t2 .ch h2{font:700 18pt/1.5 'Gowun Batang';margin-top:7mm;color:#2a2725}
+.t2 .ch .orn{margin:9mm auto 0;width:2.2mm;height:2.2mm;border-radius:50%;background:var(--ac)}
+.t2 .r.open .tb{top:112mm;height:63.5mm}
+.t2 .side{position:absolute;top:32mm;left:24mm;width:104mm;height:141mm;background:#EEF2EF;display:flex;align-items:center;justify-content:center;text-align:center;font:400 12pt/2 'Gowun Batang';color:#3b4a44;padding:12mm}
+</style></head><body>
+
+<p class="cap">템플릿 1 · 명조 본문형<small>본문 노토 세리프 10.5pt / 행간 20pt / 한 면 20행 · 제목·쪽번호 프리텐다드 · 강조 1색</small></p>
+<div class="row t1">
+ <div class="pg l"><div class="toc"><h2>차례</h2>
+  <div class="it"><span>들어가며 · 질문은 기도의 다른 이름이다</span><span>7</span></div>
+  <p class="part">1부 　묻는 법을 배우다</p>
+  <div class="it"><span><b>01</b>의심은 믿음의 반대가 아니다</span><span>15</span></div>
+  <div class="it"><span><b>02</b>침묵 앞에서 머무는 연습</span><span>31</span></div>
+  <div class="it"><span><b>03</b>오래된 기도문을 다시 읽다</span><span>48</span></div>
+  <p class="part">2부 　대답을 기다리는 시간</p>
+  <div class="it"><span><b>04</b>응답이 늦어질 때</span><span>67</span></div>
+  <div class="it"><span><b>05</b>함께 묻는 공동체</span><span>85</span></div>
+  <div class="it"><span><b>06</b>질문이 기도가 되는 순간</span><span>102</span></div>
+  <div class="it"><span>나가며 · 다시, 묻는 사람으로</span><span>121</span></div>
+ </div><div class="folio"><b>6</b>묻는 사람의 기도</div></div>
+ <div class="pg r open"><div class="ch"><p class="no">CHAPTER 01</p><h2>의심은 믿음의<br>반대가 아니다</h2><p class="lead">믿음이 깊은 사람일수록 더 많이 묻는다. 오래 묻고 오래 기다린 사람들의 기록을 따라가 본다.</p><i class="bar"></i></div>
+  <div class="tb"><p>어릴 적 교회 마당에서 처음 의심이라는 단어를 들었을 때, 나는 그것이 무언가 잘못된 마음이라고 생각했다. 질문하는 아이는 믿음이 약한 아이였고, 대답을 기다리지 못하는 사람은 기도가 부족한 사람이었다. 그러나 시간이 흐르고 여러 사람의 삶을 가까이서 지켜보면서 그 생각은 조금씩 달라졌다.</p><p>정말로 깊이 믿는 사람들은 오히려 자주 물었다. 왜 이런 일이 일어나는지, 내가 지금 무엇을 해야 하는지, 이 침묵은 언제까지 이어지는지를 그들은 끝까지 물었다.</p></div>
+  <div class="folio">질문은 기도의 다른 이름이다<b>15</b></div></div>
+</div>
+
+<p class="cap">템플릿 2 · 고운 에세이형<small>본문 고운바탕 10.5pt / 행간 20pt / 한 면 20행 · 장 제목 가운데 정렬 · 인용 면 연한 색 바탕</small></p>
+<div class="row t2">
+ <div class="pg l"><div class="side">"서두르지 않아도<br>도착하는 곳이 있다는 것을<br>나는 너무 늦게 알았다."</div><div class="folio"><b>22</b>오늘은 조금 천천히</div></div>
+ <div class="pg r open"><div class="ch"><p class="no">둘째 이야기</p><h2>아침 일곱 시의<br>느린 산책</h2><i class="orn"></i></div>
+  <div class="tb"><p>회사를 그만두고 처음 맞은 월요일 아침, 알람 없이 눈을 뜬 시각은 여섯 시 사십 분이었다. 십 년 가까이 몸에 밴 습관이 하루아침에 사라질 리 없었다. 이불 속에서 한참을 뒤척이다가 결국 운동화를 꺼내 신었다. 목적지는 정하지 않았다.</p><p>골목은 생각보다 조용했다. 빵집 앞에는 갓 구운 식빵 냄새가 흘러나왔고, 세탁소 아저씨는 셔터를 반쯤 올린 채 라디오를 켜고 있었다.</p></div>
+  <div class="folio">아침 일곱 시의 느린 산책<b>23</b></div></div>
+</div>
+</body></html>
