@@ -81,6 +81,15 @@ async function ensureSchema(db) {
   try { await db.prepare('ALTER TABLE jobs ADD COLUMN canceled INTEGER NOT NULL DEFAULT 0').run(); } catch (e) { /* duplicate column */ }
   try { await db.prepare('ALTER TABLE books ADD COLUMN review_at INTEGER').run(); } catch (e) { /* duplicate column */ }
   try { await db.prepare("ALTER TABLE extras ADD COLUMN type TEXT NOT NULL DEFAULT 'extra'").run(); } catch (e) { /* duplicate column */ }
+  // 2026-12-31: 편집·디자인 작업 확인 단계(샘플·시안 확인, 결과물 승인·수정 요청). 단계가 5개에서 6개로 늘어 기존 작업 단계를 한 번 옮긴다
+  try {
+    await db.prepare('ALTER TABLE jobs ADD COLUMN wait INTEGER NOT NULL DEFAULT 0').run();
+    await db.prepare("UPDATE jobs SET step = step + 1 WHERE (svc = 'cover' AND step >= 4) OR (svc != 'cover' AND step >= 3)").run();
+  } catch (e) { /* duplicate column */ }
+  try { await db.prepare('ALTER TABLE jobs ADD COLUMN revs INTEGER NOT NULL DEFAULT 0').run(); } catch (e) { /* duplicate column */ }
+  try { await db.prepare('ALTER TABLE jobs ADD COLUMN pick TEXT').run(); } catch (e) { /* duplicate column */ }
+  try { await db.prepare('ALTER TABLE jobs ADD COLUMN approved_at TEXT').run(); } catch (e) { /* duplicate column */ }
+  try { await db.prepare('ALTER TABLE extras ADD COLUMN job_id TEXT').run(); } catch (e) { /* duplicate column */ }
   ready = true;
 }
 
@@ -1350,7 +1359,18 @@ function serviceQuote(s) {
    결제된 편집·디자인 의뢰는 품목마다 작업(job) 하나가 된다. 편집팀이 관리자 대시보드에서 단계를 바꾸고 결과물을 올리면
    신청자의 '편집 의뢰 내역'에 단계·안내·파일이 그대로 보이고, 단계가 바뀌면 메일로 알린다.
    파일은 첨부 파일과 같은 uploads 표·R2를 쓰고 ref를 'job:<id>:m'(신청자) 또는 'job:<id>:s'(편집팀)로 둔다 */
-const JOB_STEPS = ['결제 완료', '원고 확인', '작업 진행 중', '결과물 확인', '완료'];
+/* 작업 단계 (2026-12-31): 서비스마다 저자 확인 단계가 다르다.
+   편집기획: 샘플(원고 약 4천 자) 확인 → 윤문 → 결과물 확인(무료 수정 1회, 넘으면 별도 견적)
+   내지 디자인: 시안 1개 확인 → 조판 → 결과물 확인(무료 수정 2회, 넘으면 회당 2만 원 결제)
+   표지 디자인: 시안 2개 중 선택 → 결과물 확인(수정은 시안 2개 범위 안에서 2회, 넘으면 별도 견적)
+   check 단계와 5단계(결과물 확인)는 편집팀이 그 단계로 바꾸면 저자 확인 대기(wait=1)가 된다 */
+const JOB_FLOW = {
+  edit: { steps: ['결제 완료', '원고 확인', '샘플 확인', '윤문 진행 중', '결과물 확인', '완료'], check: 3, what: '샘플', free: 1, fee: 0 },
+  layout: { steps: ['결제 완료', '원고 확인', '시안 확인', '조판 진행 중', '결과물 확인', '완료'], check: 3, what: '시안', free: 2, fee: 20000 },
+  cover: { steps: ['결제 완료', '자료 확인', '작업 진행 중', '시안 선택', '결과물 확인', '완료'], check: 4, what: '시안', pick: true, free: 2, fee: 0 } };
+const flowOf = svc => JOB_FLOW[svc] || JOB_FLOW.edit;
+const JOB_FINAL = 5, JOB_DONE = 6;
+const JOB_STEPS = JOB_FLOW.edit.steps;
 const JOB_ID = /^j[0-9a-f]{16}$/;
 const JOB_MFILES = 10;
 async function syncJobs(env, memberId) {
@@ -1386,7 +1406,7 @@ async function jobsOut(env, rows) {
     let f0 = []; try { f0 = JSON.parse(j.files0); } catch (e) { }
     const cx = await env.DB.prepare('SELECT status, staff_note, refund FROM cancels WHERE job_id = ? ORDER BY created_at DESC LIMIT 1').bind(j.id).first();
     let amt = 0; try { const o = await env.DB.prepare('SELECT * FROM pay_orders WHERE order_id = ?').bind(j.order_id).first(); let sp = {}; try { sp = JSON.parse(o.spec); } catch (e) { } amt = Math.min((itemTotals(o, sp).find(x => x.item === j.item) || { total: 0 }).total, o.amount - (o.canceled_amount || 0)); } catch (e) { }
-    out.push({ canceled: !!j.canceled, cancel: cx ? cx.status : '', cancelNote: cx && cx.staff_note || '', refund: cx ? cx.refund : 0, amount: amt, id: j.id, orderId: j.order_id, svc: j.svc, svcLabel: SVC[j.svc] || j.svc, title: j.title, pages: j.pages, step: j.step, stepLabel: JOB_STEPS[j.step - 1], note: j.note || '', createdAt: j.created_at, updatedAt: j.updated_at,
+    out.push({ canceled: !!j.canceled, cancel: cx ? cx.status : '', cancelNote: cx && cx.staff_note || '', refund: cx ? cx.refund : 0, amount: amt, id: j.id, orderId: j.order_id, svc: j.svc, svcLabel: SVC[j.svc] || j.svc, title: j.title, pages: j.pages, step: j.step, stepLabel: flowOf(j.svc).steps[j.step - 1], steps: flowOf(j.svc).steps, check: flowOf(j.svc).check, pickFlow: !!flowOf(j.svc).pick, wait: !!j.wait, revs: j.revs || 0, free: flowOf(j.svc).free, fee: flowOf(j.svc).fee, pick: j.pick || '', approvedAt: j.approved_at || '', note: j.note || '', createdAt: j.created_at, updatedAt: j.updated_at,
       member: j.m_name ? j.m_name + ' <' + j.m_email + '>' : undefined,
       mine: [...f0.filter((f, i) => f0.findIndex(g => g.token === f.token) === i).map(f => ({ ...f, at: j.created_at })), ...fs.filter(f => f.ref.endsWith(':m')).map(f => ({ token: f.token, name: f.name, size: f.size, at: new Date(f.created_at).toISOString() }))],
       staff: fs.filter(f => f.ref.endsWith(':s')).map(f => ({ token: f.token, name: f.name, size: f.size, at: new Date(f.created_at).toISOString() })),
@@ -1450,8 +1470,10 @@ async function jobFile(env, me, token) {
 async function adminJobs(env, me, url) {
   if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 볼 수 있습니다.');
   await syncJobs(env, null); await fillJobFiles(env);
-  const all = url.searchParams.get('all') === '1';
-  const rows = ((await env.DB.prepare('SELECT j.*, m.name AS m_name, m.email AS m_email FROM jobs j LEFT JOIN members m ON m.id = j.member_id' + (all ? '' : ' WHERE j.step < 5') + ' ORDER BY j.step ASC, j.updated_at DESC LIMIT 100').all()).results) || [];
+  const all = url.searchParams.get('all') === '1', one = /^j[0-9a-f]{16}$/.test(url.searchParams.get('id') || '') ? url.searchParams.get('id') : '';
+  // 작업 하나만(주문 목록의 [작업 처리]에서 목록 밖 작업을 열 때). 목록은 작업마다 조회가 여러 번 돌아 100건으로 제한한다
+  const rows = ((await (one ? env.DB.prepare('SELECT j.*, m.name AS m_name, m.email AS m_email FROM jobs j LEFT JOIN members m ON m.id = j.member_id WHERE j.id = ?').bind(one)
+    : env.DB.prepare('SELECT j.*, m.name AS m_name, m.email AS m_email FROM jobs j LEFT JOIN members m ON m.id = j.member_id' + (all ? '' : ' WHERE j.step < 6') + ' ORDER BY j.step ASC, j.updated_at DESC LIMIT 100')).all()).results) || [];
   return json({ steps: JOB_STEPS, jobs: await jobsOut(env, rows) });
 }
 async function adminJobAsk(req, env, me, id) {
@@ -1477,7 +1499,7 @@ async function adminMembers(env, me, url, csv) {
       (SELECT COALESCE(SUM(p.amount - p.canceled_amount), 0) FROM pay_orders p WHERE p.member_id = m.id AND ${paid}) AS paid_sum,
       (SELECT COALESCE(json_extract(p.spec, '$.phone'), json_extract(p.spec, '$.ship.tel')) FROM pay_orders p WHERE p.member_id = m.id AND COALESCE(json_extract(p.spec, '$.phone'), json_extract(p.spec, '$.ship.tel')) IS NOT NULL ORDER BY p.created_at DESC LIMIT 1) AS phone,
       (SELECT COUNT(*) FROM books b WHERE b.member_id = m.id AND b.status != 'CANCELED') AS books,
-      (SELECT COUNT(*) FROM jobs j WHERE j.member_id = m.id AND j.canceled = 0 AND j.step < 5) AS jobs,
+      (SELECT COUNT(*) FROM jobs j WHERE j.member_id = m.id AND j.canceled = 0 AND j.step < 6) AS jobs,
       (SELECT COUNT(*) FROM drafts d WHERE d.member_id = m.id) AS drafts,
       (SELECT status FROM withdrawals w WHERE w.member_id = m.id) AS wd
     FROM members m ORDER BY m.id DESC LIMIT 5000`).all()).results || [];
@@ -1529,6 +1551,75 @@ async function adminBookAsk(req, env, me, id) {
   await mailMember(env, bk.member_id, subject, lines, '/#progress', { label: '진행 상황 보기' });
   return json({ ok: true, sent: true });
 }
+/* 저자 확인 (2026-12-31): 샘플·시안 확인, 표지 시안 선택, 결과물 최종 승인·수정 요청 */
+async function jobDecide(req, env, me, id) {
+  if (!me) throw new HttpError(401, '로그인이 필요합니다.');
+  const j = await jobRow(env, me, id);
+  if (j.member_id !== me.id) throw new HttpError(404, '작업을 찾을 수 없습니다.');
+  if (j.canceled) throw new HttpError(409, '취소된 작업입니다.');
+  if (!j.wait) throw new HttpError(409, '지금은 확인할 단계가 아닙니다. 화면을 새로 고쳐 주세요.');
+  const F = flowOf(j.svc), b = await readBody(req), act = String(b.action || ''), note = clean(b.note, 1000), now = nowIso();
+  const files = await claimUploads(env, b.tokens, 'job:' + j.id + ':m');
+  const fileTxt = files.length ? ' (첨부: ' + files.map(f => f.name).join(', ') + ')' : '';
+  const log = (t) => env.DB.prepare('INSERT INTO job_log(job_id, text, by_staff, at) VALUES (?, ?, 0, ?)').bind(j.id, t, now).run();
+  const tell = (subj, lines) => mailAdmins(env, '[셀더북] ' + subj + ' · ' + j.title, [(SVC[j.svc] || j.svc) + ' · 『' + j.title + '』', ...lines, ...(files.length ? files.map(f => '첨부: ' + f.name) : []), '', SITE + '/#admin']);
+  if (j.step === F.check && !F.pick) {
+    if (act === 'ok') {
+      await env.DB.prepare('UPDATE jobs SET step = ?, wait = 0, updated_at = ? WHERE id = ?').bind(F.check + 1, now, j.id).run();
+      await log('저자가 ' + F.what + '을 확인했습니다 → ' + F.steps[F.check]);
+      await tell(F.what + ' 확인', ['저자가 ' + F.what + '을 확인했습니다. 다음 단계(' + F.steps[F.check] + ')로 넘어갔습니다.', ...(note ? ['저자 메모: ' + note] : [])]);
+      return json({ ok: true, step: F.check + 1 });
+    }
+    if (act === 'opinion') {
+      if (!note) throw new HttpError(400, '편집팀에 전할 의견을 적어 주세요.');
+      await env.DB.prepare('UPDATE jobs SET wait = 0, updated_at = ? WHERE id = ?').bind(now, j.id).run();
+      await log(F.what + ' 의견: ' + note + fileTxt);
+      await tell(F.what + ' 의견 도착', ['저자가 ' + F.what + '에 대한 의견을 보냈습니다. 반영한 뒤 작업 처리 창에서 다시 확인을 요청해 주세요.', '', '의견: ' + note]);
+      return json({ ok: true });
+    }
+  } else if (j.step === F.check && F.pick) {
+    const c = String(b.choice || '');
+    if (act !== 'pick' || !/^[AB]$/.test(c)) throw new HttpError(400, '진행할 시안을 골라 주세요.');
+    await env.DB.prepare('UPDATE jobs SET pick = ?, wait = 0, updated_at = ? WHERE id = ?').bind(c, now, j.id).run();
+    await log('시안 ' + c + '안을 골랐습니다' + (note ? ' · 수정 희망: ' + note : '') + fileTxt);
+    await tell('표지 시안 선택', ['저자가 시안 ' + c + '안을 골랐습니다.', ...(note ? ['수정 희망 사항: ' + note] : []), '반영한 결과물을 올리고 「결과물 확인」으로 바꿔 주세요.']);
+    return json({ ok: true });
+  } else if (j.step === JOB_FINAL) {
+    if (act === 'approve') {
+      await env.DB.prepare('UPDATE jobs SET step = ?, wait = 0, approved_at = ?, updated_at = ? WHERE id = ?').bind(JOB_DONE, now, now, j.id).run();
+      await log('저자가 결과물을 최종 승인했습니다');
+      await tell('결과물 최종 승인', ['저자가 결과물을 최종 승인했습니다. 작업이 완료되었습니다.', ...(note ? ['저자 메모: ' + note] : [])]);
+      return json({ ok: true, step: JOB_DONE });
+    }
+    if (act === 'revise') {
+      if (!note) throw new HttpError(400, '고칠 부분을 적어 주세요. 표시한 파일을 첨부하셔도 됩니다.');
+      const n = (j.revs || 0) + 1;
+      if (j.revs < F.free) {
+        await env.DB.prepare('UPDATE jobs SET revs = ?, wait = 0, updated_at = ? WHERE id = ?').bind(n, now, j.id).run();
+        await log('수정 요청 ' + n + '/' + F.free + '회: ' + note + fileTxt);
+        await tell('수정 요청 (' + n + '/' + F.free + '회)', ['저자가 결과물 수정을 요청했습니다. 반영한 뒤 결과물을 올리고 다시 확인을 요청해 주세요.', '', '요청 내용: ' + note]);
+        return json({ ok: true, revs: n });
+      }
+      if (F.fee) {
+        // 무료 횟수를 넘은 수정: 회당 정액을 결제하면 접수된다
+        let x = await env.DB.prepare("SELECT id FROM extras WHERE job_id = ? AND type = 'jrev' AND status = 'PENDING'").bind(j.id).first();
+        const supply = Math.round(F.fee / 1.1), vat = F.fee - supply;
+        if (x) await env.DB.prepare('UPDATE extras SET note = ? WHERE id = ?').bind(note + fileTxt, x.id).run();
+        else {
+          x = { id: 'x' + hex(crypto.getRandomValues(new Uint8Array(8))) };
+          await env.DB.prepare("INSERT INTO extras(id, src_order, item, member_id, kind, title, pages_from, pages_to, rows, supply, vat, amount, note, status, created_at, type, job_id) VALUES (?, ?, ?, ?, 'service', ?, 0, 0, ?, ?, ?, ?, ?, 'PENDING', ?, 'jrev', ?)")
+            .bind(x.id, j.order_id, j.item, j.member_id, j.title, JSON.stringify([[(SVC[j.svc] || '작업') + ' 추가 수정 1회', supply]]), supply, vat, F.fee, note + fileTxt, now, j.id).run();
+        }
+        return json({ ok: true, pay: true, id: x.id, amount: F.fee });
+      }
+      await env.DB.prepare('UPDATE jobs SET revs = ?, wait = 0, updated_at = ? WHERE id = ?').bind(n, now, j.id).run();
+      await log('추가 수정 요청(무료 ' + F.free + '회 이후, 비용 안내 필요): ' + note + fileTxt);
+      await tell('추가 수정 요청 · 비용 산정 필요', ['저자가 무료 수정 ' + F.free + '회를 넘어 추가 수정을 요청했습니다.', (j.svc === 'edit' ? '수정 범위가 전체 원고의 3분의 1을 넘으면 넘는 분량 × 쪽당 1,920원으로 산정해 ' : '비용을 산정해 ') + '주문 목록의 [요청]에서 금액 직접 입력으로 추가 결제를 보내 주세요.', '', '요청 내용: ' + note]);
+      return json({ ok: true, revs: n, quote: true });
+    }
+  }
+  throw new HttpError(400, '처리할 수 없는 요청입니다.');
+}
 async function adminJobUpdate(req, env, me, id) {
   if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 바꿀 수 있습니다.');
   const j = await jobRow(env, me, id), b = await readBody(req);
@@ -1536,18 +1627,33 @@ async function adminJobUpdate(req, env, me, id) {
   // 처음 상태로 되돌리기(심사·점검용): 편집팀이 남긴 단계 기록과 안내를 지우고 '결제 완료'로 돌린다. 메일은 보내지 않는다
   if (b.reset === true) {
     await env.DB.prepare('DELETE FROM job_log WHERE job_id = ? AND by_staff = 1').bind(j.id).run();
-    await env.DB.prepare('UPDATE jobs SET step = 1, note = NULL, updated_at = ? WHERE id = ?').bind(nowIso(), j.id).run();
+    await env.DB.prepare('UPDATE jobs SET step = 1, note = NULL, wait = 0, revs = 0, pick = NULL, approved_at = NULL, updated_at = ? WHERE id = ?').bind(nowIso(), j.id).run();
     return json({ ok: true, reset: true });
   }
+  const F = flowOf(j.svc), ST = F.steps;
   const step = Math.round(+b.step), note = clean(b.note, 300);
-  if (!(step >= 1 && step <= JOB_STEPS.length)) throw new HttpError(400, '진행 단계를 골라 주세요.');
+  if (!(step >= 1 && step <= ST.length)) throw new HttpError(400, '진행 단계를 골라 주세요.');
   const now = nowIso(), changed = step !== j.step;
-  await env.DB.prepare('UPDATE jobs SET step = ?, note = ?, updated_at = ? WHERE id = ?').bind(step, note || null, now, j.id).run();
-  if (changed) await env.DB.prepare('INSERT INTO job_log(job_id, text, by_staff, at) VALUES (?, ?, 1, ?)').bind(j.id, JOB_STEPS[step - 1] + '(으)로 변경', now).run();
+  const askStep = step === F.check || step === JOB_FINAL;           // 저자 확인을 받는 단계
+  const ask = askStep && (changed || b.reask === true);
+  const wait = ask ? 1 : (changed ? 0 : j.wait);
+  await env.DB.prepare('UPDATE jobs SET step = ?, note = ?, wait = ?, approved_at = CASE WHEN ? = ' + JOB_DONE + ' THEN COALESCE(approved_at, ?) ELSE approved_at END, updated_at = ? WHERE id = ?').bind(step, note || null, wait, step, now, now, j.id).run();
+  if (changed) await env.DB.prepare('INSERT INTO job_log(job_id, text, by_staff, at) VALUES (?, ?, 1, ?)').bind(j.id, ST[step - 1] + '(으)로 변경' + (ask ? ' · 저자 확인 요청' : ''), now).run();
+  else if (ask) await env.DB.prepare('INSERT INTO job_log(job_id, text, by_staff, at) VALUES (?, ?, 1, ?)').bind(j.id, '저자에게 다시 확인을 요청했습니다', now).run();
   else if (note !== (j.note || '')) await env.DB.prepare('INSERT INTO job_log(job_id, text, by_staff, at) VALUES (?, ?, 1, ?)').bind(j.id, '안내를 바꿨습니다', now).run();
-  if (changed && b.notify !== false) await mailMember(env, j.member_id, '[셀더북] 『' + j.title + '』 진행 단계: ' + JOB_STEPS[step - 1], [
-    (SVC[j.svc] || '작업') + ' 작업이 「' + JOB_STEPS[step - 1] + '」 단계로 넘어갔습니다.', ...(note ? ['', '편집팀 안내: ' + note] : []), '',
-    '## 진행 단계', '· ' + JOB_STEPS.map((x, i) => i + 1 === step ? '[' + x + ']' : x).join(' → '), '', '편집 의뢰 내역에서 진행 상황과 파일을 확인하실 수 있습니다.'], '/#requests', { label: '진행 상황 보기' });
+  const flowLine = ['## 진행 단계', '· ' + ST.map((x, i) => i + 1 === step ? '[' + x + ']' : x).join(' → ')];
+  if (ask && b.notify !== false) {
+    const sv = SVC[j.svc] || '작업';
+    const subj = step === JOB_FINAL ? '결과물을 확인해 주세요' : F.pick ? '표지 시안 2개 중 하나를 골라 주세요' : (j.svc === 'edit' ? '윤문 샘플을 확인해 주세요' : '내지 시안을 확인해 주세요');
+    const body = step === JOB_FINAL
+      ? [sv + ' 결과물이 올라왔습니다. 편집 의뢰 내역에서 파일을 내려받아 확인하신 뒤 [최종 승인] 또는 [수정 요청]을 눌러 주세요.', '수정 요청은 ' + F.free + '회까지 추가 비용 없이 받습니다' + (F.fee ? ', 이후에는 1회마다 ' + comma(F.fee) + '원(부가세 포함)이 듭니다.' : ', 이후의 수정은 편집팀이 비용을 산정해 안내합니다.'), '최종 승인하시면 작업이 완료되며, 이후에는 취소할 수 없습니다.']
+      : F.pick ? ['표지 시안 2개가 올라왔습니다. 편집 의뢰 내역에서 두 시안을 확인하시고 진행할 시안을 골라 주세요.', '고른 시안에 반영할 수정 사항을 함께 적어 주시면 시안 범위 안에서 반영합니다.']
+      : j.svc === 'edit' ? ['원고 일부(약 4천 자)를 먼저 윤문한 샘플이 올라왔습니다. 문체와 방향을 확인하시고 [샘플 확인, 이어서 진행]을 눌러 주세요.', '샘플을 확인하신 날부터 5~7영업일 안에 나머지 원고를 윤문합니다. 방향을 바꾸고 싶으시면 [의견 보내기]로 알려 주세요.']
+      : ['내지 시안이 올라왔습니다. 판형·서체·여백 등 본문 디자인을 확인하시고 [시안 확인, 이어서 진행]을 눌러 주세요.', '시안을 확인하시면 전체 원고를 조판합니다. 바꿀 점이 있으면 [의견 보내기]로 알려 주세요.'];
+    await mailMember(env, j.member_id, '[셀더북] 『' + j.title + '』 ' + subj, [...body, ...(note ? ['', '편집팀 안내: ' + note] : []), '', ...flowLine], '/#requests', { label: '확인하러 가기' });
+  } else if (changed && b.notify !== false) await mailMember(env, j.member_id, '[셀더북] 『' + j.title + '』 진행 단계: ' + ST[step - 1], [
+    (SVC[j.svc] || '작업') + ' 작업이 「' + ST[step - 1] + '」 단계로 넘어갔습니다.', ...(note ? ['', '편집팀 안내: ' + note] : []), '',
+    ...flowLine, '', '편집 의뢰 내역에서 진행 상황과 파일을 확인하실 수 있습니다.'], '/#requests', { label: '진행 상황 보기' });
   return json({ ok: true });
 }
 // 편집팀 확인용: 회원에게 가는 안내 메일을 경우마다 한 통씩 관리자 본인에게 보낸다(실제 회원에게는 가지 않음)
@@ -1568,7 +1674,7 @@ async function adminMailSamples(env, me, b) {
   await mailPaid(E, { ...base, kind: 'extra', status: 'DONE', order_id: 'STB20261230-sample000005', order_name: '셀더북 추가 결제 · 바다의 시간 (220→288쪽)', supply: 92000, vat: 9200, amount: 101200 }, { title: '바다의 시간', from: 220, to: 288, src_kind: 'publish' });
   const jt = '병원의 온도', sv = '휴먼터치 편집기획';
   await mailMember(E, id, '[셀더북] 『' + jt + '』 원고 파일을 보내 주세요', [sv + ' 의뢰가 접수되었지만 작업에 필요한 원고 파일이 아직 도착하지 않았습니다.', '', '편집팀 안내: 전자책 PDF가 아니라 워드나 한글 원고 원본이 필요합니다.', '', '로그인한 뒤 편집 의뢰 내역에서 [파일 추가로 보내기]로 원고를 올려 주세요. 파일이 확인되면 작업을 시작하고 다시 알려 드립니다.', '파일은 하나에 95MB까지, 여러 개라면 ZIP으로 묶어 보내셔도 됩니다.'], '/#requests', { label: '원고 보내기' });
-  await mailMember(E, id, '[셀더북] 『' + jt + '』 진행 단계: ' + JOB_STEPS[2], [sv + ' 작업이 「' + JOB_STEPS[2] + '」 단계로 넘어갔습니다.', '', '편집팀 안내: 예상 완료 1월 9일 전후', '', '## 진행 단계', '· ' + JOB_STEPS.map((x, i) => i === 2 ? '[' + x + ']' : x).join(' → '), '', '편집 의뢰 내역에서 진행 상황과 파일을 확인하실 수 있습니다.'], '/#requests', { label: '진행 상황 보기' });
+  await mailMember(E, id, '[셀더북] 『' + jt + '』 진행 단계: ' + JOB_STEPS[3], [sv + ' 작업이 「' + JOB_STEPS[3] + '」 단계로 넘어갔습니다.', '', '편집팀 안내: 예상 완료 1월 9일 전후', '', '## 진행 단계', '· ' + JOB_STEPS.map((x, i) => i === 3 ? '[' + x + ']' : x).join(' → '), '', '편집 의뢰 내역에서 진행 상황과 파일을 확인하실 수 있습니다.'], '/#requests', { label: '진행 상황 보기' });
   await mailMember(E, id, '[셀더북] 『' + jt + '』 편집팀이 파일을 보냈습니다', [sv + ' 작업과 관련해 편집팀이 파일을 보냈습니다.', '', '· 병원의온도_편집기획안.pdf', '', '편집 의뢰 내역에서 파일을 내려받아 확인해 주세요.'], '/#requests', { label: '파일 확인하기' });
   await mailMember(E, id, '[셀더북] 『바다의 시간』 기본 검토를 시작했습니다', ['결제와 원고 확인을 마치고 에디터가 기본 검토를 시작했습니다.', '', '## 진행 단계', '· 결제 → [기본 검토] → 파일 컨펌 → 인쇄 → 판매 시작', '', '표지·본문 컨펌 파일이 준비되면 다시 알려 드립니다.'], '/#progress', { label: '진행 상황 보기' });
   await mailMember(E, id, '[셀더북] 『바다의 시간』 표지 1차 컨펌 요청', ['『바다의 시간』의 표지 1차 컨펌 파일이 올라왔습니다.', '편집팀 메모: 앞표지 제목 서체를 두 가지로 준비했습니다.', '셀더북에 로그인한 뒤 출간 도서 화면에서 파일을 확인하시고 [컨펌합니다] 또는 [수정 요청]을 눌러 주세요.', '컨펌하신 뒤에는 파일, 제작 사양, 배송지를 바꿀 수 없고 주문을 취소할 수 없습니다. 표지와 본문 중 하나만 컨펌하셔도 같습니다.', '수정 요청은 ' + REVISE_FREE_ROUNDS + '차 컨펌 파일까지 무료이며, ' + (REVISE_FREE_ROUNDS + 1) + '차 컨펌 파일부터는 요청 1회마다 수정 작업비 ' + comma(REVISE_FEE) + '원(부가세 포함)이 듭니다.']);
@@ -1617,7 +1723,7 @@ async function cancelTarget(env, me, b) {
     const tot = (itemTotals(o, s).find(x => x.item === j.item) || { total: 0 }).total;
     const others = await env.DB.prepare('SELECT COUNT(*) AS n FROM jobs WHERE order_id = ? AND id != ? AND canceled = 0').bind(j.order_id, j.id).first();
     const balance = o.amount - (o.canceled_amount || 0);
-    return { type: 'job', j, o, title: (SVC[j.svc] || '작업') + ' · 『' + j.title + '』', amount: others.n ? Math.min(tot, balance) : balance, early: j.step === 1, done: j.step >= 5, canceled: !!j.canceled };
+    return { type: 'job', j, o, title: (SVC[j.svc] || '작업') + ' · 『' + j.title + '』', amount: others.n ? Math.min(tot, balance) : balance, early: j.step === 1, done: j.step >= JOB_DONE || !!j.approved_at, canceled: !!j.canceled };
   }
   const bk = await env.DB.prepare('SELECT b.*' + CF_COLS + ' FROM books b WHERE b.id = ?').bind(+b.book || 0).first();
   if (!bk || (bk.member_id !== me.id && !isAdmin(env, me.email))) throw new HttpError(404, '책을 찾을 수 없습니다.');
@@ -1821,17 +1927,28 @@ async function adminExtra(req, env, me) {
   const o = await env.DB.prepare('SELECT * FROM pay_orders WHERE order_id = ?').bind(String(b.orderId || '')).first();
   if (!o || (o.status !== 'DONE' && o.status !== 'PARTIAL_CANCELED')) throw new HttpError(404, '결제 완료된 주문을 찾을 수 없습니다.');
   let s = {}; try { s = JSON.parse(o.spec); } catch (e) { }
-  const c = extraCalc(o.kind, s, item, b.pages), note = clean(b.note, 1000);
+  const note = clean(b.note, 1000);
+  let c, type = 'extra';
+  if (b.custom) {
+    // 금액 직접 입력: 사진이 많은 인쇄, 그림·표 추가 디자인, 편집기획 추가 수정 등 면수로 계산하지 않는 추가 비용
+    const label = clean(b.custom.label, 60), supply = Math.round(+b.custom.supply);
+    if (label.length < 2) throw new HttpError(400, '항목 이름을 적어 주세요.');
+    if (!(supply >= 1000 && supply <= 10000000)) throw new HttpError(400, '공급가는 1,000원부터 1,000만 원까지 넣어 주세요.');
+    const it = o.kind === 'service' && Array.isArray(s.items) ? s.items[item] : null;
+    const vat = Math.round(supply * 0.1);
+    c = { title: (it && it.title) || s.title || '', from: 0, to: 0, rows: [[label, supply]], supply, vat, amount: supply + vat };
+    type = 'custom';
+  } else c = extraCalc(o.kind, s, item, b.pages);
   if (b.dry) return json(c);
   const dup = await env.DB.prepare("SELECT id FROM extras WHERE src_order = ? AND item = ? AND status = 'PENDING'").bind(o.order_id, item).first();
   if (dup) throw new HttpError(409, '이 주문에 아직 결제되지 않은 추가 결제 요청이 있습니다. 먼저 취소한 뒤 다시 요청해 주세요.');
   const id = 'x' + hex(crypto.getRandomValues(new Uint8Array(8)));
-  await env.DB.prepare('INSERT INTO extras(id, src_order, item, member_id, kind, title, pages_from, pages_to, rows, supply, vat, amount, note, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-    .bind(id, o.order_id, item, o.member_id, o.kind, c.title, c.from, c.to, JSON.stringify(c.rows), c.supply, c.vat, c.amount, note || null, 'PENDING', nowIso()).run();
+  await env.DB.prepare('INSERT INTO extras(id, src_order, item, member_id, kind, title, pages_from, pages_to, rows, supply, vat, amount, note, status, created_at, type) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(id, o.order_id, item, o.member_id, o.kind, c.title, c.from, c.to, JSON.stringify(c.rows), c.supply, c.vat, c.amount, note || null, 'PENDING', nowIso(), type).run();
   const won = n => comma(n) + '원';
   await mailMember(env, o.member_id, '[셀더북] 추가 결제 안내 · 『' + c.title + '』', [
     '『' + c.title + '』 작업과 관련해 추가 결제를 안내해 드립니다.', '',
-    '신청 때 면수는 ' + c.from + '쪽이었으나, 편집팀이 원고를 판형에 맞춰 확인한 실제 면수는 ' + c.to + '쪽입니다.', '늘어난 면수만큼의 차액만 안내해 드립니다.', '',
+    ...(type === 'custom' ? ['편집팀이 작업 내용을 확인한 결과 아래 추가 비용이 필요합니다. 내역을 확인하시고 동의하시면 결제해 주세요.', ''] : ['신청 때 면수는 ' + c.from + '쪽이었으나, 편집팀이 원고를 판형에 맞춰 확인한 실제 면수는 ' + c.to + '쪽입니다.', '늘어난 면수만큼의 차액만 안내해 드립니다.', '']),
     ...c.rows.map(x => '· ' + x[0] + ': ' + won(x[1])), '· 부가세: ' + won(c.vat), '추가 결제 금액: ' + won(c.amount) + ' (부가세 포함)',
     ...(note ? ['', '편집팀 메모: ' + note] : []), '',
     '로그인한 뒤 아래 화면의 추가 결제 안내에서 내역을 확인하고 결제해 주세요. 결제가 확인되면 작업을 이어 갑니다.',
@@ -1858,7 +1975,7 @@ async function extraOrder(env, me, s) {
   const d = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10).replace(/-/g, '');
   const orderId = 'STB' + d + '-' + hex(crypto.getRandomValues(new Uint8Array(6)));
   const repay = x.type === 'repay';
-  const orderName = (repay ? '셀더북 재결제 · ' + x.title : '셀더북 추가 결제 · ' + x.title + ' (' + x.pages_from + '→' + x.pages_to + '쪽)').slice(0, 100);
+  const orderName = (repay ? '셀더북 재결제 · ' + x.title : x.type === 'jrev' ? '셀더북 추가 수정 · ' + x.title : x.type === 'custom' ? '셀더북 추가 결제 · ' + x.title : '셀더북 추가 결제 · ' + x.title + ' (' + x.pages_from + '→' + x.pages_to + '쪽)').slice(0, 100);
   const out = extraOut(x);
   await env.DB.prepare('INSERT INTO pay_orders(order_id, member_id, kind, order_name, supply, vat, amount, spec, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
     .bind(orderId, me.id, repay ? 'repay' : 'extra', orderName, x.supply, x.vat, x.amount, JSON.stringify({ kind: repay ? 'repay' : 'extra', repay, id: x.id, src: x.src_order, src_kind: x.kind, title: x.title, from: x.pages_from, to: x.pages_to }), 'READY', nowIso()).run();
@@ -1867,6 +1984,15 @@ async function extraOrder(env, me, s) {
 }
 async function applyExtra(env, o, s) {
   const r = await env.DB.prepare("UPDATE extras SET status = 'PAID', pay_order = ?, paid_at = ? WHERE id = ? AND status = 'PENDING'").bind(o.order_id, nowIso(), s.id).run();
+  if (r.meta.changes) {
+    const x = await env.DB.prepare('SELECT * FROM extras WHERE id = ?').bind(s.id).first();
+    if (x && x.type === 'jrev' && x.job_id) {
+      const now = nowIso();
+      await env.DB.prepare('UPDATE jobs SET revs = revs + 1, wait = 0, updated_at = ? WHERE id = ?').bind(now, x.job_id).run();
+      await env.DB.prepare('INSERT INTO job_log(job_id, text, by_staff, at) VALUES (?, ?, 0, ?)').bind(x.job_id, '추가 수정 요청(결제 완료): ' + (x.note || ''), now).run();
+      await mailAdmins(env, '[셀더북] 추가 수정 요청(결제 완료) · ' + x.title, ['저자가 추가 수정 비용 ' + comma(x.amount) + '원을 결제하고 수정을 요청했습니다.', '', '요청 내용: ' + (x.note || ''), '', SITE + '/#admin']);
+    }
+  }
   if (!r.meta.changes) await mailAdmins(env, '[셀더북 확인 필요] 추가 결제 건', ['주문번호 ' + o.order_id + ' 추가 결제가 완료됐지만 요청이 이미 결제·취소된 상태입니다. 중복 결제인지 확인해 주세요.']);
 }
 function orderOut(o) {
@@ -1994,7 +2120,8 @@ async function mailPaid(env, o, s) {
   // 가상계좌: 입금 기한을 문장에 넣고, 기한이 지나면 주문이 자동으로 취소된다는 점을 알린다(2026-12-30)
   const dueTxt = va && va.due ? String(va.due).slice(0, 16).replace('T', ' ').replace(/-/g, '.') : '';
   const dueLine = after => (dueTxt ? dueTxt + '까지 입금하시면 ' : '입금 기한 안에 입금하시면 ') + after + ' 기한이 지나면 입금 계좌가 닫히고 주문은 자동으로 취소됩니다. 다시 신청하시면 새 계좌를 받으실 수 있습니다.';
-  const touchNote = '· 휴먼터치 편집기획은 원고를 받은 다음 영업일부터 약 5~7영업일이 걸립니다.';
+  const touchNote = '· 휴먼터치 편집기획은 원고 일부(약 4천 자)를 윤문한 샘플을 먼저 보내 드리며, 샘플을 확인하신 날부터 5~7영업일이 걸립니다.';
+  const flowLine = it => '· ' + (SVC[it.svc] || '편집') + ': ' + flowOf(it.svc).steps.join(' → ');
   let subject, hello, lines, link = null, label = '진행 상황 보기';
   if (o.kind === 'publish') {
     subject = wait ? '[셀더북] 『' + s.title + '』 입금 계좌를 안내해 드립니다' : '[셀더북] 『' + s.title + '』 결제가 완료되었습니다';
@@ -2010,7 +2137,7 @@ async function mailPaid(env, o, s) {
     subject = wait ? '[셀더북] 입금 계좌를 안내해 드립니다 · ' + sn : '[셀더북] 결제가 완료되었습니다 · ' + sn;
     hello = wait ? '{name}님, ' + sn + ' 의뢰의 입금 계좌를 안내해 드립니다.' : '{name}님, 결제가 완료되어 신청이 접수되었습니다.';
     lines = [...(wait ? [dueLine('결제가 끝나고 의뢰가 접수됩니다.')] : []), ...pay, '## 신청 내용', ...svcLines(its),
-      '## 향후 진행 절차', '· 결제 완료 → 원고 확인 → 작업 진행 중 → 결과물 확인 → 완료 순으로 진행합니다. 단계와 주고받는 파일은 진행 상황 화면에서 확인하실 수 있습니다.', ...(its.some(it => it.svc === 'edit') ? [touchNote] : []), ...refundSvc];
+      '## 향후 진행 절차', ...[...new Set(its.map(it => it.svc))].map(v => flowLine({ svc: v })), '· 샘플·시안과 결과물이 올라오면 메일로 알려 드립니다. 편집 의뢰 내역에서 확인하시고 진행·승인 또는 수정 요청을 눌러 주세요.', ...(its.some(it => it.svc === 'edit') ? [touchNote] : []), ...(its.some(it => it.svc === 'cover') ? ['· 표지 디자인은 시안 2개 중 하나를 고르시는 방식이며 최대 7일이 걸립니다. 희망하는 표지의 레퍼런스(참고 이미지)가 있으면 편집 의뢰 내역에서 [파일 추가로 보내기]로 올려 주세요.'] : []), ...(its.some(it => it.svc === 'layout') ? ['· 내지 디자인은 본문 시안 1개를 먼저 확인하신 뒤 조판합니다. 조판을 시작한 뒤에는 원고를 바꿀 수 없고 글자 교정만 할 수 있습니다.'] : []), ...refundSvc];
     link = '/#requests';
   } else if (o.kind === 'store') {
     subject = wait ? '[셀더북] 『' + s.title + '』 주문 입금 계좌를 안내해 드립니다' : '[셀더북] 『' + s.title + '』 주문 결제가 완료되었습니다';
@@ -2241,11 +2368,11 @@ async function adminDash(env, me, url, csv) {
   if (ids.length) {
     // D1은 한 문장에 바인딩 값을 100개까지 받으므로 주문번호를 90개씩 나눠 조회한다
     const inChunks = async sql => { const out = []; for (let k = 0; k < ids.length; k += 90) { const part = ids.slice(k, k + 90); out.push(...((await env.DB.prepare(sql(part.map(() => '?').join(','))).bind(...part).all()).results || [])); } return out; };
-    const js = await inChunks(ph => `SELECT id, order_id, item, svc, title, step, canceled, (SELECT status FROM cancels x WHERE x.job_id = jobs.id ORDER BY created_at DESC LIMIT 1) AS cx, (SELECT COUNT(*) FROM uploads u WHERE u.ref = 'job:' || jobs.id || ':m') + (CASE WHEN files0 = '[]' THEN 0 ELSE 1 END) AS mf FROM jobs WHERE order_id IN (${ph}) ORDER BY item`);
+    const js = await inChunks(ph => `SELECT id, order_id, item, svc, title, step, canceled, wait, (SELECT status FROM cancels x WHERE x.job_id = jobs.id ORDER BY created_at DESC LIMIT 1) AS cx, (SELECT COUNT(*) FROM uploads u WHERE u.ref = 'job:' || jobs.id || ':m') + (CASE WHEN files0 = '[]' THEN 0 ELSE 1 END) AS mf FROM jobs WHERE order_id IN (${ph}) ORDER BY item`);
     const bk = await inChunks(ph => `SELECT b.id, b.pay_order_id, b.status, b.locked_at, b.review_at, (SELECT status FROM cancels x WHERE x.book_id = b.id ORDER BY created_at DESC LIMIT 1) AS cx, (SELECT COUNT(*) FROM confirms c WHERE c.book_id = b.id AND c.status = 'PENDING') AS pend, (SELECT COUNT(*) FROM confirms c WHERE c.book_id = b.id) AS cnt FROM books b WHERE b.pay_order_id IN (${ph})`);
     const PST = ['결제', '기본 검토', '파일 컨펌', '인쇄', '판매 시작'];
     for (const o of orders) {
-      if (o.kind === 'service') o.jobs = js.filter(j => j.order_id === o.orderId).map(j => ({ id: j.id, svc: SVC[j.svc] || j.svc, title: j.title, step: j.step, stepLabel: JOB_STEPS[j.step - 1], hasFile: j.mf > 0, canceled: !!j.canceled, cancel: j.cx || '' }));
+      if (o.kind === 'service') o.jobs = js.filter(j => j.order_id === o.orderId).map(j => ({ id: j.id, svc: SVC[j.svc] || j.svc, title: j.title, step: j.step, stepLabel: flowOf(j.svc).steps[j.step - 1], wait: !!j.wait, hasFile: j.mf > 0, canceled: !!j.canceled, cancel: j.cx || '' }));
       if (o.kind === 'publish') { const b = bk.find(x => x.pay_order_id === o.orderId); if (b) { const st = b.status === 'ON_SALE' || b.status === 'STOPPED' ? 5 : b.locked_at ? 4 : b.pend || b.cnt ? 3 : b.review_at ? 2 : 1; o.pub = { bookId: b.id, step: st, stepLabel: st === 1 ? '접수' : PST[st - 1], canceled: b.status === 'CANCELED', cancel: b.cx || '', detail: b.status === 'STOPPED' ? '판매 중지' : b.pend ? '저자 컨펌 대기' : b.cnt && !b.locked_at ? '수정 반영 중' : '' }; } }
     }
   }
@@ -2428,6 +2555,7 @@ async function handleApi(req, env, url) {
   if (p === '/api/jobs' && method === 'GET') return myJobs(env, me);
   if (p === '/api/admin/jobs' && method === 'GET') return adminJobs(env, me, url);
   { const jm = /^\/api\/jobs\/(j[0-9a-f]{16})\/files$/.exec(p); if (jm && method === 'POST') return jobAttach(req, env, me, jm[1]); }
+  { const jd = /^\/api\/jobs\/(j[0-9a-f]{16})\/decide$/.exec(p); if (jd && method === 'POST') return jobDecide(req, env, me, jd[1]); }
   { const bm = /^\/api\/books\/(\d{1,9})\/files$/.exec(p); if (bm && method === 'POST') return bookAttach(req, env, me, +bm[1]); }
   { const jm = /^\/api\/admin\/jobs\/(j[0-9a-f]{16})$/.exec(p); if (jm && method === 'POST') return adminJobUpdate(req, env, me, jm[1]); }
   { const jm = /^\/api\/admin\/jobs\/(j[0-9a-f]{16})\/ask$/.exec(p); if (jm && method === 'POST') return adminJobAsk(req, env, me, jm[1]); }

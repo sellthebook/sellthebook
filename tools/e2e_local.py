@@ -197,6 +197,94 @@ def run():
         dd = [x for x in ad.get('/api/admin/dashboard?status=all').json()['orders'] if x['orderId'] == co['orderId']][0]
         check('주문 부분 환불 110,000원', dd['status'] == 'PARTIAL_CANCELED' and dd['canceled'] == 110000, dd)
 
+    print('\n[저자 확인 · 샘플·시안·최종 승인]')
+    def job_of(o, svc=None):
+        js = [x for x in au.get('/api/jobs').json()['jobs'] if x['orderId'] == o['orderId'] and (svc is None or x['svc'] == svc)]
+        return js[0] if js else None
+    def jget(jid):
+        return [x for x in au.get('/api/jobs').json()['jobs'] if x['id'] == jid][0]
+    dec = lambda jid, body: au.post('/api/jobs/%s/decide' % jid, body)
+    # 편집기획: 샘플 → 의견 → 다시 확인 요청 → 진행 → 결과물 → 수정 1회(무료) → 추가 수정(견적) → 승인
+    eo = au.post('/api/pay/order', {'spec': {'kind': 'service', 'svc': 'edit', 'title': '확인 흐름 편집', 'pages': 250, 'files': [au.up('e.pdf')]}}).json()
+    au.pay(eo); ej = job_of(eo)
+    check('편집 작업 단계 6개·샘플 확인 단계 3', ej and len(ej['steps']) == 6 and ej['check'] == 3 and ej['steps'][2] == '샘플 확인', ej)
+    check('확인 단계가 아니면 결정 거절', dec(ej['id'], {'action': 'ok'}).status_code == 409)
+    t0 = time.time() - 1
+    ad.post('/api/admin/jobs/' + ej['id'], {'step': 3, 'notify': True})
+    ej = jget(ej['id'])
+    check('샘플 확인 단계 → 저자 확인 대기', ej['step'] == 3 and ej['wait'] is True or ej['wait'] == 1, ej)
+    mt = last_mail_text(t0)
+    check('샘플 확인 요청 메일', '샘플' in mt and '4천' in mt, mt[-400:])
+    check('남의 작업 결정 거절', other.post('/api/jobs/%s/decide' % ej['id'], {'action': 'ok'}).status_code in (403, 404))
+    check('의견은 내용 필수', dec(ej['id'], {'action': 'opinion', 'note': ''}).status_code == 400)
+    t0 = time.time() - 1
+    r = dec(ej['id'], {'action': 'opinion', 'note': '문체를 더 담백하게', 'tokens': [au.up('표시.pdf')]})
+    check('샘플 의견 보내기', r.status_code == 200, r.text)
+    ej = jget(ej['id'])
+    check('의견 뒤 대기 해제·단계 유지', ej['step'] == 3 and not ej['wait'], ej)
+    check('의견 첨부 파일 저장', any(f['name'] == '표시.pdf' for f in ej['mine']), ej['mine'])
+    check('의견 관리자 메일', '의견' in last_mail_text(t0))
+    ad.post('/api/admin/jobs/' + ej['id'], {'step': 3, 'reask': True, 'notify': True})
+    check('다시 확인 요청 → 대기', bool(jget(ej['id'])['wait']))
+    r = dec(ej['id'], {'action': 'ok'})
+    ej = jget(ej['id'])
+    check('샘플 확인 → 윤문 진행 중', r.status_code == 200 and ej['step'] == 4 and not ej['wait'], ej)
+    ad.post('/api/admin/jobs/' + ej['id'], {'step': 5, 'notify': True})
+    check('결과물 확인 → 대기', bool(jget(ej['id'])['wait']))
+    r = dec(ej['id'], {'action': 'revise', 'note': '3장 문단 수정'})
+    ej = jget(ej['id'])
+    check('무료 수정 1회 접수', r.status_code == 200 and ej['revs'] == 1 and not ej['wait'], r.text)
+    ad.post('/api/admin/jobs/' + ej['id'], {'step': 5, 'reask': True, 'notify': True})
+    t0 = time.time() - 1
+    r = dec(ej['id'], {'action': 'revise', 'note': '전체 다시'})
+    check('편집 무료 횟수 초과 → 비용 산정 안내', r.status_code == 200 and r.json().get('quote') is True, r.text)
+    check('비용 산정 필요 관리자 메일', '비용' in last_mail_text(t0))
+    r = ad.post('/api/admin/extra', {'orderId': eo['orderId'], 'custom': {'label': '편집기획 추가 수정(초과 50쪽)', 'supply': 96000}})
+    check('관리자 금액 직접 입력 추가 결제', r.status_code == 200, r.text)
+    cx = [x for x in au.get('/api/extras').json().get('extras', []) if x.get('status') == 'PENDING' and x.get('type') == 'custom']
+    check('회원 직접 입력 추가 결제 안내(부가세 포함 105,600)', len(cx) >= 1 and cx[0]['amount'] == 105600, cx)
+    if cx:
+        xo = au.post('/api/pay/order', {'spec': {'kind': 'extra', 'id': cx[0]['id']}}).json()
+        r = au.pay(xo)
+        check('직접 입력 추가 결제 승인', r.status_code == 200 and r.json()['order']['status'] == 'DONE', r.text)
+    ad.post('/api/admin/jobs/' + ej['id'], {'step': 5, 'reask': True, 'notify': True})
+    r = dec(ej['id'], {'action': 'approve'})
+    ej = jget(ej['id'])
+    check('최종 승인 → 완료', r.status_code == 200 and ej['step'] == 6 and ej['approvedAt'], ej)
+    check('승인 뒤 취소 불가', au.post('/api/cancel', {'job': ej['id']}).status_code in (400, 409), '')
+    # 내지 디자인: 시안 확인 → 결과물 → 무료 2회 → 3회째 2만 원 결제
+    lo = au.post('/api/pay/order', {'spec': {'kind': 'service', 'svc': 'layout', 'title': '확인 흐름 내지', 'pages': 200, 'files': [au.up('l.pdf')]}}).json()
+    au.pay(lo); lj = job_of(lo)
+    ad.post('/api/admin/jobs/' + lj['id'], {'step': 3, 'notify': True})
+    check('내지 시안 확인 진행', dec(lj['id'], {'action': 'ok'}).status_code == 200 and jget(lj['id'])['step'] == 4)
+    ad.post('/api/admin/jobs/' + lj['id'], {'step': 5, 'notify': True})
+    for k in (1, 2):
+        r = dec(lj['id'], {'action': 'revise', 'note': '수정 %d' % k})
+        check('내지 무료 수정 %d회' % k, r.status_code == 200 and jget(lj['id'])['revs'] == k, r.text)
+        ad.post('/api/admin/jobs/' + lj['id'], {'step': 5, 'reask': True, 'notify': True})
+    r = dec(lj['id'], {'action': 'revise', 'note': '수정 3'})
+    check('내지 3회째 수정 → 2만 원 결제 요청', r.status_code == 200 and r.json().get('pay') is True and r.json().get('amount') == 20000, r.text)
+    if r.status_code == 200 and r.json().get('pay'):
+        xo = au.post('/api/pay/order', {'spec': {'kind': 'extra', 'id': r.json()['id']}}).json()
+        check('추가 수정 결제 금액 20,000원', xo.get('amount') == 20000, xo)
+        t0 = time.time() - 1
+        rr = au.pay(xo)
+        lj = jget(lj['id'])
+        check('추가 수정 결제 → 수정 접수(3회·대기 해제)', rr.status_code == 200 and lj['revs'] == 3 and not lj['wait'], lj)
+        check('추가 수정 결제 관리자 메일', '수정' in last_mail_text(t0))
+    # 표지 디자인: 시안 2개 중 선택 → 결과물 승인
+    vo3 = au.post('/api/pay/order', {'spec': {'kind': 'service', 'svc': 'cover', 'title': '확인 흐름 표지'}}).json()
+    au.pay(vo3); cj3 = job_of(vo3)
+    check('표지 단계(시안 선택 4단계)', cj3['steps'][3] == '시안 선택' and cj3['pickFlow'], cj3)
+    ad.post('/api/admin/jobs/' + cj3['id'], {'step': 3, 'notify': True})
+    ad.post('/api/admin/jobs/' + cj3['id'], {'step': 4, 'notify': True})
+    check('시안 고르지 않으면 거절', dec(cj3['id'], {'action': 'pick', 'choice': 'C'}).status_code == 400)
+    r = dec(cj3['id'], {'action': 'pick', 'choice': 'B', 'note': '제목 크게'})
+    cj3 = jget(cj3['id'])
+    check('표지 B안 선택', r.status_code == 200 and cj3['pick'] == 'B' and not cj3['wait'], cj3)
+    ad.post('/api/admin/jobs/' + cj3['id'], {'step': 5, 'notify': True})
+    check('표지 최종 승인', dec(cj3['id'], {'action': 'approve'}).status_code == 200 and jget(cj3['id'])['step'] == 6)
+
     print('\n[가상계좌 · 실패]')
     vo = au.post('/api/pay/order', {'spec': {'kind': 'service', 'svc': 'cover', 'title': '가상계좌 시험'}}).json()
     t0 = time.time() - 1
