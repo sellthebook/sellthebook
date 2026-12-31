@@ -20,6 +20,10 @@ print('문법 통과')
 EOF
 python3 tools/url_guard.py
 if curl -s -o /dev/null -m 3 http://localhost:8787/ && curl -s -o /dev/null -m 3 http://127.0.0.1:8799/; then
+  # 반복 시험이 요청 한도(rl)·비밀번호 재설정 한도(시간당 3회)에 걸리지 않도록 로컬 DB만 비운다
+  WR=${WRANGLER:-$( [ -x /tmp/wr/node_modules/.bin/wrangler ] && echo /tmp/wr/node_modules/.bin/wrangler || echo "npx wrangler" )}
+  CFG=$( [ -f wrangler.test.jsonc ] && echo wrangler.test.jsonc || echo wrangler.jsonc )
+  $WR d1 execute sellthebook-db --local -c $CFG --command "DELETE FROM rl; DELETE FROM resets" >/dev/null 2>&1 || true
   python3 tools/e2e_local.py
   python3 tools/e2e_pages.py
   python3 tools/e2e_ui.py
