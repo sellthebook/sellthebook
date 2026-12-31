@@ -32,6 +32,9 @@ def exists(path):
         return True
     if path.startswith(ALLOW_PREFIX) or path.rstrip('/') in ('/api', '/typeset'):
         return True
+    # 영상(/media/*.mp4)은 워커가 R2에서 부분 요청(206)과 함께 내보낸다. 원본은 public/media-src/ 에 두고 처음 요청 때 R2로 옮긴다
+    if re.fullmatch(r'/media/[a-z0-9-]{1,60}\.mp4', path) and os.path.isfile(os.path.join(PUB, 'media-src', path[len('/media/'):])):
+        return True
     f = os.path.join(PUB, path.lstrip('/'))
     if os.path.isfile(f):
         return True

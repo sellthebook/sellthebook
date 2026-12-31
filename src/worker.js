@@ -2902,6 +2902,38 @@ async function storeShell(req, env, url) {
   return new Response(r.body, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
 }
 
+// 2026-12-31 소개 영상: 정적 자산은 Range 요청을 무시해 아이폰 사파리가 영상을 틀지 못한다.
+// 원본은 public/media-src/<이름>.mp4 로 배포되고, 처음 요청 때 R2 media/<이름>.mp4 로 옮겨 둔 뒤 여기서 부분 요청(206)을 처리한다.
+// 영상을 바꿀 때는 파일 이름을 바꾼다(R2 사본은 이름이 같으면 갱신되지 않는다)
+async function mediaServe(req, env, url) {
+  const name = url.pathname.slice('/media/'.length);
+  if (!/^[a-z0-9-]{1,60}\.mp4$/.test(name) || !['GET', 'HEAD'].includes(req.method)) return null;
+  const key = 'media/' + name;
+  let head = await env.FILES.head(key);
+  if (!head) {
+    const a = await env.ASSETS.fetch(new Request(new URL('/media-src/' + name, url)));
+    if (!a.ok) return null;
+    await env.FILES.put(key, await a.arrayBuffer(), { httpMetadata: { contentType: 'video/mp4' } });
+    head = await env.FILES.head(key);
+    if (!head) return null;
+  }
+  const size = head.size;
+  let start = 0, end = size - 1, partial = false;
+  const m = /^bytes=(\d*)-(\d*)$/.exec((req.headers.get('range') || '').trim());
+  if (m && (m[1] !== '' || m[2] !== '')) {
+    if (m[1] === '') start = Math.max(0, size - Number(m[2]));
+    else { start = Number(m[1]); if (m[2] !== '') end = Math.min(Number(m[2]), size - 1); }
+    if (start > end || start >= size) return new Response(null, { status: 416, headers: { 'content-range': `bytes */${size}` } });
+    partial = true;
+  }
+  const h = { 'content-type': 'video/mp4', 'accept-ranges': 'bytes', 'cache-control': 'public, max-age=86400', etag: head.httpEtag, 'content-length': String(end - start + 1) };
+  if (partial) h['content-range'] = `bytes ${start}-${end}/${size}`;
+  if (req.method === 'HEAD') return new Response(null, { status: partial ? 206 : 200, headers: h });
+  const obj = await env.FILES.get(key, partial ? { range: { offset: start, length: end - start + 1 } } : undefined);
+  if (!obj) return null;
+  return new Response(obj.body, { status: partial ? 206 : 200, headers: h });
+}
+
 export default {
   async fetch(req, env, ctx) {
     if (ctx) REQ_CTX.set(req, ctx);
@@ -2912,6 +2944,7 @@ export default {
     // 공개 서점 sellthebook.net/@주소 는 같은 화면(index.html)을 내보내고 화면에서 서점을 그린다.
     // 검색엔진이 서점마다 다른 페이지로 보도록 제목·설명·대표 주소를 서버에서 바꿔 넣고, 없는 서점은 404·noindex
     if (/^\/(?:@|%40)[a-z0-9-]{3,30}\/?$/i.test(url.pathname)) return withSec(await storeShell(req, env, url));
+    if (url.pathname.startsWith('/media/')) { const m = await mediaServe(req, env, url); if (m) return withSec(m); }
     if (!url.pathname.startsWith('/api/')) {
       // 없는 주소는 404 안내 페이지(noindex)를 404 상태로 보낸다. assets의 not_found_handling은 쓰지 않는다:
       // 그 설정을 켜면 브라우저가 직접 여는 /api/·/@서점 주소까지 워커 실행 전에 404로 막힌다(2026-12-29 구글 로그인 장애)
