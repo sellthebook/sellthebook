@@ -32,6 +32,13 @@ PAGES = [
     dict(slug='faq', hash='guide', sel='#p-guide', name='자주 묻는 질문',
          title='자주 묻는 질문 — POD 출판 비용·ISBN·인세 | 셀더북',
          desc='셀더북 POD 출판 비용, ISBN, 인세, 제작 기간, 환불까지 자주 묻는 질문을 모았습니다.'),
+    # 구글·카카오 등 로그인 동의 화면 심사에는 # 주소가 아닌 독립된 약관·방침 주소가 필요하다(2026-12-31)
+    dict(slug='terms', hash='terms', sel='#v-terms', name='이용약관',
+         title='서비스 이용약관 | 셀더북',
+         desc='셀더북(sellthebook.net) 서비스 이용약관입니다. 출판·인쇄·편집 서비스, 결제와 환불, 인세 기준을 정합니다.'),
+    dict(slug='privacy', hash='privacy', sel='#v-privacy', name='개인정보 처리방침',
+         title='개인정보 처리방침 | 셀더북',
+         desc='셀더북(sellthebook.net)이 처리하는 개인정보의 항목, 목적, 보유 기간과 이용자의 권리를 안내합니다.'),
 ]
 STATIC_MAP = {p['hash']: '/' + p['slug'] + '/' for p in PAGES}
 STATIC_MAP['help'] = '/faq/'
