@@ -2928,7 +2928,7 @@ const CANVA_DAILY = 3;   // 회원 하루 3회 (편집팀은 제한 없음)
 const CANVA_RATIO_SIZES = ['sin', '46', 'a5', 'b5', 'a4'];
 const CANVA_A_SIZES = ['a5', 'b5', 'a4'];
 const CANVA_TPL = [
-  { key: 'P1', id: 'EAHfWp7prtA', idA: 'EAHfX70c9cc', photos: ['MAHfX4oD27k', 'MAHfX5fLg9w'], name: '에세이 · 실사', genres: ['시·에세이'], per: 7, lines: 3, sub: [22, 2] },
+  { key: 'P1', id: 'EAHfWp7prtA', idA: 'EAHfX70c9cc', photos: ['MAHfX4oD27k', 'MAHfX8SzGpI'], name: '에세이 · 실사', genres: ['시·에세이'], per: 7, lines: 3, sub: [22, 2] },
   { key: 'P6', id: 'EAHfWotlMAY', idA: 'EAHfX7hPh5k', photos: ['MAHfX2MbPq0', 'MAHfXzupRuU'], name: '시집 · 세로쓰기', genres: ['시·에세이'], vertical: 10, sub: [14, 2] },
   { key: 'P2', id: 'EAHfWvjXIXw', idA: 'EAHfX5bg2P4', photos: ['MAHfX8htrOY', 'MAHfX5vVAOM'], name: '소설 · 일러스트', genres: ['소설'], per: 9, lines: 2, genreField: true },
   { key: 'P3', id: 'EAHfWmBMIDI', idA: 'EAHfX7PCiI4', photos: ['MAHfXwKCAl0', 'MAHfX-hSjuk'], name: '경제경영 · 사진', genres: ['경제·경영', 'IT·컴퓨터', '전문서·교재', '수험서'], per: 7, lines: 2, sub: [26, 1] },
