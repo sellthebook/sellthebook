@@ -2971,7 +2971,10 @@ function canvaFill(t, meta) {
 }
 function canvaPick(meta) {
   const by = k => CANVA_TPL.find(t => t.key === k);
-  const order = [...CANVA_TPL.filter(t => t.genres.includes(meta.genre)), ...CANVA_FALLBACK.map(by)];
+  // 두 번째 시안은 분야 성격이 맞는 템플릿으로(소설에 자기계발 새싹 그림이 붙지 않게)
+  const NEXT = { P1: ['P6', 'P5'], P6: ['P1', 'P5'], P2: ['P1', 'P5'], P3: ['P4', 'P5'], P4: ['P3', 'P5'], P5: ['P1', 'P3'], P7: ['P1', 'P4'], P8: ['P2', 'P1'] };
+  const own = CANVA_TPL.filter(t => t.genres.includes(meta.genre));
+  const order = [...own, ...own.flatMap(t => (NEXT[t.key] || []).map(by)), ...CANVA_FALLBACK.map(by)];
   const seen = new Set(), out = [];
   for (const t of order) {
     if (!t || seen.has(t.key)) continue;
