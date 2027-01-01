@@ -33,7 +33,10 @@ if curl -s -o /dev/null -m 3 http://localhost:8787/ && curl -s -o /dev/null -m 3
   python3 tools/e2e_pages.py
   python3 tools/e2e_ui.py
   python3 tools/e2e_jobs_ui.py
+  # 앞 시험들의 로그인이 요청 한도에 쌓이지 않도록 화면 시험 사이에 한도 기록만 비운다
+  $WR d1 execute sellthebook-db --local -c $CFG --command "DELETE FROM rl" >/dev/null 2>&1 || true
   python3 tools/e2e_canva_ui.py
+  $WR d1 execute sellthebook-db --local -c $CFG --command "DELETE FROM rl" >/dev/null 2>&1 || true
   python3 tools/e2e_menu_ui.py
 else
   echo '로컬 서버가 없어 종단 시험은 건너뜀 (wrangler dev --test-scheduled 와 tools/toss_mock.py 를 띄우면 함께 돈다)'
