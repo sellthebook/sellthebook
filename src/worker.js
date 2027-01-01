@@ -94,6 +94,8 @@ async function ensureSchema(db) {
   await db.prepare('CREATE INDEX IF NOT EXISTS sec_events_at ON sec_events(at)').run();
   await db.prepare('CREATE TABLE IF NOT EXISTS sec_alerts(kind TEXT PRIMARY KEY, at INTEGER NOT NULL)').run();
   await db.prepare('CREATE TABLE IF NOT EXISTS inq_log(id INTEGER PRIMARY KEY AUTOINCREMENT, post_id INTEGER NOT NULL, route TEXT NOT NULL, type TEXT, reason TEXT, at TEXT NOT NULL)').run();
+  // 2027-01-01: 캔바 연동 — 대표 계정 연결 토큰(갱신 토큰은 한 번 쓰면 바뀐다)·연결 대기 중인 PKCE 값
+  await db.prepare('CREATE TABLE IF NOT EXISTS canva_kv(k TEXT PRIMARY KEY, v TEXT NOT NULL, at INTEGER NOT NULL)').run();
   ready = true;
 }
 
@@ -2665,6 +2667,11 @@ async function handleApi(req, env, url) {
   if (p === '/api/pay/webhook' && method === 'POST') return payWebhook(req, env);
   if (p === '/api/pay/orders' && method === 'GET') return payList(env, me, url);
   if (p === '/api/cover/design' && method === 'POST') return coverDesign(req, env, me);
+  if (p === '/api/cover/canva' && method === 'POST') return canvaCover(req, env, me);
+  if (p === '/api/admin/canva/connect' && method === 'GET') return canvaConnect(req, env, me);
+  if (p === '/api/canva/callback' && method === 'GET') return canvaCallback(req, env, me);
+  if (p === '/api/admin/canva/status' && method === 'GET') return canvaStatus(env, me);
+  { const cm = /^\/api\/admin\/canva\/pdf\/(D[A-Za-z0-9_-]{6,20})$/.exec(p); if (cm && method === 'GET') return canvaPdf(env, me, cm[1]); }
   if (p === '/api/health/engines' && method === 'GET') return enginesHealth(env);
   if (p === '/api/confirms' && method === 'GET') return cfList(env, me, url);
   if (p === '/api/admin/confirms/upload' && method === 'POST') return cfUpload(req, env, me, url);
@@ -2731,7 +2738,7 @@ const RL_RULES = [
   ['/api/auth/login', 'ip', 20, 600e3], ['/api/auth/login', 'email', 8, 600e3],
   ['/api/auth/signup', 'ip', 10, 3600e3], ['/api/auth/forgot', 'ip', 10, 3600e3], ['/api/auth/reset', 'ip', 20, 3600e3],
   ['/api/auth/google/complete', 'ip', 20, 600e3], ['/api/auth/withdraw', 'ip', 10, 600e3], ['/api/pay/order', 'ip', 40, 3600e3], ['/api/typeset', 'ip', 60, 3600e3],
-  ['/api/typeset/cover', 'ip', 30, 3600e3], ['/api/cover/design', 'ip', 30, 3600e3], ['/api/my/drafts/doc', 'ip', 60, 3600e3],
+  ['/api/typeset/cover', 'ip', 30, 3600e3], ['/api/cover/design', 'ip', 30, 3600e3], ['/api/cover/canva', 'ip', 30, 3600e3], ['/api/my/drafts/doc', 'ip', 60, 3600e3],
   ['/api/uploads', 'ip', 100, 3600e3], ['/api/org-quote', 'ip', 10, 3600e3],
 ];
 async function rateGuard(req, env, url) {
@@ -2900,6 +2907,203 @@ async function storeShell(req, env, url) {
   rw = rw.on('body', { element(e) { e.append('<noscript><h1>' + attrEsc(o.name || slug) + '</h1><p>' + attrEsc(o.intro || '') + '</p><ul>' + books.map(b => '<li>' + attrEsc(b.title) + ' · ' + attrEsc(b.author || '') + '</li>').join('') + '</ul></noscript>', { html: true }); } });
   const r = rw.transform(base);
   return new Response(r.body, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+}
+
+/* ---------- 캔바 무료 자동표지 (2027-01-01) ----------
+   대표 캔바 계정의 브랜드 템플릿(tools/design/canva-templates.json과 같은 목록)에 제목·저자를 채워 앞표지를 만든다.
+   편집팀이 /api/admin/canva/connect 로 한 번 로그인해 두면 갱신 토큰을 canva_kv에 둔다(캔바 갱신 토큰은 한 번 쓰면 새 것으로 바뀐다).
+   캔바 자동 채우기는 글자 크기를 줄이지 못하므로 템플릿마다 한 줄 글자 수·줄 수 한도 안에서 줄을 나눠 넣고, 넘치면 다음 후보로 넘긴다.
+   그림 칸(photo)은 비워 보내면 템플릿 그림이 그대로 남는다. 판형은 152×225 비율(신국판·46판)만 있다 */
+const CANVA_DAILY = 3;   // 회원 하루 3회 (편집팀은 제한 없음)
+const CANVA_RATIO_SIZES = ['sin', '46'];
+const CANVA_TPL = [
+  { key: 'P1', id: 'EAHfWp7prtA', name: '에세이 · 실사', genres: ['시·에세이'], per: 7, lines: 3, sub: [22, 2] },
+  { key: 'P6', id: 'EAHfWotlMAY', name: '시집 · 세로쓰기', genres: ['시·에세이'], vertical: 10, sub: [14, 2] },
+  { key: 'P2', id: 'EAHfWvjXIXw', name: '소설 · 일러스트', genres: ['소설'], per: 9, lines: 2, genreField: true },
+  { key: 'P3', id: 'EAHfWmBMIDI', name: '경제경영 · 사진', genres: ['경제·경영', 'IT·컴퓨터', '전문서·교재', '수험서'], per: 7, lines: 2, sub: [26, 1] },
+  { key: 'P4', id: 'EAHfWuw6-0M', name: '자기계발 · 사진', genres: ['자기계발', '자녀교육'], per: 7, lines: 2, sub: [25, 1] },
+  { key: 'P5', id: 'EAHfWhkRaUc', name: '인문 · 고전 명조', genres: ['인문', '종교', '역사', '사회·정치', '예술', '과학'], per: 6, lines: 2, sub: [25, 1] },
+  { key: 'P7', id: 'EAHfWoTrDJw', name: '여행·실용 · 숫자', genres: ['여행', '취미·실용', '어학'], per: 9, lines: 2, sub: [28, 2], number: true },
+  { key: 'P8', id: 'EAHfWktAzr0', name: '어린이·청소년 · 일러스트', genres: ['어린이·청소년'], per: 7, lines: 2, sub: [21, 1] },
+];
+const CANVA_FALLBACK = ['P4', 'P5', 'P1', 'P3'];
+const CANVA_SCOPES = 'design:content:read design:content:write design:meta:read brandtemplate:meta:read brandtemplate:content:read folder:write';
+const CANVA_FOLDER = 'FAHfWnH5Q9g';
+// 낱말 단위로 줄을 나눈다. 한 낱말이 한 줄보다 길거나 줄 수 한도를 넘으면 null
+function canvaWrap(text, per, lines) {
+  const words = String(text || '').trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return null;
+  const out = [];
+  for (const w of words) {
+    if ([...w].length > per) return null;
+    const last = out[out.length - 1];
+    if (last != null && [...(last + ' ' + w)].length <= per) out[out.length - 1] = last + ' ' + w;
+    else out.push(w);
+  }
+  return out.length <= lines ? out.join('\n') : null;
+}
+// 세로쓰기: 한 글자씩 줄을 바꾸고 낱말 사이는 빈 줄. 글자 수+낱말 사이 빈 줄이 한도를 넘으면 null
+function canvaVertical(text, max) {
+  const words = String(text || '').trim().split(/\s+/).filter(Boolean);
+  const n = words.reduce((s, w) => s + [...w].length, 0) + Math.max(0, words.length - 1);
+  if (!words.length || n > max) return null;
+  return words.map(w => [...w].join('\n')).join('\n\n');
+}
+// 템플릿 하나에 넣을 값을 만든다. 맞지 않으면 null
+function canvaFill(t, meta) {
+  const data = {};
+  const title = t.vertical ? canvaVertical(meta.title, t.vertical) : canvaWrap(meta.title, t.per, t.lines);
+  if (!title) return null;
+  data.title = { type: 'text', text: title };
+  if (t.number) {
+    const m = /\d{1,3}/.exec(meta.title);
+    if (!m) return null;
+    data.big = { type: 'text', text: m[0] };
+  }
+  if (t.vertical) {
+    const au = canvaVertical(meta.author + (meta.genre === '시·에세이' ? ' 시집' : ''), 12) || canvaVertical(meta.author, 12);
+    if (!au) return null;
+    data.author = { type: 'text', text: au };
+  } else data.author = { type: 'text', text: t.genreField ? meta.author : meta.author + ' 지음' };
+  if (t.genreField) data.genre = { type: 'text', text: meta.genre === '소설' ? '장편소설' : (meta.genre || ' ') };
+  if (t.sub) data.subtitle = { type: 'text', text: (meta.sub && canvaWrap(meta.sub, t.sub[0], t.sub[1])) || ' ' };
+  return data;
+}
+function canvaPick(meta) {
+  const by = k => CANVA_TPL.find(t => t.key === k);
+  const order = [...CANVA_TPL.filter(t => t.genres.includes(meta.genre)), ...CANVA_FALLBACK.map(by)];
+  const seen = new Set(), out = [];
+  for (const t of order) {
+    if (!t || seen.has(t.key)) continue;
+    seen.add(t.key);
+    const data = canvaFill(t, meta);
+    if (data) out.push({ t, data });
+    if (out.length === 2) break;
+  }
+  return out;
+}
+// 모의 서버는 시험 환경(TOSS_API_MOCK)에서만 따른다
+const canvaBase = env => (env.TOSS_API_MOCK && /^http:\/\/(127\.0\.0\.1|localhost):\d+/.test(env.CANVA_API_MOCK || '')) ? env.CANVA_API_MOCK.replace(/\/$/, '') : 'https://api.canva.com/rest/v1';
+const canvaAuthUrl = env => (env.TOSS_API_MOCK && env.CANVA_API_MOCK) ? canvaBase(env) + '/authorize' : 'https://www.canva.com/api/oauth/authorize';
+const b64url = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+async function kvGet(env, k) { const r = await env.DB.prepare('SELECT v, at FROM canva_kv WHERE k = ?').bind(k).first(); return r || null; }
+async function kvSet(env, k, v) { await env.DB.prepare('INSERT INTO canva_kv(k, v, at) VALUES (?, ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, at = excluded.at').bind(k, v, Date.now()).run(); }
+function canvaReady(env) { if (!env.CANVA_CLIENT_ID || !env.CANVA_CLIENT_SECRET) throw new HttpError(503, '캔바 연동 설정이 아직 끝나지 않았습니다.'); }
+async function canvaTokenReq(env, form) {
+  const r = await fetch(canvaBase(env) + '/oauth/token', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', authorization: 'Basic ' + btoa(env.CANVA_CLIENT_ID + ':' + env.CANVA_CLIENT_SECRET) }, body: new URLSearchParams(form) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.access_token) throw Object.assign(new Error('canva token ' + r.status + ' ' + (j.error || '')), { grant: j.error === 'invalid_grant' });
+  await kvSet(env, 'access', JSON.stringify({ t: j.access_token, exp: Date.now() + (Number(j.expires_in) || 3600) * 1000 }));
+  if (j.refresh_token) await kvSet(env, 'refresh', j.refresh_token);
+  return j.access_token;
+}
+async function canvaToken(env, retry = true) {
+  canvaReady(env);
+  const a = await kvGet(env, 'access');
+  if (a) { try { const o = JSON.parse(a.v); if (o.exp > Date.now() + 60e3) return o.t; } catch (e) { /* 다시 받는다 */ } }
+  const rf = await kvGet(env, 'refresh');
+  if (!rf) throw new HttpError(503, '캔바 계정이 아직 연결되지 않았습니다.');
+  try { return await canvaTokenReq(env, { grant_type: 'refresh_token', refresh_token: rf.v }); }
+  catch (e) {
+    // 동시에 두 요청이 갱신하면 먼저 쓴 쪽이 토큰을 바꿔 둔다. 새로 저장된 값으로 한 번만 다시 시도한다
+    if (retry && e.grant) { const now = await kvGet(env, 'refresh'); if (now && now.v !== rf.v) return canvaToken(env, false); }
+    console.error('canva refresh failed', e.message);
+    throw new HttpError(503, '캔바 연결이 끊어졌습니다. 편집팀이 다시 연결해야 합니다.');
+  }
+}
+async function canvaApi(env, path, body) {
+  const tok = await canvaToken(env);
+  const r = await fetch(canvaBase(env) + path, body ? { method: 'POST', headers: { authorization: 'Bearer ' + tok, 'content-type': 'application/json' }, body: JSON.stringify(body) } : { headers: { authorization: 'Bearer ' + tok } });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error('canva ' + path + ' ' + r.status + ' ' + JSON.stringify(j).slice(0, 200));
+  return j;
+}
+async function canvaJob(env, start, poll, done) {
+  let j = await canvaApi(env, start.path, start.body);
+  for (let i = 0; i < 40; i++) {
+    const job = j.job || {};
+    if (job.status === 'success') return done(job);
+    if (job.status === 'failed') throw new Error('canva job failed ' + JSON.stringify(job.error || {}).slice(0, 200));
+    await new Promise(r => setTimeout(r, i < 5 ? 1000 : 2000));
+    j = await canvaApi(env, poll + job.id);
+  }
+  throw new Error('canva job timeout');
+}
+async function canvaAutofill(env, tplId, data, title) {
+  return canvaJob(env, { path: '/autofills', body: { brand_template_id: tplId, title, data } }, '/autofills/', job => (job.result && job.result.design || {}).id);
+}
+async function canvaExport(env, designId, format) {
+  return canvaJob(env, { path: '/exports', body: { design_id: designId, format } }, '/exports/', job => (job.urls || [])[0]);
+}
+async function canvaConnect(req, env, me) {
+  if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 연결할 수 있습니다.');
+  canvaReady(env);
+  const state = b64url(crypto.getRandomValues(new Uint8Array(24))), verifier = b64url(crypto.getRandomValues(new Uint8Array(48)));
+  const challenge = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
+  await kvSet(env, 'pkce:' + state, verifier);
+  const origin = new URL(req.url).origin;
+  const q = new URLSearchParams({ code_challenge: challenge, code_challenge_method: 's256', scope: CANVA_SCOPES, response_type: 'code', client_id: env.CANVA_CLIENT_ID, state, redirect_uri: origin + '/api/canva/callback' });
+  return Response.redirect(canvaAuthUrl(env) + '?' + q.toString(), 302);
+}
+async function canvaCallback(req, env, me) {
+  const u = new URL(req.url), state = u.searchParams.get('state') || '', code = u.searchParams.get('code') || '';
+  const back = m => Response.redirect(u.origin + '/#admin?canva=' + m, 302);
+  if (!me || !isAdmin(env, me.email)) return back('login');
+  if (!/^[A-Za-z0-9_-]{20,64}$/.test(state) || !code) return back('fail');
+  const row = await kvGet(env, 'pkce:' + state);
+  await env.DB.prepare("DELETE FROM canva_kv WHERE k LIKE 'pkce:%' AND (k = ? OR at < ?)").bind('pkce:' + state, Date.now() - 900e3).run();
+  if (!row || row.at < Date.now() - 900e3) return back('expired');
+  try { await canvaTokenReq(env, { grant_type: 'authorization_code', code, code_verifier: row.v, redirect_uri: u.origin + '/api/canva/callback' }); }
+  catch (e) { console.error('canva connect failed', e.message); return back('fail'); }
+  await kvSet(env, 'connected_by', me.email);
+  return back('ok');
+}
+async function canvaStatus(env, me) {
+  if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 볼 수 있습니다.');
+  const rf = await kvGet(env, 'refresh'), by = await kvGet(env, 'connected_by');
+  return json({ configured: !!(env.CANVA_CLIENT_ID && env.CANVA_CLIENT_SECRET), connected: !!rf, at: rf ? rf.at : null, by: by ? by.v : null, templates: CANVA_TPL.map(t => ({ key: t.key, name: t.name })) });
+}
+async function canvaCover(req, env, me) {
+  if (!me) throw new HttpError(401, '로그인한 회원만 표지 시안을 만들 수 있습니다.');
+  const admin = isAdmin(env, me.email);
+  const b = await readBody(req);
+  const meta = { title: clean(b.title, 60), sub: clean(b.sub, 60), author: clean(b.author, 30), genre: clean(b.genre, 20) };
+  if (!meta.title || !meta.author) throw new HttpError(400, '책 정보 단계에서 제목과 저자를 먼저 입력해 주세요.');
+  if (!CANVA_RATIO_SIZES.includes(b.size)) return json({ variants: [], reason: 'size' });
+  const picks = canvaPick(meta);
+  if (!picks.length) return json({ variants: [], reason: 'fit' });
+  if (!admin) {
+    const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM ai_usage WHERE member_id = ? AND kind = 'canva' AND created_at > ?").bind(me.id, Date.now() - 864e5).first();
+    if (n.n >= CANVA_DAILY) throw new HttpError(429, `표지 시안은 하루 ${CANVA_DAILY}번까지 만들 수 있습니다. 내일 다시 이용해 주세요.`);
+  }
+  const made = await Promise.all(picks.map(async ({ t, data }) => {
+    try {
+      const design = await canvaAutofill(env, t.id, data, '셀더북 ' + me.id + ' ' + meta.title.slice(0, 40));
+      if (!design) throw new Error('no design id');
+      later(req, canvaApi(env, '/folders/move', { item_id: design, to_folder_id: CANVA_FOLDER }).catch(() => {}));
+      const url = await canvaExport(env, design, { type: 'jpg', quality: 82, width: 760 });
+      const img = await fetch(url);
+      if (!img.ok) throw new Error('export fetch ' + img.status);
+      const buf = new Uint8Array(await img.arrayBuffer());
+      let s = ''; for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+      await kvSet(env, 'd:' + design, JSON.stringify({ m: me.id, t: t.key, title: meta.title }));
+      return { tpl: t.key, name: t.name, design, art: 'data:image/jpeg;base64,' + btoa(s) };
+    } catch (e) { console.error('canva cover failed', t.key, e.message); return null; }
+  }));
+  const variants = made.filter(Boolean);
+  if (!variants.length) return json({ variants: [], reason: 'error' });
+  await env.DB.prepare("INSERT INTO ai_usage(member_id, kind, created_at) VALUES (?, 'canva', ?)").bind(me.id, Date.now()).run();
+  const used = (await env.DB.prepare("SELECT COUNT(*) AS n FROM ai_usage WHERE member_id = ? AND kind = 'canva' AND created_at > ?").bind(me.id, Date.now() - 864e5).first()).n;
+  return json({ variants, left: admin ? null : Math.max(0, CANVA_DAILY - used) });
+}
+// 편집팀: 회원이 고른 캔바 표지의 인쇄용 PDF(앞표지, 152×225)
+async function canvaPdf(env, me, design) {
+  if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 받을 수 있습니다.');
+  if (!/^D[A-Za-z0-9_-]{6,20}$/.test(design) || !(await kvGet(env, 'd:' + design))) throw new HttpError(404, '표지를 찾을 수 없습니다.');
+  const url = await canvaExport(env, design, { type: 'pdf', export_quality: 'pro' });
+  const r = await fetch(url);
+  if (!r.ok) throw new HttpError(502, '캔바에서 파일을 받지 못했습니다.');
+  return new Response(r.body, { headers: { 'content-type': 'application/pdf', 'content-disposition': 'attachment; filename="canva-cover-' + design + '.pdf"', 'cache-control': 'no-store' } });
 }
 
 // 2026-12-31 소개 영상: 정적 자산은 Range 요청을 무시해 아이폰 사파리가 영상을 틀지 못한다.

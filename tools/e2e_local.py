@@ -458,6 +458,53 @@ def run():
     r = au.post('/api/auth/withdraw/cancel')
     check('탈퇴 요청 취소', r.status_code == 200, r.text)
 
+    print('\n[캔바 무료 표지]')
+    CM = 'http://127.0.0.1:8798'
+    check('회원은 캔바 연결 화면 거절', au.s.get(B + '/api/admin/canva/connect', allow_redirects=False).status_code == 403)
+    st = ad.get('/api/admin/canva/status').json()
+    check('캔바 설정 상태 조회', st.get('configured') is True and len(st.get('templates', [])) == 8, st)
+    # 편집팀 연결: 사이트 → 캔바 로그인(모의) → 사이트 콜백
+    r1 = ad.fix(ad.s.get(B + '/api/admin/canva/connect', allow_redirects=False))
+    loc = r1.headers.get('location', '')
+    check('연결 시 캔바 로그인으로 이동(PKCE)', r1.status_code == 302 and 'code_challenge_method=s256' in loc and 'brandtemplate%3Acontent%3Aread' in loc, loc[:200])
+    r2 = requests.get(loc, allow_redirects=False)
+    cb = r2.headers.get('location', '')
+    bad = cb.replace('state=', 'state=x')
+    check('위조된 state 거절', 'canva=' in ad.fix(ad.s.get(bad, allow_redirects=False)).headers.get('location', '') and 'canva=ok' not in ad.fix(ad.s.get(bad, allow_redirects=False)).headers.get('location', ''))
+    r3 = ad.fix(ad.s.get(cb, allow_redirects=False))
+    check('캔바 연결 완료', r3.status_code == 302 and r3.headers.get('location', '').endswith('canva=ok'), r3.headers.get('location'))
+    check('같은 연결 코드 재사용 거절', not ad.fix(ad.s.get(cb, allow_redirects=False)).headers.get('location', '').endswith('canva=ok'))
+    check('연결 상태 표시', ad.get('/api/admin/canva/status').json().get('connected') is True)
+    t0 = requests.get(CM + '/_state').json()['tokens']
+    r = au.post('/api/cover/canva', {'title': '오늘은 조금 천천히', 'sub': '바쁘게 사는 사람에게 건네는 느린 이야기', 'author': '김서윤', 'genre': '시·에세이', 'size': 'sin'})
+    v = r.json() if r.status_code == 200 else {}
+    check('에세이 표지 시안 2종', r.status_code == 200 and [x['tpl'] for x in v.get('variants', [])] == ['P1', 'P6'] and all(x['art'].startswith('data:image/jpeg;base64,') for x in v['variants']), r.text[:300])
+    last = requests.get(CM + '/_state').json()['last']
+    p1 = next((x for x in last if x['tpl'] == 'EAHfWp7prtA'), {})
+    p6 = next((x for x in last if x['tpl'] == 'EAHfWotlMAY'), {})
+    check('제목 줄바꿈·저자 표기', p1.get('data', {}).get('title') == '오늘은 조금\n천천히' and p1['data'].get('author') == '김서윤 지음', p1)
+    check('세로쓰기 제목·저자', p6.get('data', {}).get('title', '').startswith('오\n늘\n은\n\n조\n금') and '시\n집' in p6['data'].get('author', ''), p6)
+    check('캔바 토큰 갱신(한 번 쓴 갱신 토큰 교체)', requests.get(CM + '/_state').json()['tokens'] > t0)
+    r = au.post('/api/cover/canva', {'title': '대한민국 지방자치단체 공공조달 실무 완전 정복 가이드북', 'author': '박준규', 'genre': '경제·경영', 'size': 'sin'})
+    check('긴 제목은 맞는 템플릿이 없으면 빈 결과(자체 엔진으로)', r.status_code == 200 and r.json().get('variants') == [] and r.json().get('reason') == 'fit', r.text[:200])
+    r = au.post('/api/cover/canva', {'title': '7일간의 남해 여행', 'author': '정태현', 'genre': '여행', 'size': 'sin'})
+    lastt = requests.get(CM + '/_state').json()['last'][-2:]
+    check('여행 표지는 숫자 템플릿 우선', r.status_code == 200 and r.json()['variants'][0]['tpl'] == 'P7' and any(x['data'].get('big') == '7' for x in lastt), r.text[:200])
+    r = au.post('/api/cover/canva', {'title': '바람의 시', 'author': '홍길동', 'genre': '소설', 'size': 'a5'})
+    check('캔바 템플릿 없는 판형은 빈 결과', r.status_code == 200 and r.json().get('reason') == 'size', r.text[:200])
+    r = au.post('/api/cover/canva', {'title': 'FAILTPL 시험', 'author': '홍길동', 'genre': '소설', 'size': 'sin'})
+    check('캔바 작업 실패 시 나머지만 보여줌', r.status_code == 200 and len(r.json().get('variants', [])) <= 1, r.text[:200])
+    r = au.post('/api/cover/canva', {'title': '하루 한 장', 'author': '홍길동', 'genre': '인문', 'size': 'sin'})
+    check('인문 표지(하루 세 번째)', r.status_code == 200 and r.json()['variants'][0]['tpl'] == 'P5', r.text[:200])
+    r = au.post('/api/cover/canva', {'title': '하루 한 장', 'author': '홍길동', 'genre': '인문', 'size': 'sin'})
+    check('하루 한도 초과 안내', r.status_code == 429, r.status_code)
+    check('편집팀은 한도 없음', ad.post('/api/cover/canva', {'title': '하루 한 장', 'author': '홍길동', 'genre': '인문', 'size': 'sin'}).status_code == 200)
+    did = v['variants'][0]['design'] if v.get('variants') else 'DX'
+    check('회원은 캔바 인쇄 PDF 받기 거절', au.get('/api/admin/canva/pdf/' + did).status_code == 403)
+    rp = ad.get('/api/admin/canva/pdf/' + did)
+    check('편집팀 캔바 인쇄 PDF', rp.status_code == 200 and rp.content.startswith(b'%PDF'), rp.status_code)
+    check('모르는 디자인 PDF 거절', ad.get('/api/admin/canva/pdf/DUNKNOWN123').status_code == 404)
+
     print('\n[권한]')
     check('비로그인 내 책 거절', requests.get(B + '/api/my/books').status_code == 401)
     check('남의 작업 파일 보내기 거절', other.post('/api/jobs/%s/files' % j['id'], {'tokens': [other.up('z.pdf')]}).status_code in (403, 404))
