@@ -2679,6 +2679,8 @@ async function handleApi(req, env, url) {
   if (p === '/api/canva/callback' && method === 'GET') return canvaCallback(req, env, me);
   if (p === '/api/admin/canva/status' && method === 'GET') return canvaStatus(env, me);
   { const cm = /^\/api\/admin\/canva\/pdf\/(D[A-Za-z0-9_-]{6,20})$/.exec(p); if (cm && method === 'GET') return canvaPdf(env, me, cm[1]); }
+  { const cm = /^\/api\/admin\/canva\/jpg\/(D[A-Za-z0-9_-]{6,20})$/.exec(p); if (cm && method === 'GET') return canvaJpg(env, me, cm[1]); }
+  if (p === '/api/admin/cover/pdf' && method === 'POST') return coverSpreadPdf(req, env, me);
   if (p === '/api/health/engines' && method === 'GET') return enginesHealth(env);
   if (p === '/api/confirms' && method === 'GET') return cfList(env, me, url);
   if (p === '/api/admin/confirms/upload' && method === 'POST') return cfUpload(req, env, me, url);
@@ -2920,18 +2922,20 @@ async function storeShell(req, env, url) {
    대표 캔바 계정의 브랜드 템플릿(tools/design/canva-templates.json과 같은 목록)에 제목·저자를 채워 앞표지를 만든다.
    편집팀이 /api/admin/canva/connect 로 한 번 로그인해 두면 갱신 토큰을 canva_kv에 둔다(캔바 갱신 토큰은 한 번 쓰면 새 것으로 바뀐다).
    캔바 자동 채우기는 글자 크기를 줄이지 못하므로 템플릿마다 한 줄 글자 수·줄 수 한도 안에서 줄을 나눠 넣고, 넘치면 다음 후보로 넘긴다.
-   그림 칸(photo)은 비워 보내면 템플릿 그림이 그대로 남는다. 판형은 152×225 비율(신국판·46판)만 있다 */
+   그림 칸(photo)은 비워 보내면 템플릿 그림이 그대로 남는다. 템플릿마다 그림 후보(photos)를 두고 책마다 돌려 쓴다.
+   판형: 152×225 비율(신국판·46판)은 id, 1:1.414 비율(A5·B5·A4)은 idA 템플릿 */
 const CANVA_DAILY = 3;   // 회원 하루 3회 (편집팀은 제한 없음)
-const CANVA_RATIO_SIZES = ['sin', '46'];
+const CANVA_RATIO_SIZES = ['sin', '46', 'a5', 'b5', 'a4'];
+const CANVA_A_SIZES = ['a5', 'b5', 'a4'];
 const CANVA_TPL = [
-  { key: 'P1', id: 'EAHfWp7prtA', name: '에세이 · 실사', genres: ['시·에세이'], per: 7, lines: 3, sub: [22, 2] },
-  { key: 'P6', id: 'EAHfWotlMAY', name: '시집 · 세로쓰기', genres: ['시·에세이'], vertical: 10, sub: [14, 2] },
-  { key: 'P2', id: 'EAHfWvjXIXw', name: '소설 · 일러스트', genres: ['소설'], per: 9, lines: 2, genreField: true },
-  { key: 'P3', id: 'EAHfWmBMIDI', name: '경제경영 · 사진', genres: ['경제·경영', 'IT·컴퓨터', '전문서·교재', '수험서'], per: 7, lines: 2, sub: [26, 1] },
-  { key: 'P4', id: 'EAHfWuw6-0M', name: '자기계발 · 사진', genres: ['자기계발', '자녀교육'], per: 7, lines: 2, sub: [25, 1] },
-  { key: 'P5', id: 'EAHfWhkRaUc', name: '인문 · 고전 명조', genres: ['인문', '종교', '역사', '사회·정치', '예술', '과학'], per: 6, lines: 2, sub: [25, 1] },
-  { key: 'P7', id: 'EAHfWoTrDJw', name: '여행·실용 · 숫자', genres: ['여행', '취미·실용', '어학'], per: 9, lines: 2, sub: [28, 2], number: true },
-  { key: 'P8', id: 'EAHfWktAzr0', name: '어린이·청소년 · 일러스트', genres: ['어린이·청소년'], per: 7, lines: 2, sub: [21, 1] },
+  { key: 'P1', id: 'EAHfWp7prtA', idA: 'EAHfX70c9cc', photos: ['MAHfX4oD27k', 'MAHfX5fLg9w'], name: '에세이 · 실사', genres: ['시·에세이'], per: 7, lines: 3, sub: [22, 2] },
+  { key: 'P6', id: 'EAHfWotlMAY', idA: 'EAHfX7hPh5k', photos: ['MAHfX2MbPq0', 'MAHfXzupRuU'], name: '시집 · 세로쓰기', genres: ['시·에세이'], vertical: 10, sub: [14, 2] },
+  { key: 'P2', id: 'EAHfWvjXIXw', idA: 'EAHfX5bg2P4', photos: ['MAHfX8htrOY', 'MAHfX5vVAOM'], name: '소설 · 일러스트', genres: ['소설'], per: 9, lines: 2, genreField: true },
+  { key: 'P3', id: 'EAHfWmBMIDI', idA: 'EAHfX7PCiI4', photos: ['MAHfXwKCAl0', 'MAHfX-hSjuk'], name: '경제경영 · 사진', genres: ['경제·경영', 'IT·컴퓨터', '전문서·교재', '수험서'], per: 7, lines: 2, sub: [26, 1] },
+  { key: 'P4', id: 'EAHfWuw6-0M', idA: 'EAHfX6w0nRU', photos: ['MAHfX1Vmlp0', 'MAHfXxg2uGg'], name: '자기계발 · 사진', genres: ['자기계발', '자녀교육'], per: 7, lines: 2, sub: [25, 1] },
+  { key: 'P5', id: 'EAHfWhkRaUc', idA: 'EAHfX6v7oyc', photos: ['MAHfX0FtBFk', 'MAHfX9jji_g'], name: '인문 · 고전 명조', genres: ['인문', '종교', '역사', '사회·정치', '예술', '과학'], per: 6, lines: 2, sub: [25, 1] },
+  { key: 'P7', id: 'EAHfWoTrDJw', idA: 'EAHfX85ySf4', photos: ['MAHfXydWoCo', 'MAHfX0YIAm8'], name: '여행·실용 · 숫자', genres: ['여행', '취미·실용', '어학'], per: 9, lines: 2, sub: [28, 2], number: true },
+  { key: 'P8', id: 'EAHfWktAzr0', idA: 'EAHfX7hY1nM', photos: ['MAHfXxC-U98', 'MAHfX_mga28'], name: '어린이·청소년 · 일러스트', genres: ['어린이·청소년'], per: 7, lines: 2, sub: [21, 1] },
 ];
 const CANVA_FALLBACK = ['P1', 'P5', 'P4', 'P3'];
 const CANVA_SCOPES = 'design:content:read design:content:write design:meta:read brandtemplate:meta:read brandtemplate:content:read folder:read folder:write';
@@ -3098,9 +3102,16 @@ async function canvaCover(req, env, me) {
     const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM ai_usage WHERE member_id = ? AND kind = 'canva' AND created_at > ?").bind(me.id, Date.now() - 864e5).first();
     if (n.n >= CANVA_DAILY) throw new HttpError(429, `표지 시안은 하루 ${CANVA_DAILY}번까지 만들 수 있습니다. 내일 다시 이용해 주세요.`);
   }
+  const aSize = CANVA_A_SIZES.includes(b.size);
+  // 그림 후보 돌려쓰기: 제목·저자·seed(화면에서 '다시 만들기'마다 바뀜)로 고른다. 0번은 템플릿에 든 기본 그림
+  let h = 0; for (const c of meta.title + '|' + meta.author + '|' + String(b.seed || '').slice(0, 12)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   const made = await Promise.all(picks.map(async ({ t, data }) => {
     try {
-      const design = await canvaAutofill(env, t.id, data, '셀더북 ' + me.id + ' ' + meta.title.slice(0, 40));
+      const tplId = aSize ? t.idA : t.id, photos = t.photos || [], pi = photos.length ? (h + t.key.charCodeAt(1)) % (photos.length + 1) : 0;
+      const name = '셀더북 ' + me.id + ' ' + meta.title.slice(0, 40);
+      let design = null;
+      if (pi > 0) design = await canvaAutofill(env, tplId, { ...data, photo: { type: 'image', asset_id: photos[pi - 1] } }, name).catch(e => { console.error('canva photo autofill failed', t.key, photos[pi - 1], e.message); return null; });
+      if (!design) design = await canvaAutofill(env, tplId, data, name);
       if (!design) throw new Error('no design id');
       later(req, canvaApi(env, '/folders/move', { item_id: design, to_folder_id: CANVA_FOLDER }).catch(() => {}));
       const url = await canvaExport(env, design, { type: 'jpg', quality: 82, width: 760 });
@@ -3117,6 +3128,33 @@ async function canvaCover(req, env, me) {
   await env.DB.prepare("INSERT INTO ai_usage(member_id, kind, created_at) VALUES (?, 'canva', ?)").bind(me.id, Date.now()).run();
   const used = (await env.DB.prepare("SELECT COUNT(*) AS n FROM ai_usage WHERE member_id = ? AND kind = 'canva' AND created_at > ?").bind(me.id, Date.now() - 864e5).first()).n;
   return json({ variants, left: admin ? null : Math.max(0, CANVA_DAILY - used) });
+}
+// 편집팀: 인쇄용 펼침면을 만들 때 쓰는 캔바 앞표지 고해상도 JPG(가로 2400px, 약 390dpi)
+async function canvaJpg(env, me, design) {
+  if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 받을 수 있습니다.');
+  if (!/^D[A-Za-z0-9_-]{6,20}$/.test(design) || !(await kvGet(env, 'd:' + design))) throw new HttpError(404, '표지를 찾을 수 없습니다.');
+  const url = await canvaExport(env, design, { type: 'jpg', quality: 95, width: 2400 });
+  const r = await fetch(url);
+  if (!r.ok) throw new HttpError(502, '캔바에서 그림을 받지 못했습니다.');
+  return new Response(r.body, { headers: { 'content-type': 'image/jpeg', 'cache-control': 'no-store' } });
+}
+// 편집팀: 화면에서 만든 인쇄용 펼침면 SVG(mm 단위)를 PDF로 굽는다. 글꼴은 사이트와 같은 웹 글꼴을 불러 쓴다
+async function coverSpreadPdf(req, env, me) {
+  if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 만들 수 있습니다.');
+  const b = await readBody(req), svg = String(b.svg || ''), w = +b.w, h = +b.h;
+  const bare = svg.replace(/"data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+"/g, '""');
+  if (!/^<svg[\s>]/.test(svg) || svg.length > 12e6 || /<script|\son\w+\s*=|<foreignObject|javascript:|href="(?!#|")/i.test(bare)) throw new HttpError(400, '펼침면 파일 형식이 올바르지 않습니다.');
+  if (!(w > 50 && w < 1000 && h > 50 && h < 500)) throw new HttpError(400, '펼침면 크기가 올바르지 않습니다.');
+  const html = '<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.css"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;700;900&family=Nanum+Myeongjo:wght@700;800&family=Nanum+Pen+Script&display=block">' +
+    '<style>@page{size:' + w + 'mm ' + h + 'mm;margin:0}html,body{margin:0;padding:0}svg{display:block;width:' + w + 'mm;height:' + h + 'mm}</style></head><body>' + svg + '</body></html>';
+  const pdf = await withBrowser(env, async browser => {
+    const page = await browser.newPage();
+    await page.setContent(html, { waitUntil: 'networkidle0', timeout: 30000 });
+    await page.evaluate(() => document.fonts.ready);
+    return page.pdf({ preferCSSPageSize: true, printBackground: true });
+  });
+  const name = encodeURIComponent(clean(b.name, 60).replace(/[\\/:*?"<>|]/g, '') + '_표지_펼침면_RGB.pdf');
+  return new Response(pdf, { headers: { 'content-type': 'application/pdf', 'content-disposition': "attachment; filename*=UTF-8''" + name, 'cache-control': 'no-store' } });
 }
 // 편집팀: 회원이 고른 캔바 표지의 인쇄용 PDF(앞표지, 152×225)
 async function canvaPdf(env, me, design) {

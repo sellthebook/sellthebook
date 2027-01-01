@@ -8,7 +8,10 @@ import base64, hashlib, json, sys, urllib.parse
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8798
-TEMPLATES = {'EAHfWp7prtA', 'EAHfWotlMAY', 'EAHfWvjXIXw', 'EAHfWmBMIDI', 'EAHfWuw6-0M', 'EAHfWhkRaUc', 'EAHfWoTrDJw', 'EAHfWktAzr0'}
+TEMPLATES = {'EAHfWp7prtA', 'EAHfWotlMAY', 'EAHfWvjXIXw', 'EAHfWmBMIDI', 'EAHfWuw6-0M', 'EAHfWhkRaUc', 'EAHfWoTrDJw', 'EAHfWktAzr0',
+             # A5·B5·A4 비율(1:1.414)
+             'EAHfX70c9cc', 'EAHfX7hPh5k', 'EAHfX5bg2P4', 'EAHfX7PCiI4', 'EAHfX6w0nRU', 'EAHfX6v7oyc', 'EAHfX85ySf4', 'EAHfX7hY1nM'}
+# 그림 칸에 'MBAD'로 시작하는 자산 ID가 오거나 제목에 BADPHOTO가 있으면 그림이 든 요청을 잘못된 자산으로 거절한다
 ST = {'codes': {}, 'refresh': set(), 'access': set(), 'n': 0, 'jobs': {}, 'last': [], 'tokens': 0, 'moves': 0}
 JPG = b'\xff\xd8\xff\xe0' + b'mock-jpeg' * 8 + b'\xff\xd9'
 try:  # 화면 시험용: 실제로 그려지는 표지 크기 JPEG
@@ -105,7 +108,10 @@ class H(BaseHTTPRequestHandler):
         if u.path == '/rest/v1/autofills':
             if b.get('brand_template_id') not in TEMPLATES or 'title' not in (b.get('data') or {}):
                 return self.send(400, {'code': 'invalid_field'})
-            ST['last'].append({'tpl': b['brand_template_id'], 'data': {k: v.get('text') for k, v in b['data'].items()}})
+            ph = (b['data'].get('photo') or {})
+            if ph and (ph.get('type') != 'image' or str(ph.get('asset_id', '')).startswith('MBAD') or 'BADPHOTO' in json.dumps(b['data'], ensure_ascii=False)):
+                return self.send(400, {'code': 'invalid_field', 'message': 'asset not found'})
+            ST['last'].append({'tpl': b['brand_template_id'], 'data': {k: (v.get('text') if v.get('type') == 'text' else v.get('asset_id')) for k, v in b['data'].items()}})
             jid = nid('af')
             fail = 'FAILTPL' in json.dumps(b['data'], ensure_ascii=False)
             final = {'id': jid, 'status': 'failed', 'error': {'code': 'autofill_error'}} if fail else {'id': jid, 'status': 'success', 'result': {'type': 'create_design', 'design': {'id': nid('DMOCK')}}}

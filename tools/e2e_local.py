@@ -501,7 +501,7 @@ def run():
     r = au.post('/api/cover/canva', {'title': '7일간의 남해 여행', 'author': '정태현', 'genre': '여행', 'size': 'sin'})
     lastt = requests.get(CM + '/_state').json()['last'][-2:]
     check('여행 표지는 숫자 템플릿 우선', r.status_code == 200 and r.json()['variants'][0]['tpl'] == 'P7' and any(x['data'].get('big') == '7' for x in lastt), r.text[:200])
-    r = au.post('/api/cover/canva', {'title': '바람의 시', 'author': '홍길동', 'genre': '소설', 'size': 'a5'})
+    r = au.post('/api/cover/canva', {'title': '바람의 시', 'author': '홍길동', 'genre': '소설', 'size': 'a6'})
     check('캔바 템플릿 없는 판형은 빈 결과', r.status_code == 200 and r.json().get('reason') == 'size', r.text[:200])
     r = au.post('/api/cover/canva', {'title': 'FAILTPL 시험', 'author': '홍길동', 'genre': '소설', 'size': 'sin'})
     check('캔바 작업 실패 시 나머지만 보여줌', r.status_code == 200 and len(r.json().get('variants', [])) <= 1, r.text[:200])
@@ -519,12 +519,34 @@ def run():
         r = ad.post('/api/cover/canva', {'title': '느린 오후', 'author': '김서윤', 'genre': '시·에세이', 'size': 'sin'})
         if r.status_code != 200 or len(r.json().get('variants', [])) != 2: break
     check('동시 갱신 반복에도 시안 누락 없음', r.status_code == 200 and len(r.json().get('variants', [])) == 2, r.text[:200])
+    r = ad.post('/api/cover/canva', {'title': '바람의 시', 'author': '홍길동', 'genre': '시·에세이', 'size': 'a5'})
+    lasta = requests.get(CM + '/_state').json()['last'][-2:]
+    check('A5·B5·A4는 1:1.414 비율 템플릿', r.status_code == 200 and len(r.json().get('variants', [])) == 2 and {x['tpl'] for x in lasta} == {'EAHfX70c9cc', 'EAHfX7hPh5k'}, lasta)
+    seen = set()
+    for sd in range(8):
+        ad.post('/api/cover/canva', {'title': '7일간의 바람 여행', 'author': '홍길동', 'genre': '여행', 'size': 'sin', 'seed': str(sd)})
+        seen |= {x['data'].get('photo') for x in requests.get(CM + '/_state').json()['last'][-2:] if x['tpl'] == 'EAHfWoTrDJw'}
+    check('분야별 그림을 돌려 씀(기본 그림 + 추가 그림)', None in seen and len(seen) >= 2 and all(p is None or p.startswith('MAH') for p in seen), seen)
+    okb = 0
+    for sd in range(4):
+        r = ad.post('/api/cover/canva', {'title': '7일간의 바람 여행', 'author': 'BADPHOTO', 'genre': '여행', 'size': 'sin', 'seed': str(sd)})
+        okb += r.status_code == 200 and len(r.json().get('variants', [])) == 2
+    check('추가 그림이 거절되면 기본 그림으로 다시 만듦', okb == 4, okb)
     r = ad.post('/api/cover/canva', {'title': '나의 지난 날들', 'author': '홍길동', 'genre': '', 'size': 'sin'})
     check('분야를 고르지 않으면 실사 에세이·고전 명조', r.status_code == 200 and [x['tpl'] for x in r.json().get('variants', [])] == ['P1', 'P5'], r.text[:200])
     did = v['variants'][0]['design'] if v.get('variants') else 'DX'
     check('회원은 캔바 인쇄 PDF 받기 거절', au.get('/api/admin/canva/pdf/' + did).status_code == 403)
     rp = ad.get('/api/admin/canva/pdf/' + did)
     check('편집팀 캔바 인쇄 PDF', rp.status_code == 200 and rp.content.startswith(b'%PDF'), rp.status_code)
+    rj = ad.get('/api/admin/canva/jpg/' + did)
+    check('편집팀 고해상도 앞표지 JPG', rj.status_code == 200 and rj.headers.get('content-type') == 'image/jpeg' and rj.content[:2] == b'\xff\xd8', rj.status_code)
+    check('회원은 고해상도 앞표지 받기 거절', au.get('/api/admin/canva/jpg/' + did).status_code == 403)
+    sv = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 231" width="310mm" height="231mm"><rect width="310" height="231" fill="#eee"/><image href="data:image/jpeg;base64,/9j/onAb=" x="0" y="0" width="10" height="10"/><text>location=서울</text></svg>'
+    check('회원은 펼침면 PDF 만들기 거절', au.post('/api/admin/cover/pdf', {'svg': sv, 'w': 310, 'h': 231}).status_code == 403)
+    check('펼침면 SVG에 스크립트 거절', ad.post('/api/admin/cover/pdf', {'svg': sv.replace('<rect', '<script>alert(1)</script><rect'), 'w': 310, 'h': 231}).status_code == 400)
+    check('펼침면 SVG 외부 링크 거절', ad.post('/api/admin/cover/pdf', {'svg': sv.replace('data:image/jpeg;base64,/9j/onAb=', 'https://evil.example/x.jpg'), 'w': 310, 'h': 231}).status_code == 400)
+    r = ad.post('/api/admin/cover/pdf', {'svg': sv, 'w': 310, 'h': 231, 'name': '시험'})
+    check('정상 펼침면은 조판 엔진으로(로컬은 엔진 없음 안내)', r.status_code in (200, 503) and (r.status_code == 200 or '조판 엔진' in r.json().get('error', '')), r.text[:200])
     check('모르는 디자인 PDF 거절', ad.get('/api/admin/canva/pdf/DUNKNOWN123').status_code == 404)
 
     print('\n[권한]')

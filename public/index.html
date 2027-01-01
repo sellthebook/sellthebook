@@ -470,7 +470,7 @@ body:not(.is-member) .side .m-only,body.is-member .side .g-only,body:not(.is-adm
               <label id="cvProBox" style="display:flex;gap:10px;align-items:flex-start;margin:4px 0 6px;cursor:pointer"><input type="checkbox" id="cCvPro" style="width:22px;min-height:22px;margin-top:2px"><span><b>표지 디자인 맡기기 · 100,000원</b><br><span class="note">표지 PDF 대신 편집팀이 새로 디자인합니다.</span></span></label>
               <div id="cvFree"><div class="card aic">
                 <h3 style="margin-top:0">AI 표지 시안 A·B·C <span class="chip">무료</span></h3>
-                <p class="muted">마음에 드는 표지(벤치마크)를 한두 장 올리면 셀더북 AI가 원고와 벤치마크를 함께 분석해 앞표지 시안 3개를 만듭니다. A는 벤치마크 1, B는 벤치마크 2를 중심으로, C는 두 장점을 결합해 설계합니다. 제목·저자·카피는 실제 서체로 얹습니다. 판형이 46판이나 신국판이면 분야에 맞춘 캔바 실사·일러스트 표지 2종도 함께 만듭니다.</p>
+                <p class="muted">마음에 드는 표지(벤치마크)를 한두 장 올리면 셀더북 AI가 원고와 벤치마크를 함께 분석해 앞표지 시안 3개를 만듭니다. A는 벤치마크 1, B는 벤치마크 2를 중심으로, C는 두 장점을 결합해 설계합니다. 제목·저자·카피는 실제 서체로 얹습니다. 분야에 맞춘 캔바 실사·일러스트 표지 2종도 함께 만듭니다.</p>
                 <div class="refs">
                   <div><label class="f" for="aiRef">벤치마크 표지 1 <small class="note">선택</small></label><input type="file" id="aiRef" data-ref="0" accept="image/jpeg,image/png,image/webp"><div id="aiRefPrev0" class="airef" hidden></div></div>
                   <div><label class="f" for="aiRef2">벤치마크 표지 2 <small class="note">선택</small></label><input type="file" id="aiRef2" data-ref="1" accept="image/jpeg,image/png,image/webp"><div id="aiRefPrev1" class="airef" hidden></div></div>
@@ -1274,7 +1274,7 @@ function aiDraw(){const o=$('#aiOut');if(!o)return;
     (AIRES&&AIRES.bench&&AIRES.bench.length?'<details class="tplalt"><summary>벤치마크 분석 보기</summary><ul class="note">'+AIRES.bench.map((b,i)=>'<li>벤치마크 '+(i+1)+': '+esc(b)+'</li>').join('')+'</ul></details>':'')+
     (AIRES&&AIRES.pickReason?'<p class="note" style="margin:8px 0 0">추천: '+esc((AIRES.variants[AIRES.pick]||{}).name||'')+' — '+esc(AIRES.pickReason)+'</p>':'')+
     '<div class="aiout">'+list.map((v,i)=>{const sel=W.aiv&&W.aiv.name===v.name&&W.aiv.layout===v.layout;return '<div class="aiv'+(sel?' sel':'')+'">'+coverSVG(v,aiMeta(),aiRatio())+'<b>'+esc(v.name)+'</b><span class="note">'+esc(LNAME[v.layout]||'')+(v.reason?' · '+esc(v.reason):'')+(v.copy?'<br>카피 '+(v.copyFrom==='quote'?'(원고 인용)':'(새로 씀)')+': '+esc(v.copy):'')+'</span>'+(AIRES?'<button class="btn'+(sel?'':' p')+'" type="button" data-aipick="'+i+'">'+(sel?'선택한 시안':'이 시안 선택')+'</button>':'<span class="chip">선택한 시안</span>')+'</div>'}).join('')+'</div>'}
-const CANVA_SIZES=['sin','46'];
+const CANVA_SIZES=['sin','46','a5','b5','a4'];
 /* 캔바 시안: 완성된 앞표지 그림. 뒤표지·책등 색은 그림에서 뽑는다 */
 async function canvaVariants(j){const out=[];for(const v of (j&&j.variants)||[]){let bg='#f3efe8',ink='#1f1f1f',accent='#1f1f1f';
   try{const im=await new Promise((res,rej)=>{const x=new Image();x.onload=()=>res(x);x.onerror=rej;x.src=v.art});const pal=palOf(im);bg=pal[0];ink=cLum(bg)>.35?'#1f1f1f':'#ffffff';accent=pal.slice(1).find(c=>cCon(c,bg)>=3)||ink}catch(x){}
@@ -1299,7 +1299,7 @@ document.addEventListener('click',async e=>{const pk=e.target.closest('[data-aip
   const pCover=api('cover/design',{refs:refs.map(r=>r.url),palette:refs.flatMap(r=>r.pal).slice(0,6),title:W.title,sub:W.sub,author:W.author,genre:W.cat,size:W.size,memo:$('#aiMemo').value.trim(),excerpt:bl?docExcerpt(bl):''})
     .then(async j=>{for(const v of j.variants)if(v.art&&!/^data:image\/svg/.test(v.art)){try{v.art=(await toJpeg(v.art,720,.86)).url}catch(x){}}AIRES=j;W.aiv=null;W.tplOk=false});
   const pTs=withTs&&tsStale()?tsRun():Promise.resolve();
-  const pCanva=CANVA_SIZES.includes(W.size)?api('cover/canva',{title:W.title,sub:W.sub,author:W.author,genre:W.cat,size:W.size}).then(canvaVariants):Promise.resolve([]);
+  const pCanva=CANVA_SIZES.includes(W.size)?api('cover/canva',{title:W.title,sub:W.sub,author:W.author,genre:W.cat,size:W.size,seed:String(Date.now()%100000)}).then(canvaVariants):Promise.resolve([]);
   const [rc,rt,rk]=await Promise.allSettled([pCover,pTs,pCanva]);AIBUSY=false;btn.disabled=false;
   const kv=rk.status==='fulfilled'?rk.value:[];
   if(kv.length){if(rc.status==='fulfilled'&&AIRES){AIRES.variants=[...kv,...AIRES.variants];if(AIRES.pick!=null)AIRES.pick+=kv.length}else{AIRES={variants:kv};W.aiv=null;W.tplOk=false}}
@@ -1886,11 +1886,24 @@ document.addEventListener('click',async e=>{
 });
 /* 편집팀: 결제된 책의 조판안·표지 시안 확인과 인쇄용 내지 조판본(RGB) 내려받기 */
 document.addEventListener('click',e=>{const b=e.target.closest('[data-prop]');if(!b)return;const id=b.dataset.prop;b.disabled=true;
-  api('admin/proposal/'+id).then(p=>{b.disabled=false;const sp=p.spec||{},sz=sp.size||sizeOf('sin'),cv=p.cover,rp=p.report;
+  api('admin/proposal/'+id).then(p=>{b.disabled=false;ADMP=p;const sp=p.spec||{},sz=sp.size||sizeOf('sin'),cv=p.cover,rp=p.report;
     modal('<h2 id="mdT">'+esc(p.title||'조판안')+'</h2><p class="note" style="margin-top:0">'+esc(p.member)+' · 주문 '+esc(p.orderId||'-')+' · '+esc(sz.w+'×'+sz.h)+'mm'+(p.pages?' · '+p.pages+'쪽':'')+'</p>'+
-      (cv?'<div style="max-width:240px">'+coverSVG(cv,{title:sp.title||p.title,sub:sp.sub,author:sp.author},sz.h/sz.w)+'</div><p class="note">표지: '+esc(cv.name||('템플릿 '+'ABCDEF'[cv.tpl||0]))+' · 배경 '+esc(cv.bg)+' · 글자 '+esc(cv.ink)+' · 강조 '+esc(cv.accent)+' · '+esc(cv.font)+(cv.copy?' · 카피 「'+esc(cv.copy)+'」':'')+(cv.fonts?' · 인디자인 재현용 추천 서체: '+esc(cv.fonts):'')+(cv.art&&/^data:image\/svg/.test(cv.art)?' · <a download="cover-art.svg" href="'+cv.art+'">그림 SVG 받기</a>':'')+(cv.canva?' · <a href="/api/admin/canva/pdf/'+esc(cv.canva)+'">캔바 앞표지 인쇄용 PDF 받기</a>':'')+'</p>':'<p class="note">표지 시안 없음</p>')+
+      (cv?'<div style="max-width:240px">'+coverSVG(cv,{title:sp.title||p.title,sub:sp.sub,author:sp.author},sz.h/sz.w)+'</div><p class="note">표지: '+esc(cv.name||('템플릿 '+'ABCDEF'[cv.tpl||0]))+' · 배경 '+esc(cv.bg)+' · 글자 '+esc(cv.ink)+' · 강조 '+esc(cv.accent)+' · '+esc(cv.font)+(cv.copy?' · 카피 「'+esc(cv.copy)+'」':'')+(cv.fonts?' · 인디자인 재현용 추천 서체: '+esc(cv.fonts):'')+(cv.art&&/^data:image\/svg/.test(cv.art)?' · <a download="cover-art.svg" href="'+cv.art+'">그림 SVG 받기</a>':'')+(cv.canva?' · <a href="/api/admin/canva/pdf/'+esc(cv.canva)+'">캔바 앞표지 인쇄용 PDF 받기</a></p><p><button class="btn p" type="button" id="cvSpreadGo">인쇄용 펼침면 PDF 만들기</button> <span class="note" id="cvSpreadMsg">뒤표지·책등·앞표지(캔바) · 사방 재단 여유 3mm · '+(p.pages?p.pages+'쪽 기준 책등 '+spineOf(p.pages)+'mm':'면수가 없어 250쪽 기준 책등으로 만듭니다')+' · ISBN 바코드는 넣지 않습니다</span>':'')+'</p>':'<p class="note">표지 시안 없음</p>')+
       (rp?'<div class="tspv">'+(p.previews||[]).map(x=>'<img src="'+x.src+'" alt="'+x.n+'쪽">').join('')+'</div><ul class="note">'+rp.checks.map(c=>'<li>'+(c.ok?'통과':'실패')+' · '+esc(c.msg)+'</li>').join('')+(rp.warnings||[]).map(w=>'<li>원고 확인 · '+esc(w)+'</li>').join('')+'</ul><a class="btn p" href="/api/admin/proposal/'+esc(id)+'/pdf">내지 조판본 PDF 받기</a><p class="note">RGB 조판본입니다. 인쇄 입고 전 CMYK·K100 변환과 최종 검수 프로토콜을 거쳐 주세요. 만드는 데 20~40초 걸립니다.</p>':''))})
   .catch(x=>{b.disabled=false;const er=$('#bkErr');if(er)er.textContent=x.message})});
+/* 편집팀: 캔바 앞표지 + 뒤표지·책등으로 인쇄용 펼침면을 만든다(앞표지는 캔바에서 가로 2400px로 다시 받음) */
+let ADMP=null;
+document.addEventListener('click',async e=>{const b=e.target.closest('#cvSpreadGo');if(!b||!ADMP||!ADMP.cover||!ADMP.cover.canva)return;const m=$('#cvSpreadMsg'),p=ADMP,cv=p.cover,sp=p.spec||{},sz=sp.size||sizeOf('sin'),spine=spineOf(p.pages||250),name=sp.title||p.title||'book';
+  b.disabled=true;m.textContent='캔바에서 고해상도 앞표지를 받는 중…';
+  const save=(blob,fn)=>{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fn;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)};
+  try{const r=await fetch('/api/admin/canva/jpg/'+encodeURIComponent(cv.canva),{credentials:'same-origin'});if(!r.ok)throw new Error((await r.json().catch(()=>({}))).error||'캔바 앞표지를 받지 못했습니다.');
+    const bl=await r.blob(),art=await new Promise(res=>{const fr=new FileReader();fr.onload=()=>res(fr.result);fr.readAsDataURL(bl)});
+    const svg=spreadSVG({...cv,art},{title:name,sub:sp.sub,author:sp.author||''},sz,spine,{print:true}),TW=Math.round((6+sz.w*2+spine)*10)/10,TH=sz.h+6;
+    m.textContent='PDF로 굽는 중…(20초 안팎)';
+    const q=await fetch('/api/admin/cover/pdf',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({svg,w:TW,h:TH,name})});
+    if(q.ok){save(await q.blob(),name+'_표지_펼침면_RGB.pdf');m.textContent='만들었습니다. '+TW+'×'+TH+'mm · RGB입니다. 인쇄 입고 전 CMYK 변환을 거쳐 주세요.'}
+    else{save(new Blob([svg],{type:'image/svg+xml'}),name+'_표지_펼침면.svg');m.textContent='PDF를 굽지 못해('+((await q.json().catch(()=>({}))).error||q.status)+') 같은 내용의 SVG 파일('+TW+'×'+TH+'mm)로 받았습니다.'}
+  }catch(x){m.textContent=x.message}b.disabled=false});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-bst]');if(!b)return;b.disabled=true;
   api('admin/books/status',{id:+b.dataset.bid,status:b.dataset.bst}).then(()=>{SRV.books=null;PUB=null;renderBooks()}).catch(x=>{b.disabled=false;const er=$('#bkErr');if(er)er.textContent=x.message})});
 

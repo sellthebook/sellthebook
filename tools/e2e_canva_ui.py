@@ -66,6 +66,23 @@ with sync_playwright() as p:
         r = pg.evaluate("v=>fetch('/api/typeset/cover',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({variant:{...v,tpl:null}})}).then(r=>r.json()).then(j=>({id:j.id,err:j.error,layout:v.layout,canva:v.canva,bg:v.bg}))", aiv)
         check('고른 캔바 시안이 조판안에 저장됨', r.get('id') and r.get('layout') == 'canva' and str(r.get('canva', '')).startswith('D'), r)
         check('뒤표지·책등 색을 그림에서 뽑음', r.get('bg') not in (None, '', '#f3efe8'), r)
+        if vp['width'] > 500 and r.get('id'):
+            # 편집팀 화면: 조판안 창에서 인쇄용 펼침면 만들기(로컬은 PDF 엔진이 없어 같은 내용의 SVG로 받는다)
+            actx = br.new_context(viewport=vp, accept_downloads=True); apg = actx.new_page(); aerrs = []
+            apg.on('pageerror', lambda e: aerrs.append(str(e)))
+            actx.request.post(B + '/api/auth/login', data=json.dumps({'email': 'adm@example.com', 'password': 'check1234'}), headers=H)
+            apg.goto(B + '/'); apg.wait_for_timeout(2000); apg.keyboard.press('Escape')
+            apg.evaluate("id=>{const b=document.createElement('button');b.dataset.prop=id;b.id='tprop';b.textContent='x';document.body.appendChild(b)}", r['id'])
+            apg.click('#tprop'); apg.wait_for_selector('#cvSpreadGo', timeout=10000)
+            check('편집팀 조판안 창에 펼침면 만들기 버튼', apg.is_visible('#cvSpreadGo'))
+            with apg.expect_download(timeout=30000) as dl:
+                apg.click('#cvSpreadGo')
+            path = dl.value.path(); body = open(path, 'rb').read()
+            msg = apg.inner_text('#cvSpreadMsg')
+            check('펼침면 파일 받음(앞표지 캔바 그림·mm 규격)', body[:4] in (b'<svg', b'%PDF') and (body[:4] == b'%PDF' or (b'data:image/jpeg' in body and b'mm"' in body)), (body[:80], msg))
+            check('펼침면 안내 문구', 'mm' in msg, msg)
+            check('편집팀 화면 스크립트 오류 없음', not aerrs, aerrs)
+            actx.close()
         check('화면 스크립트 오류 없음', not errs, errs)
         pg.screenshot(path='/tmp/canva_ui_%d.png' % vp['width'], full_page=False)
         ctx.close()
