@@ -32,6 +32,7 @@ if curl -s -o /dev/null -m 3 http://localhost:8787/ && curl -s -o /dev/null -m 3
   python3 tools/e2e_ui.py
   python3 tools/e2e_jobs_ui.py
   python3 tools/e2e_canva_ui.py
+  python3 tools/e2e_menu_ui.py
 else
   echo '로컬 서버가 없어 종단 시험은 건너뜀 (wrangler dev --test-scheduled 와 tools/toss_mock.py 를 띄우면 함께 돈다)'
 fi

@@ -156,7 +156,7 @@ def main():
         cards.append((live[-1]['date'], f'<li><a href="{url}"><img src="{url}cover.jpg" alt="" width="96"><div><b>{e(b["title"])}</b><span>{e(b["author"])} 지음</span><em>{len(live)}회 연재 · {dot(live[-1]["date"])}</em></div></a></li>'))
         print(f'{slug}: {len(eps)}회 가운데 {len(live)}회 공개')
     cards.sort(key=lambda c: c[0], reverse=True)
-    write('/authors/', shell('저자 연재 — OHK출판사 저자와 책 | 셀더북', '책을 낸 저자의 글을 본문에서 옮겨 연재합니다. ' + ', '.join(n for _, n in sorted(names, reverse=True)[:2]), '/authors/',
+    write('/authors/', shell('저자 연재 - OHK출판사 저자와 책 | 셀더북', '책을 낸 저자의 글을 본문에서 옮겨 연재합니다. ' + ', '.join(n for _, n in sorted(names, reverse=True)[:2]), '/authors/',
           f'<h1>저자 연재</h1><p class="lead">책을 낸 저자의 글을 본문에서 옮겨 차례로 싣습니다.</p><ul class="list">{"".join(c for _, c in cards)}</ul>',
           {'@context': 'https://schema.org', '@type': 'CollectionPage', 'name': '저자 연재', 'url': SITE + '/authors/'}, kind='website'))
     urls.insert(0, ('/authors/', max([d for _, d in urls] or [TODAY])))
