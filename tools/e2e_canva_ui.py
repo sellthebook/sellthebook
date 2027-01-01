@@ -71,6 +71,7 @@ with sync_playwright() as p:
             actx = br.new_context(viewport=vp, accept_downloads=True); apg = actx.new_page(); aerrs = []
             apg.on('pageerror', lambda e: aerrs.append(str(e)))
             actx.request.post(B + '/api/auth/login', data=json.dumps({'email': 'adm@example.com', 'password': 'check1234'}), headers=H)
+            import mfa_helper as MF; MF.pass_mfa(MF.pw_post(actx.request, B, H), 'adm@example.com')
             apg.goto(B + '/'); apg.wait_for_timeout(2000); apg.keyboard.press('Escape')
             apg.evaluate("id=>{const b=document.createElement('button');b.dataset.prop=id;b.id='tprop';b.textContent='x';document.body.appendChild(b)}", r['id'])
             apg.click('#tprop'); apg.wait_for_selector('#cvSpreadGo', timeout=10000)

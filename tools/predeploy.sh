@@ -26,6 +26,8 @@ if curl -s -o /dev/null -m 3 http://localhost:8787/ && curl -s -o /dev/null -m 3
   WR=${WRANGLER:-$( [ -x /tmp/wr/node_modules/.bin/wrangler ] && echo /tmp/wr/node_modules/.bin/wrangler || echo "npx wrangler" )}
   CFG=$( [ -f wrangler.test.jsonc ] && echo wrangler.test.jsonc || echo wrangler.jsonc )
   $WR d1 execute sellthebook-db --local -c $CFG --command "DELETE FROM rl; DELETE FROM resets; DELETE FROM sec_alerts" >/dev/null 2>&1 || true
+  # 관리자 2단계 인증: 매 시험마다 새로 등록(시험용 비밀 키 파일도 지움)
+  $WR d1 execute sellthebook-db --local -c $CFG --command "DELETE FROM admin_mfa" >/dev/null 2>&1 || true; rm -f /tmp/stb_mfa.json
   $WR d1 execute sellthebook-db --local -c $CFG --command "DELETE FROM ai_usage WHERE kind = 'canva'; DELETE FROM canva_kv" >/dev/null 2>&1 || true
   python3 tools/e2e_local.py
   python3 tools/e2e_pages.py

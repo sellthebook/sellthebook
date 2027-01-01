@@ -20,6 +20,8 @@ with sync_playwright() as p:
             if cred:
                 r = ctx.request.post(B + '/api/auth/login', data=json.dumps({'email': cred[0], 'password': cred[1]}), headers=H)
                 assert r.ok, r.text()
+                if cred[0] == 'adm@example.com':
+                    import mfa_helper as MF; MF.pass_mfa(MF.pw_post(ctx.request, B, H), cred[0])
             errs, fails = [], []
             pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
             pg.on('response', lambda r: fails.append('%d %s' % (r.status, r.url.replace(B, ''))) if '/api/' in r.url and r.status >= 500 else None)

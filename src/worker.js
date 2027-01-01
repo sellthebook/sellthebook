@@ -1,6 +1,8 @@
 import { designSpec, genArt, designWithClaude } from './cover.js';
 import puppeteer from './vendor/puppeteer.js';
 import { KB } from './kb.js';
+// 편집팀 화면 코드(관리자 2단계 인증을 마친 사람에게만 /api/admin/ui.js로 내려준다. 공개 index.html에는 없음)
+import ADMIN_UI from './admin_ui.js.txt';
 // 셀더북 서버 — 회원·게시판·문의 API (Cloudflare Workers + D1)
 // /api/* 요청은 이 코드가 처리하고, 나머지는 public/ 정적 파일을 그대로 보낸다.
 
@@ -77,6 +79,9 @@ async function ensureSchema(db) {
   // 2026-12-28: 회원 탈퇴 — 구글 재인증 시각, 탈퇴 처리 시각
   try { await db.prepare('ALTER TABLE sessions ADD COLUMN reauth_at INTEGER').run(); } catch (e) { /* duplicate column */ }
   try { await db.prepare('ALTER TABLE sessions ADD COLUMN ended TEXT').run(); } catch (e) { /* duplicate column */ }
+  // 2027-01-01: 관리자 2단계 인증(인증 앱). 세션마다 확인 시각, 계정마다 비밀 키·복구 코드
+  try { await db.prepare('ALTER TABLE sessions ADD COLUMN mfa_at INTEGER').run(); } catch (e) { /* duplicate column */ }
+  await db.prepare('CREATE TABLE IF NOT EXISTS admin_mfa(email TEXT PRIMARY KEY, secret TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 0, recovery TEXT, last_step INTEGER, fails INTEGER NOT NULL DEFAULT 0, fail_at INTEGER, at INTEGER NOT NULL)').run();
   try { await db.prepare('ALTER TABLE members ADD COLUMN withdrawn_at TEXT').run(); } catch (e) { /* duplicate column */ }
   try { await db.prepare('ALTER TABLE jobs ADD COLUMN canceled INTEGER NOT NULL DEFAULT 0').run(); } catch (e) { /* duplicate column */ }
   try { await db.prepare('ALTER TABLE books ADD COLUMN review_at INTEGER').run(); } catch (e) { /* duplicate column */ }
@@ -123,7 +128,9 @@ const shownName = (env, name, email) => isAdmin(env, email) ? '셀더북 편집�
 const clean = (v, max) => String(v ?? '').replace(/\r\n/g, '\n').trim().slice(0, max);
 const cookieOf = (req, k) => { const m = (req.headers.get('cookie') || '').match(new RegExp('(?:^|;\\s*)' + k + '=([^;]+)')); return m ? m[1] : null; };
 const sessionCookie = (token, maxAge) => `sid=${token}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
-const memberOut = (env, m) => m ? { name: m.name, email: m.email, admin: isAdmin(env, m.email) } : null;
+const memberOut = (env, m) => m ? { name: m.name, email: m.email, admin: isAdmin(env, m.email), ...(isAdmin(env, m.email) ? { mfa: m.mfaNeed === false ? 'ok' : m.mfaSetup ? 'setup' : 'need' } : {}) } : null;
+/* 관리자 권한 확인: 관리자 메일이면서 이 세션에서 2단계 인증을 마쳤을 때만 */
+const isAdminMe = (env, me) => !!me && isAdmin(env, me.email) && !me.mfaNeed;
 
 /* 중복 로그인 방지 (2026-12-31): 한 계정은 한 곳에서만 로그인된다. 새로 로그인하면 이전 세션에 ended='other'를 표시하고,
    이전 기기의 다음 요청에서 세션을 지우며 /api/me 가 ended 를 알려 화면이 "다른 곳에서 로그인" 안내를 띄운다 */
@@ -131,7 +138,7 @@ const SESSION_END = new WeakMap();
 async function currentMember(req, env) {
   const token = cookieOf(req, 'sid'); if (!token || !/^[a-f0-9]{64}$/.test(token)) return null;
   const th = await sha256(token), now = Date.now();
-  const row = await env.DB.prepare('SELECT m.id, m.name, m.email, s.last_seen, s.ended FROM sessions s JOIN members m ON m.id = s.member_id WHERE s.token_hash = ? AND s.expires_at > ?')
+  const row = await env.DB.prepare('SELECT m.id, m.name, m.email, s.last_seen, s.ended, s.mfa_at FROM sessions s JOIN members m ON m.id = s.member_id WHERE s.token_hash = ? AND s.expires_at > ?')
     .bind(th, now).first();
   if (!row) return null;
   if (row.ended) {
@@ -145,7 +152,18 @@ async function currentMember(req, env) {
     return null;
   }
   if (now - row.last_seen > 60e3) await env.DB.prepare('UPDATE sessions SET last_seen = ? WHERE token_hash = ?').bind(now, th).run();
-  return { id: row.id, name: row.name, email: row.email };
+  const me = { id: row.id, name: row.name, email: row.email };
+  // 관리자는 이 세션에서 2단계 인증을 마쳐야 관리자 기능을 쓴다(그 전까지는 일반 회원과 같다)
+  if (isAdmin(env, row.email)) {
+    Object.defineProperty(me, 'th', { value: th });
+    me.mfaNeed = false;
+    if (!row.mfa_at) {
+      me.mfaNeed = true;
+      const mf = await env.DB.prepare('SELECT enabled FROM admin_mfa WHERE email = ?').bind(String(row.email).toLowerCase()).first();
+      me.mfaSetup = !(mf && mf.enabled);
+    }
+  }
+  return me;
 }
 async function startSession(env, memberId, req) {
   const token = hex(crypto.getRandomValues(new Uint8Array(32)));
@@ -498,14 +516,14 @@ async function withdrawCancel(env, me) {
   return json({ ok: true });
 }
 async function adminWithdrawals(env, me) {
-  if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 볼 수 있습니다.');
+  if (!me || !isAdminMe(env, me)) throw new HttpError(403, '편집팀만 볼 수 있습니다.');
   const r = await env.DB.prepare("SELECT w.member_id, w.reason, w.requested_at, m.name, m.email FROM withdrawals w JOIN members m ON m.id = w.member_id WHERE w.status = 'WAITING' ORDER BY w.requested_at").all();
   const list = [];
   for (const x of r.results || []) list.push({ memberId: x.member_id, name: x.name, email: x.email, reason: x.reason, requestedAt: x.requested_at, blockers: await withdrawBlockers(env, x.member_id) });
   return json({ requests: list });
 }
 async function adminWithdrawDone(req, env, me) {
-  if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 처리할 수 있습니다.');
+  if (!me || !isAdminMe(env, me)) throw new HttpError(403, '편집팀만 처리할 수 있습니다.');
   const id = Math.round(+(await readBody(req)).memberId);
   const w = await env.DB.prepare("SELECT member_id FROM withdrawals WHERE member_id = ? AND status = 'WAITING'").bind(id).first();
   if (!w) throw new HttpError(404, '탈퇴 요청을 찾을 수 없습니다.');
@@ -697,7 +715,7 @@ async function resetPw(req, env) {
 }
 
 /* ---------- 게시판 ---------- */
-const canSee = (env, me, p) => !p.secret || (me && (me.id === p.member_id || isAdmin(env, me.email)));
+const canSee = (env, me, p) => !p.secret || (me && (me.id === p.member_id || isAdminMe(env, me)));
 async function listPosts(env, board, me) {
   const sub = 'SELECT id FROM posts WHERE board = ? ORDER BY id DESC LIMIT 50';
   const [posts, replies, imgs] = await env.DB.batch([
@@ -714,7 +732,7 @@ async function listPosts(env, board, me) {
     if (staff) staffAns[r.post_id] = true;
     (repOf[r.post_id] ||= []).push({ b: r.body, d: kst(r.created_at), a: shownName(env, r.name, r.email), imgs: imgOf['reply' + r.id] || [], k: staff ? 'staff' : (r.member_id === authorOf[r.post_id] ? 'author' : 'member') });
   }
-  const meAdmin = !!me && isAdmin(env, me.email);
+  const meAdmin = !!me && isAdminMe(env, me);
   return posts.results.map(p => {
     const reps = repOf[p.id] || [], pi = imgOf['post' + p.id] || [];
     const done = board === 'pubinfo' ? !!staffAns[p.id] : reps.length > 0;
@@ -730,7 +748,7 @@ async function listPosts(env, board, me) {
 }
 async function createPost(req, env, board, me) {
   if (!me) throw new HttpError(401, '로그인한 회원만 글을 쓸 수 있습니다.');
-  if (board === 'column' && !isAdmin(env, me.email)) throw new HttpError(403, '출판 노하우는 셀더북 편집팀만 쓸 수 있습니다.');
+  if (board === 'column' && !isAdminMe(env, me)) throw new HttpError(403, '출판 노하우는 셀더북 편집팀만 쓸 수 있습니다.');
   const b = await readBody(req);
   const title = clean(b.title, 80), body = clean(b.body, board === 'column' ? 20000 : 3000);
   if (!title || !body) throw new HttpError(400, '제목과 내용을 입력해 주세요.');
@@ -739,7 +757,7 @@ async function createPost(req, env, board, me) {
   const r = await env.DB.prepare('INSERT INTO posts(board, member_id, title, body, secret, created_at) VALUES (?, ?, ?, ?, ?, ?)').bind(board, me.id, title, body, secret, nowIso()).run();
   const id = r.meta.last_row_id;
   await saveImgs(env, 'post', id, imgs);
-  if (board === 'pubinfo' && !isAdmin(env, me.email)) later(req, inquiryTriage(env, { id, title, body, me, imgs: imgs.length }));
+  if (board === 'pubinfo' && !isAdminMe(env, me)) later(req, inquiryTriage(env, { id, title, body, me, imgs: imgs.length }));
   return json({ id });
 }
 async function createReply(req, env, board, postId, me) {
@@ -747,7 +765,7 @@ async function createReply(req, env, board, postId, me) {
   if (board !== 'pubinfo') throw new HttpError(403, '이 게시판에는 답변을 남길 수 없습니다.');
   const post = await env.DB.prepare('SELECT id, member_id FROM posts WHERE id = ? AND board = ?').bind(postId, board).first();
   if (!post) throw new HttpError(404, '글을 찾을 수 없습니다.');
-  if (!isAdmin(env, me.email) && post.member_id !== me.id) throw new HttpError(403, '문의 답변은 셀더북 편집팀과 질문하신 분만 남길 수 있습니다.');
+  if (!isAdminMe(env, me) && post.member_id !== me.id) throw new HttpError(403, '문의 답변은 셀더북 편집팀과 질문하신 분만 남길 수 있습니다.');
   const b = await readBody(req);
   const body = clean(b.body, 3000);
   if (!body) throw new HttpError(400, '답변 내용을 입력해 주세요.');
@@ -755,7 +773,7 @@ async function createReply(req, env, board, postId, me) {
   const r = await env.DB.prepare('INSERT INTO replies(post_id, member_id, body, created_at) VALUES (?, ?, ?, ?)').bind(postId, me.id, body, nowIso()).run();
   await saveImgs(env, 'reply', r.meta.last_row_id, imgs);
   const pt = await env.DB.prepare('SELECT title, member_id FROM posts WHERE id = ?').bind(postId).first();
-  if (isAdmin(env, me.email)) { if (pt && pt.member_id !== me.id) later(req, mailMember(env, pt.member_id, '[셀더북] 문의에 답변이 등록되었습니다 · ' + pt.title, ['남겨 주신 문의 「' + pt.title + '」에 셀더북 편집팀이 답변을 남겼습니다.', '문의하기 게시판에서 답변을 확인해 주세요.'], '/#ask', { label: '답변 보기' })); }
+  if (isAdminMe(env, me)) { if (pt && pt.member_id !== me.id) later(req, mailMember(env, pt.member_id, '[셀더북] 문의에 답변이 등록되었습니다 · ' + pt.title, ['남겨 주신 문의 「' + pt.title + '」에 셀더북 편집팀이 답변을 남겼습니다.', '문의하기 게시판에서 답변을 확인해 주세요.'], '/#ask', { label: '답변 보기' })); }
   else later(req, mailAdmins(env, '[셀더북] 문의 추가 질문 · ' + (pt ? pt.title : postId), ['질문하신 분이 문의글에 이어서 글을 남겼습니다. 편집팀 답변이 필요합니다.', '', '회원: ' + (me.name || '') + ' <' + me.email + '>', '문의: ' + (pt ? pt.title : ''), '', body, '', SITE + '/#ask']));
   return json({ id: postId });
 }
@@ -834,7 +852,7 @@ const COVER_DAILY = 2;   // 회원 하루 2회 (관리자는 제한 없음)
 const SIZES = { '46': [127, 188], a5: [148, 210], sin: [152, 225], b5: [182, 257], a4: [210, 297] };
 async function coverDesign(req, env, me) {
   if (!me) throw new HttpError(401, '로그인한 회원만 AI 표지 시안을 만들 수 있습니다.');
-  const admin = isAdmin(env, me.email);
+  const admin = isAdminMe(env, me);
   if (!admin) {
     const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM ai_usage WHERE member_id = ? AND kind = 'cover' AND created_at > ?").bind(me.id, Date.now() - 864e5).first();
     if (n.n >= COVER_DAILY) throw new HttpError(429, `AI 표지 시안은 하루 ${COVER_DAILY}번까지 만들 수 있습니다. 내일 다시 이용해 주세요.`);
@@ -883,12 +901,12 @@ function needFiles(env) { if (!env.FILES) throw new HttpError(503, '파일 저�
 async function cfBook(env, me, bookId) {
   const id = +bookId; if (!Number.isInteger(id) || id <= 0) throw new HttpError(400, '책을 찾을 수 없습니다.');
   const b = await env.DB.prepare('SELECT * FROM books WHERE id = ?').bind(id).first();
-  if (!b || (b.member_id !== me.id && !isAdmin(env, me.email))) throw new HttpError(404, '책을 찾을 수 없습니다.');
+  if (!b || (b.member_id !== me.id && !isAdminMe(env, me))) throw new HttpError(404, '책을 찾을 수 없습니다.');
   return b;
 }
 async function cfRow(env, me, id) {
   const c = await env.DB.prepare('SELECT c.*, b.title AS b_title, b.locked_at AS b_locked FROM confirms c JOIN books b ON b.id = c.book_id WHERE c.id = ?').bind(+id).first();
-  if (!c || (c.member_id !== me.id && !isAdmin(env, me.email))) throw new HttpError(404, '컨펌 파일을 찾을 수 없습니다.');
+  if (!c || (c.member_id !== me.id && !isAdminMe(env, me))) throw new HttpError(404, '컨펌 파일을 찾을 수 없습니다.');
   return c;
 }
 // 회원 메일: 글 메일(text)과 디자인 메일(html)을 함께 보낸다. '## 제목' 줄은 소제목, '· '로 시작하는 줄은 목록으로 그린다.
@@ -973,7 +991,7 @@ async function cfList(env, me, url) {
   return json({ book: { id: b.id, title: b.title, locked: !!b.locked_at, lockedAt: b.locked_at }, fee: REVISE_FEE, freeRounds: REVISE_FREE_ROUNDS, items: (r.results || []).map(cfOut) });
 }
 async function cfUpload(req, env, me, url) {
-  if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 올릴 수 있습니다.');
+  if (!me || !isAdminMe(env, me)) throw new HttpError(403, '편집팀만 올릴 수 있습니다.');
   needFiles(env);
   const b = await cfBook(env, me, url.searchParams.get('book'));
   const kind = url.searchParams.get('kind'); if (!CF_KIND[kind]) throw new HttpError(400, '표지인지 본문인지 골라 주세요.');
@@ -1074,7 +1092,7 @@ async function claimMine(env, me, list, ref, max) {
 const upLines = (files, pre = '') => (files || []).map(f => pre + '첨부: ' + f.name + ' (' + upSize(f.size) + ') ' + SITE + '/api/admin/uploads/' + f.token);
 async function adminUpload(env, me, token) {
   if (!me) throw new HttpError(401, '편집팀 계정으로 로그인한 브라우저에서 열어 주세요.');
-  if (!isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 내려받을 수 있습니다.');
+  if (!isAdminMe(env, me)) throw new HttpError(403, '편집팀만 내려받을 수 있습니다.');
   needFiles(env);
   if (!UP_TOKEN.test(token)) throw new HttpError(404, '파일을 찾을 수 없습니다.');
   const r = await env.DB.prepare('SELECT name, type FROM uploads WHERE token = ?').bind(token).first();
@@ -1157,7 +1175,7 @@ async function applyRevise(env, o, s) {
   await reviseMail(env, m || { name: '', email: '' }, c, s.note, true);
 }
 async function cfPurge(req, env, me) {
-  if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 정리할 수 있습니다.');
+  if (!me || !isAdminMe(env, me)) throw new HttpError(403, '편집팀만 정리할 수 있습니다.');
   needFiles(env);
   const b = await cfBook(env, me, (await readBody(req)).book);
   const r = await env.DB.prepare("SELECT id, file_key, attach_key FROM confirms WHERE book_id = ?").bind(b.id).all();
@@ -1241,7 +1259,7 @@ async function ownProposal(env, me, id, create) {
 }
 async function typesetMake(req, env, me) {
   if (!me) throw new HttpError(401, '로그인한 회원만 조판안을 만들 수 있습니다.');
-  const admin = isAdmin(env, me.email);
+  const admin = isAdminMe(env, me);
   if (!admin) {
     const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM ai_usage WHERE member_id = ? AND kind = 'typeset' AND created_at > ?").bind(me.id, Date.now() - 864e5).first();
     if (n.n >= TYPESET_DAILY) throw new HttpError(429, `조판안은 하루 ${TYPESET_DAILY}번까지 만들 수 있습니다. 내일 다시 이용해 주세요.`);
@@ -1310,7 +1328,7 @@ async function proposalCover(req, env, me) {
   return json({ id: p.id });
 }
 async function adminProposal(env, me, id) {
-  if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 볼 수 있습니다.');
+  if (!me || !isAdminMe(env, me)) throw new HttpError(403, '편집팀만 볼 수 있습니다.');
   if (!PROP_ID.test(id)) throw new HttpError(404, '조판안을 찾을 수 없습니다.');
   const p = await env.DB.prepare('SELECT p.*, m.name AS m_name, m.email AS m_email FROM proposals p JOIN members m ON m.id = p.member_id WHERE p.id = ?').bind(id).first();
   if (!p) throw new HttpError(404, '조판안을 찾을 수 없습니다.');
@@ -1318,7 +1336,7 @@ async function adminProposal(env, me, id) {
   return json({ id: p.id, title: p.title, member: p.m_name + ' <' + p.m_email + '>', status: p.status, orderId: p.order_id, pages: p.pages, spec: J(p.spec), report: J(p.report), cover: J(p.cover), previews: J(p.previews) });
 }
 async function adminProposalPdf(req, env, me, id) {
-  if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 받을 수 있습니다.');
+  if (!me || !isAdminMe(env, me)) throw new HttpError(403, '편집팀만 받을 수 있습니다.');
   if (!PROP_ID.test(id)) throw new HttpError(404, '조판안을 찾을 수 없습니다.');
   const p = await env.DB.prepare('SELECT * FROM proposals WHERE id = ?').bind(id).first();
   if (!p || !p.report) throw new HttpError(404, '조판안을 찾을 수 없습니다.');
@@ -1349,7 +1367,7 @@ async function createInquiry(req, env, me) {
 }
 async function listInquiries(env, me) {
   if (!me) throw new HttpError(401, '로그인해 주세요.');
-  const admin = isAdmin(env, me.email);
+  const admin = isAdminMe(env, me);
   const q = admin
     ? env.DB.prepare('SELECT * FROM inquiries ORDER BY id DESC LIMIT 200')
     : env.DB.prepare('SELECT * FROM inquiries WHERE member_id = ? ORDER BY id DESC LIMIT 50').bind(me.id);
@@ -1510,13 +1528,13 @@ async function myJobs(env, me) {
 }
 async function jobRow(env, me, id) {
   const j = JOB_ID.test(id || '') ? await env.DB.prepare('SELECT * FROM jobs WHERE id = ?').bind(id).first() : null;
-  if (!j || (j.member_id !== me.id && !isAdmin(env, me.email))) throw new HttpError(404, '작업을 찾을 수 없습니다.');
+  if (!j || (j.member_id !== me.id && !isAdminMe(env, me))) throw new HttpError(404, '작업을 찾을 수 없습니다.');
   return j;
 }
 // 신청자·편집팀이 /api/uploads로 올린 파일을 작업에 붙인다
 async function jobAttach(req, env, me, id) {
   if (!me) throw new HttpError(401, '로그인이 필요합니다.');
-  const j = await jobRow(env, me, id), b = await readBody(req), staff = isAdmin(env, me.email) && (j.member_id !== me.id || b.staff === true);
+  const j = await jobRow(env, me, id), b = await readBody(req), staff = isAdminMe(env, me) && (j.member_id !== me.id || b.staff === true);
   const toks = [...new Set((Array.isArray(b.tokens) ? b.tokens : []).map(String))].filter(t => UP_TOKEN.test(t));
   if (!toks.length) throw new HttpError(400, '올릴 파일을 골라 주세요.');
   const side = staff ? 's' : 'm';
@@ -1544,7 +1562,7 @@ async function jobFile(env, me, token) {
   if (!UP_TOKEN.test(token)) throw new HttpError(404, '파일을 찾을 수 없습니다.');
   const u = await env.DB.prepare('SELECT name, type, ref FROM uploads WHERE token = ?').bind(token).first();
   if (!u) throw new HttpError(404, '파일을 찾을 수 없습니다.');
-  let ok = isAdmin(env, me.email);
+  let ok = isAdminMe(env, me);
   if (!ok) {
     const m = /^job:(j[0-9a-f]{16}):[ms]$/.exec(u.ref || '');
     if (m) ok = !!(await env.DB.prepare('SELECT 1 FROM jobs WHERE id = ? AND member_id = ?').bind(m[1], me.id).first());
@@ -1556,7 +1574,7 @@ async function jobFile(env, me, token) {
   return new Response(obj.body, { headers: { 'content-type': u.type || 'application/octet-stream', 'content-disposition': "attachment; filename*=UTF-8''" + encodeURIComponent(u.name), 'cache-control': 'private, no-store' } });
 }
 async function adminJobs(env, me, url) {
-  if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 볼 수 있습니다.');
+  if (!me || !isAdminMe(env, me)) throw new HttpError(403, '편집팀만 볼 수 있습니다.');
   await syncJobs(env, null); await fillJobFiles(env);
   const all = url.searchParams.get('all') === '1', one = /^j[0-9a-f]{16}$/.test(url.searchParams.get('id') || '') ? url.searchParams.get('id') : '';
   // 작업 하나만(주문 목록의 [작업 처리]에서 목록 밖 작업을 열 때). 목록은 작업마다 조회가 여러 번 돌아 100건으로 제한한다
@@ -1565,7 +1583,7 @@ async function adminJobs(env, me, url) {
   return json({ steps: JOB_STEPS, jobs: await jobsOut(env, rows) });
 }
 async function adminJobAsk(req, env, me, id) {
-  if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 요청할 수 있습니다.');
+  if (!me || !isAdminMe(env, me)) throw new HttpError(403, '편집팀만 요청할 수 있습니다.');
   const j = await jobRow(env, me, id), b = await readBody(req), msg = clean(b.msg, 500);
   const now = nowIso();
   await env.DB.prepare('INSERT INTO job_log(job_id, text, by_staff, at) VALUES (?, ?, 1, ?)').bind(j.id, '편집팀이 원고 파일을 요청했습니다', now).run();
@@ -1578,7 +1596,7 @@ async function adminJobAsk(req, env, me, id) {
 /* 회원 명단 (2026-12-31): 편집팀 전용. 이름·이메일·가입일·가입 방식·연락처(가입 때 받지 않으므로 최근 주문에 남긴 번호)·
    마케팅 수신·최근 접속·결제 건수와 순결제액·진행 중인 책과 작업·탈퇴 대기 여부. csv=true 면 엑셀용 CSV */
 async function adminMembers(env, me, url, csv) {
-  if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 볼 수 있습니다.');
+  if (!me || !isAdminMe(env, me)) throw new HttpError(403, '편집팀만 볼 수 있습니다.');
   const paid = "p.status IN ('DONE', 'PARTIAL_CANCELED') AND COALESCE(p.receipt_url, '') NOT LIKE '%sandbox%' AND p.kind != 'repay'";
   const rows = (await env.DB.prepare(`SELECT m.id, m.name, m.email, m.created_at, m.marketing, m.google_sub, m.pw_hash,
       (SELECT group_concat(provider) FROM social_links s WHERE s.member_id = m.id) AS socials,
@@ -1614,7 +1632,7 @@ async function adminMembers(env, me, url, csv) {
 /* 출판 파일 요청 (2026-12-31): 신청 사양(판형·면수·날개)에 맞춘 본문·표지 규격을 담아 파일을 요청한다.
    preview:true 면 보내지 않고 문안만 돌려준다. 책등은 계산값(쪽당 0.06mm + 0.5mm)이고 spine으로 바꿀 수 있다 */
 async function adminBookAsk(req, env, me, id) {
-  if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 요청할 수 있습니다.');
+  if (!me || !isAdminMe(env, me)) throw new HttpError(403, '편집팀만 요청할 수 있습니다.');
   const bk = await env.DB.prepare('SELECT * FROM books WHERE id = ?').bind(+id).first();
   if (!bk) throw new HttpError(404, '책을 찾을 수 없습니다.');
   if (bk.status === 'CANCELED') throw new HttpError(409, '취소된 책입니다.');
@@ -1720,7 +1738,7 @@ async function jobDecide(req, env, me, id) {
   throw new HttpError(400, '처리할 수 없는 요청입니다.');
 }
 async function adminJobUpdate(req, env, me, id) {
-  if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 바꿀 수 있습니다.');
+  if (!me || !isAdminMe(env, me)) throw new HttpError(403, '편집팀만 바꿀 수 있습니다.');
   const j = await jobRow(env, me, id), b = await readBody(req);
   if (j.canceled) throw new HttpError(409, '취소된 작업입니다.');
   // 처음 상태로 되돌리기(심사·점검용): 편집팀이 남긴 단계 기록과 안내를 지우고 '결제 완료'로 돌린다. 메일은 보내지 않는다
@@ -1757,7 +1775,7 @@ async function adminJobUpdate(req, env, me, id) {
 }
 // 편집팀 확인용: 회원에게 가는 안내 메일을 경우마다 한 통씩 관리자 본인에게 보낸다(실제 회원에게는 가지 않음)
 async function adminMailSamples(env, me, b) {
-  if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 보낼 수 있습니다.');
+  if (!me || !isAdminMe(env, me)) throw new HttpError(403, '편집팀만 보낼 수 있습니다.');
   let n = 0; const T = 18, only = Array.isArray(b && b.only) ? b.only.map(Number) : null;
   const E = Object.create(env); E.__pfx = () => '[샘플 ' + (++n) + '/' + T + '] ';
   if (only) { const real = env.EMAIL; E.EMAIL = { send: m => only.includes(n) ? real.send(m) : Promise.resolve() }; }
@@ -1825,7 +1843,7 @@ async function cancelTarget(env, me, b) {
     return { type: 'job', j, o, title: (SVC[j.svc] || '작업') + ' · 『' + j.title + '』', amount: others.n ? Math.min(tot, balance) : balance, early: j.step === 1, done: j.step >= JOB_DONE || !!j.approved_at, canceled: !!j.canceled };
   }
   const bk = await env.DB.prepare('SELECT b.*' + CF_COLS + ' FROM books b WHERE b.id = ?').bind(+b.book || 0).first();
-  if (!bk || (bk.member_id !== me.id && !isAdmin(env, me.email))) throw new HttpError(404, '책을 찾을 수 없습니다.');
+  if (!bk || (bk.member_id !== me.id && !isAdminMe(env, me))) throw new HttpError(404, '책을 찾을 수 없습니다.');
   const o = await env.DB.prepare('SELECT * FROM pay_orders WHERE order_id = ?').bind(bk.pay_order_id).first();
   return { type: 'book', bk, o, title: '출판 · 『' + bk.title + '』', amount: o.amount - (o.canceled_amount || 0), early: !bk.review_at && !bk.cf_count, done: bk.status === 'ON_SALE' || bk.status === 'STOPPED', canceled: bk.status === 'CANCELED' };
 }
@@ -1864,7 +1882,7 @@ async function memberCancel(req, env, me) {
   return json({ state: 'requested' });
 }
 async function adminCancelDecide(req, env, me, id) {
-  if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 처리할 수 있습니다.');
+  if (!me || !isAdminMe(env, me)) throw new HttpError(403, '편집팀만 처리할 수 있습니다.');
   const c = /^c[0-9a-f]{16}$/.test(id) ? await env.DB.prepare('SELECT * FROM cancels WHERE id = ?').bind(id).first() : null;
   if (!c || c.status !== 'PENDING') throw new HttpError(409, '이미 처리한 요청입니다.');
   const b = await readBody(req), note = clean(b.note, 500), now = nowIso(), won = n => comma(n) + '원';
@@ -1889,7 +1907,7 @@ async function adminCancelDecide(req, env, me, id) {
   return json({ ok: true, manual: vbank && refund > 0 });
 }
 async function adminBookReview(env, me, id) {
-  if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 처리할 수 있습니다.');
+  if (!me || !isAdminMe(env, me)) throw new HttpError(403, '편집팀만 처리할 수 있습니다.');
   const bk = await env.DB.prepare('SELECT * FROM books WHERE id = ?').bind(+id).first();
   if (!bk) throw new HttpError(404, '책을 찾을 수 없습니다.');
   if (bk.status === 'CANCELED') throw new HttpError(409, '취소된 책입니다.');
@@ -1920,7 +1938,7 @@ function repayMail(o, s, amount, note) {
   return { subject: '[셀더북] 결제 건에 대한 사과와 재결제 안내 · 『' + (s.title || (Array.isArray(s.items) && s.items[0].title) || '') + '』', lines };
 }
 async function adminRepay(req, env, me) {
-  if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 요청할 수 있습니다.');
+  if (!me || !isAdminMe(env, me)) throw new HttpError(403, '편집팀만 요청할 수 있습니다.');
   const b = await readBody(req);
   const o = await env.DB.prepare('SELECT * FROM pay_orders WHERE order_id = ?').bind(String(b.orderId || '')).first();
   if (!o || (o.status !== 'DONE' && o.status !== 'PARTIAL_CANCELED') || !/sandbox/.test(o.receipt_url || '')) throw new HttpError(400, '테스트 환경에서 처리된(청구되지 않은) 결제 완료 주문만 재결제를 요청할 수 있습니다.');
@@ -1954,7 +1972,7 @@ async function applyRepay(env, n, s) {
 }
 // 테스트 결제(미청구) 주문 취소 처리: 주문·작업·책을 취소로 바꾸고 받은 원고 파일을 지운 뒤, 사과·취소 안내 메일을 보낸다(토스 실결제가 없어 환불 요청은 하지 않음)
 async function adminTestCancel(req, env, me) {
-  if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 처리할 수 있습니다.');
+  if (!me || !isAdminMe(env, me)) throw new HttpError(403, '편집팀만 처리할 수 있습니다.');
   const b = await readBody(req);
   const o = await env.DB.prepare('SELECT * FROM pay_orders WHERE order_id = ?').bind(String(b.orderId || '')).first();
   if (!o || !/sandbox/.test(o.receipt_url || '') || o.status === 'CANCELED') throw new HttpError(400, '테스트 환경에서 처리된(청구되지 않은) 결제 완료 주문만 이렇게 취소할 수 있습니다.');
@@ -2021,7 +2039,7 @@ function extraCalc(kind, s, item, to) {
   return { title, from, to, rows: r, supply, vat, amount: supply + vat };
 }
 async function adminExtra(req, env, me) {
-  if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 요청할 수 있습니다.');
+  if (!me || !isAdminMe(env, me)) throw new HttpError(403, '편집팀만 요청할 수 있습니다.');
   const b = await readBody(req), item = Number.isInteger(+b.item) ? +b.item : -1;
   const o = await env.DB.prepare('SELECT * FROM pay_orders WHERE order_id = ?').bind(String(b.orderId || '')).first();
   if (!o || (o.status !== 'DONE' && o.status !== 'PARTIAL_CANCELED')) throw new HttpError(404, '결제 완료된 주문을 찾을 수 없습니다.');
@@ -2055,7 +2073,7 @@ async function adminExtra(req, env, me) {
   return json({ id, ...c });
 }
 async function adminExtraCancel(req, env, me) {
-  if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 취소할 수 있습니다.');
+  if (!me || !isAdminMe(env, me)) throw new HttpError(403, '편집팀만 취소할 수 있습니다.');
   const b = await readBody(req);
   const r = await env.DB.prepare("UPDATE extras SET status = 'CANCELED' WHERE id = ? AND status = 'PENDING'").bind(String(b.id || '')).run();
   if (!r.meta.changes) throw new HttpError(409, '이미 결제되었거나 취소된 요청입니다.');
@@ -2316,7 +2334,7 @@ async function payWebhook(req, env) {
 }
 async function payList(env, me, url) {
   if (!me) throw new HttpError(401, '로그인이 필요합니다.');
-  const all = url.searchParams.get('all') === '1' && isAdmin(env, me.email);
+  const all = url.searchParams.get('all') === '1' && isAdminMe(env, me);
   const rows = all
     ? await env.DB.prepare("SELECT * FROM pay_orders WHERE status != 'READY' ORDER BY created_at DESC LIMIT 200").all()
     : await env.DB.prepare("SELECT * FROM pay_orders WHERE member_id = ? AND status != 'READY' ORDER BY created_at DESC LIMIT 100").bind(me.id).all();
@@ -2443,7 +2461,7 @@ const kstDay = d => new Date(Date.now() + 9 * 3600e3 - (d || 0) * 864e5).toISOSt
 const kstStart = ymd => new Date(ymd + 'T00:00:00+09:00').toISOString();
 const dayRe = /^\d{4}-\d{2}-\d{2}$/;
 async function adminDash(env, me, url, csv) {
-  if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 볼 수 있습니다.');
+  if (!me || !isAdminMe(env, me)) throw new HttpError(403, '편집팀만 볼 수 있습니다.');
   const q = url.searchParams, today = kstDay(), month = today.slice(0, 8) + '01';
   const from = dayRe.test(q.get('from') || '') ? q.get('from') : month, to = dayRe.test(q.get('to') || '') ? q.get('to') : today;
   const a = kstStart(from), b = new Date(new Date(kstStart(to)).getTime() + 864e5).toISOString();
@@ -2504,20 +2522,20 @@ async function adminDash(env, me, url, csv) {
     extras: (((await env.DB.prepare("SELECT x.*, m.name AS m_name FROM extras x LEFT JOIN members m ON m.id = x.member_id ORDER BY CASE x.status WHEN 'PENDING' THEN 0 ELSE 1 END, x.created_at DESC LIMIT 30").all()).results) || []).map(x => ({ ...extraOut(x), item: x.item, member: x.m_name || '' })) });
 }
 async function adminInquiryStatus(req, env, me) {
-  if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 바꿀 수 있습니다.');
+  if (!me || !isAdminMe(env, me)) throw new HttpError(403, '편집팀만 바꿀 수 있습니다.');
   const b = await readBody(req), id = Math.floor(+b.id), st = ['접수', '답변 완료', '보류'].includes(b.status) ? b.status : '';
   if (!id || !st) throw new HttpError(400, '잘못된 요청입니다.');
   await env.DB.prepare('UPDATE inquiries SET status = ? WHERE id = ?').bind(st, id).run();
   return json({ ok: true });
 }
 async function adminBooks(env, me) {
-  if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 볼 수 있습니다.');
+  if (!me || !isAdminMe(env, me)) throw new HttpError(403, '편집팀만 볼 수 있습니다.');
   await syncBooks(env);
   const r = await env.DB.prepare('SELECT b.*, m.name AS m_name, m.email AS m_email, (SELECT pr.id FROM proposals pr WHERE pr.order_id = b.pay_order_id LIMIT 1) AS prop_id' + CF_COLS + ' FROM books b JOIN members m ON m.id = b.member_id ORDER BY b.id DESC LIMIT 300').all();
   return json({ books: (r.results || []).map(b => ({ ...bookOut(b), member: b.m_name + ' <' + b.m_email + '>', orderId: b.pay_order_id, createdAt: b.created_at, proposalId: b.prop_id || null })) });
 }
 async function adminBookStatus(req, env, me) {
-  if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 바꿀 수 있습니다.');
+  if (!me || !isAdminMe(env, me)) throw new HttpError(403, '편집팀만 바꿀 수 있습니다.');
   const b = await readBody(req), id = Math.round(+b.id), st = String(b.status || '');
   if (!BOOK_ST.includes(st)) throw new HttpError(400, '상태 값이 올바르지 않습니다.');
   const r = await env.DB.prepare('UPDATE books SET status = ?, status_at = ? WHERE id = ?').bind(st, nowIso(), id).run();
@@ -2590,6 +2608,12 @@ async function handleApi(req, env, url) {
   await ensureSchema(env.DB);
   const me = await currentMember(req, env);
   let m;
+  // 관리자 메일 계정이라도 2단계 인증 전에는 관리자 API를 막고, 화면이 인증 창을 띄우도록 알린다(무단 접근 기록에는 넣지 않음)
+  if (me && me.mfaNeed && p.startsWith('/api/admin/')) return json({ error: '관리자 2단계 인증을 먼저 마쳐 주세요.', mfa: me.mfaSetup ? 'setup' : 'need' }, 403);
+  if (p === '/api/admin/ui.js' && method === 'GET') { if (!isAdminMe(env, me)) throw new HttpError(403, '편집팀만 받을 수 있습니다.'); return new Response(ADMIN_UI, { headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' } }); }
+  if (p === '/api/auth/mfa/setup' && method === 'POST') return mfaSetup(env, me);
+  if (p === '/api/auth/mfa/enable' && method === 'POST') return mfaEnable(req, env, me);
+  if (p === '/api/auth/mfa/verify' && method === 'POST') return mfaVerify(req, env, me);
   if (p === '/api/me' && method === 'GET') return json({ member: memberOut(env, me), social: socialOn(env), ended: me ? '' : (SESSION_END.get(req) || '') });
   if ((m = p.match(/^\/api\/auth\/social\/(naver|kakao|facebook)$/)) && method === 'GET') return socialStart(env, url, m[1]);
   if ((m = p.match(/^\/api\/auth\/social\/(naver|kakao|facebook)\/callback$/)) && method === 'GET') return socialCallback(req, env, url, m[1]);
@@ -2640,12 +2664,12 @@ async function handleApi(req, env, url) {
   { const am = /^\/api\/admin\/books\/(\d{1,9})\/ask$/.exec(p); if (am && method === 'POST') return adminBookAsk(req, env, me, +am[1]); }
   if (p === '/api/admin/mail-samples' && method === 'POST') return adminMailSamples(env, me, await readBody(req));
   if (p === '/api/admin/mail-test' && method === 'POST') {
-    if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 보낼 수 있습니다.');
+    if (!me || !isAdminMe(env, me)) throw new HttpError(403, '편집팀만 보낼 수 있습니다.');
     try { await env.EMAIL.send({ to: me.email, from: MAIL_FROM, replyTo: REPLY_TO, subject: '[셀더북] 발신 주소 점검 메일', text: '보내는 사람이 셀더북 <manage@sellthebook.net>로 보이는지 확인하는 점검 메일입니다.' }); return json({ ok: true }); }
     catch (e) { return json({ ok: false, error: String(e && e.message || e) }); }
   }
   if (p === '/api/admin/toss-check' && method === 'GET') {
-    if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 볼 수 있습니다.');
+    if (!me || !isAdminMe(env, me)) throw new HttpError(403, '편집팀만 볼 수 있습니다.');
     const ck = tossClientKey(env), r = await fetch(tossApi(env) + '/orders/STB00000000-000000000000', { headers: { Authorization: tossAuth(env) } });
     const t = await r.json().catch(() => ({}));
     return json({ mode: /^live_/.test(ck) ? 'live' : 'test', widgetKey: /_gck_/.test(ck), status: r.status, code: t.code || '', keyOk: r.status === 404 || t.code === 'NOT_FOUND_PAYMENT' });
@@ -2666,7 +2690,7 @@ async function handleApi(req, env, url) {
     // 편집팀 심사 캡처용 테스트 결제창: 관리자가 tossTest를 보내면 문서용 테스트 클라이언트 키로 결제창을 띄운다(승인은 하지 않음)
     const tb = await req.clone().json().catch(() => ({}));
     const res = await payOrder(req, env, me);
-    if (!(tb && tb.tossTest === true && me && isAdmin(env, me.email)) || !res.ok) return res;
+    if (!(tb && tb.tossTest === true && me && isAdminMe(env, me)) || !res.ok) return res;
     const j = await res.json();
     return json({ ...j, clientKey: TOSS_DOCS.ck, testMode: true });
   }
@@ -2690,8 +2714,8 @@ async function handleApi(req, env, url) {
     if (m && method === 'POST' && m[2] === 'attach') return cfAttach(req, env, me, m[1]);
     if (m && method === 'POST' && m[2] === 'decide') return cfDecide(req, env, me, m[1]); }
   if (p === '/api/typeset' && method === 'POST') return typesetMake(req, env, me);
-  if (p === '/api/admin/sec-digest' && method === 'POST') { if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 쓸 수 있습니다.'); await secDigest(env); return json({ ok: true }); }
-  if (p === '/api/admin/inq-test' && method === 'POST') { if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 쓸 수 있습니다.'); const b = await readBody(req); try { return json(await inquiryAI(env, clean(b.title, 80), clean(b.body, 3000))); } catch (e) { return json({ error: String(e && e.message || e).slice(0, 400) }, 502); } }
+  if (p === '/api/admin/sec-digest' && method === 'POST') { if (!me || !isAdminMe(env, me)) throw new HttpError(403, '편집팀만 쓸 수 있습니다.'); await secDigest(env); return json({ ok: true }); }
+  if (p === '/api/admin/inq-test' && method === 'POST') { if (!me || !isAdminMe(env, me)) throw new HttpError(403, '편집팀만 쓸 수 있습니다.'); const b = await readBody(req); try { return json(await inquiryAI(env, clean(b.title, 80), clean(b.body, 3000))); } catch (e) { return json({ error: String(e && e.message || e).slice(0, 400) }, 502); } }
   if (p === '/api/typeset/cover' && method === 'POST') return proposalCover(req, env, me);
   { const m = p.match(/^\/api\/typeset\/(P[a-f0-9]{20})$/); if (m && method === 'GET') return typesetGet(env, me, m[1]); }
   { const m = p.match(/^\/api\/admin\/proposal\/(P[a-f0-9]{20})(\/pdf)?$/); if (m && method === 'GET') return m[2] ? adminProposalPdf(req, env, me, m[1]) : adminProposal(env, me, m[1]); }
@@ -2744,6 +2768,7 @@ async function rate(env, key, max, winMs) {
 }
 const RL_RULES = [
   // [경로, 기준(ip|member|email), 횟수, 창(ms)]
+  ['/api/auth/mfa/verify', 'ip', 20, 600e3], ['/api/auth/mfa/enable', 'ip', 20, 600e3], ['/api/auth/mfa/setup', 'ip', 10, 600e3],
   ['/api/auth/login', 'ip', 20, 600e3], ['/api/auth/login', 'email', 8, 600e3],
   ['/api/auth/signup', 'ip', 10, 3600e3], ['/api/auth/forgot', 'ip', 10, 3600e3], ['/api/auth/reset', 'ip', 20, 3600e3],
   ['/api/auth/google/complete', 'ip', 20, 600e3], ['/api/auth/withdraw', 'ip', 10, 600e3], ['/api/pay/order', 'ip', 40, 3600e3], ['/api/typeset', 'ip', 60, 3600e3],
@@ -2822,8 +2847,19 @@ async function secWatch(env) {
 }
 async function secDigest(env) {
   const now = Date.now(), from = now - 864e5;
-  const rows = (await env.DB.prepare('SELECT kind, ip, country, detail FROM sec_events WHERE at > ?').bind(from).all()).results || [];
+  const rows = (await env.DB.prepare('SELECT kind, ip, country, path, detail FROM sec_events WHERE at > ?').bind(from).all()).results || [];
   const cnt = k => rows.filter(r => r.kind === k).length;
+  // 무엇을 노렸는지: 주소를 성격별로 묶어 한 줄씩(모두 막힌 요청임을 함께 적는다)
+  const kindOf = r => {
+    const p = String(r.path || '').toLowerCase();
+    if (r.kind === 'waf') return /wp-|wordpress|xmlrpc|wlwmanifest/.test(p) ? '워드프레스 주소를 찔러본 자동 스캐너(셀더북은 워드프레스가 아님) → 모두 403 차단' : /\.env|\.git|config|backup|\.sql|phpmyadmin|\.php/.test(p) ? '설정·백업 파일을 찾는 자동 스캐너 → 모두 403 차단' : '공격 문구가 든 요청(SQL 삽입 등) → 모두 차단';
+    if (r.kind === 'admin_probe') return '관리자 주소 호출(' + (p.split('?')[0] || '?') + ') → 로그인·관리자 확인에서 거절, 정보 유출 없음';
+    if (r.kind === 'login_fail') return '로그인 비밀번호 틀림(' + (r.detail || '') + ') → 로그인되지 않음';
+    if (r.kind === 'rate') return '짧은 시간 요청 몰림 → 속도 제한으로 거절';
+    if (r.kind === 'pay_tamper') return '결제 금액 변조 시도 → 결제 막힘, 주문 실패 처리';
+    return '';
+  };
+  const what = {}; rows.filter(r => r.kind !== 'admin_login').forEach(r => { const k = kindOf(r); if (k) { what[k] = what[k] || { n: 0, ips: new Set() }; what[k].n++; what[k].ips.add(r.ip); } });
   const ips = {}; rows.filter(r => r.kind !== 'admin_login').forEach(r => { ips[r.ip] = (ips[r.ip] || 0) + 1; });
   const admins = rows.filter(r => r.kind === 'admin_login');
   const sinceIso = new Date(from).toISOString();
@@ -2836,6 +2872,8 @@ async function secDigest(env) {
     '· 방화벽이 막은 공격 요청: ' + cnt('waf') + '건', '· 로그인 실패: ' + cnt('login_fail') + '건', '· 속도 제한 발동: ' + cnt('rate') + '건',
     '· 관리자 기능 무단 접근: ' + cnt('admin_probe') + '건', '· 결제 금액 변조 시도: ' + cnt('pay_tamper') + '건', '· 관리자 로그인: ' + admins.length + '회 (' + [...new Set(admins.map(a => a.country || '?'))].join(', ') + ')',
     '· 즉시 경보 발송: ' + (alerts.length ? alerts.map(a => a.kind).join(', ') : '없음'), '',
+    '## 무엇을 노렸나', ...(Object.keys(what).length ? Object.entries(what).sort((a, b) => b[1].n - a[1].n).map(([k, v]) => '· ' + v.n + '건 · ' + k + ' · IP ' + v.ips.size + '곳') : ['· 없음']),
+    '· 결과: ' + (cnt('pay_tamper') ? '결제 금액 변조 시도가 있어 확인이 필요합니다.' : '위 요청은 모두 막혔고, 통과한 공격은 없습니다.'), '',
     '## 신호가 많았던 IP(끝자리 가림)', ...(Object.keys(ips).length ? Object.entries(ips).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([ip, n]) => '· ' + ip + ' ' + n + '건') : ['· 없음']), '',
     '## 참고(같은 기간)', '· 새 가입: ' + joins.n + '명 · 결제 완료: ' + pays.n + '건', '',
     '경보 기준: 10분 동안 로그인 실패 50건(같은 IP 15건), 공격 요청 150건(같은 IP 60건), 속도 제한 80건, 관리자 API 무단 호출 20건, 결제 금액 변조 1건.']);
@@ -3062,7 +3100,7 @@ async function canvaExport(env, designId, format) {
   return canvaJob(env, { path: '/exports', body: { design_id: designId, format } }, '/exports/', job => (job.urls || [])[0]);
 }
 async function canvaConnect(req, env, me) {
-  if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 연결할 수 있습니다.');
+  if (!me || !isAdminMe(env, me)) throw new HttpError(403, '편집팀만 연결할 수 있습니다.');
   canvaReady(env);
   const state = b64url(crypto.getRandomValues(new Uint8Array(24))), verifier = b64url(crypto.getRandomValues(new Uint8Array(48)));
   const challenge = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
@@ -3074,7 +3112,7 @@ async function canvaConnect(req, env, me) {
 async function canvaCallback(req, env, me) {
   const u = new URL(req.url), state = u.searchParams.get('state') || '', code = u.searchParams.get('code') || '';
   const back = m => Response.redirect(u.origin + '/#admin?canva=' + m, 302);
-  if (!me || !isAdmin(env, me.email)) return back('login');
+  if (!me || !isAdminMe(env, me)) return back('login');
   if (!/^[A-Za-z0-9_-]{20,64}$/.test(state) || !code) return back('fail');
   const row = await kvGet(env, 'pkce:' + state);
   await env.DB.prepare("DELETE FROM canva_kv WHERE k LIKE 'pkce:%' AND (k = ? OR at < ?)").bind('pkce:' + state, Date.now() - 900e3).run();
@@ -3085,13 +3123,13 @@ async function canvaCallback(req, env, me) {
   return back('ok');
 }
 async function canvaStatus(env, me) {
-  if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 볼 수 있습니다.');
+  if (!me || !isAdminMe(env, me)) throw new HttpError(403, '편집팀만 볼 수 있습니다.');
   const rf = await kvGet(env, 'refresh'), by = await kvGet(env, 'connected_by');
   return json({ configured: !!(env.CANVA_CLIENT_ID && env.CANVA_CLIENT_SECRET), connected: !!rf, at: rf ? rf.at : null, by: by ? by.v : null, templates: CANVA_TPL.map(t => ({ key: t.key, name: t.name })) });
 }
 async function canvaCover(req, env, me) {
   if (!me) throw new HttpError(401, '로그인한 회원만 표지 시안을 만들 수 있습니다.');
-  const admin = isAdmin(env, me.email);
+  const admin = isAdminMe(env, me);
   const b = await readBody(req);
   const meta = { title: clean(b.title, 60), sub: clean(b.sub, 60), author: clean(b.author, 30), genre: clean(b.genre, 20) };
   if (!meta.title || !meta.author) throw new HttpError(400, '책 정보 단계에서 제목과 저자를 먼저 입력해 주세요.');
@@ -3129,9 +3167,83 @@ async function canvaCover(req, env, me) {
   const used = (await env.DB.prepare("SELECT COUNT(*) AS n FROM ai_usage WHERE member_id = ? AND kind = 'canva' AND created_at > ?").bind(me.id, Date.now() - 864e5).first()).n;
   return json({ variants, left: admin ? null : Math.max(0, CANVA_DAILY - used) });
 }
+/* ── 관리자 2단계 인증(인증 앱, TOTP RFC 6238) — 2027-01-01 ─────────────────────────
+   관리자 메일 계정은 로그인 후 휴대폰 인증 앱(Google Authenticator 등)의 6자리 숫자를 넣어야 관리자 기능을 쓴다.
+   처음 한 번 QR로 등록하고, 휴대폰을 잃을 때를 위해 한 번씩 쓰는 복구 코드 8개를 준다.
+   휴대폰과 복구 코드를 모두 잃으면: Cloudflare D1 콘솔에서 DELETE FROM admin_mfa WHERE email = '관리자메일' 후 다시 등록 */
+const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+function b32enc(u8) { let bits = 0, val = 0, out = ''; for (const b of u8) { val = (val << 8) | b; bits += 8; while (bits >= 5) { out += B32[(val >>> (bits - 5)) & 31]; bits -= 5; } } if (bits > 0) out += B32[(val << (5 - bits)) & 31]; return out; }
+function b32dec(str) { const out = []; let bits = 0, val = 0; for (const c of String(str).replace(/=+$/, '').toUpperCase()) { const i = B32.indexOf(c); if (i < 0) continue; val = (val << 5) | i; bits += 5; if (bits >= 8) { out.push((val >>> (bits - 8)) & 255); bits -= 8; } } return new Uint8Array(out); }
+async function totpAt(secret, step) {
+  const key = await crypto.subtle.importKey('raw', b32dec(secret), { name: 'HMAC', hash: 'SHA-1' }, false, ['sign']);
+  const msg = new Uint8Array(8); let x = step; for (let i = 7; i >= 0; i--) { msg[i] = x & 255; x = Math.floor(x / 256); }
+  const h = new Uint8Array(await crypto.subtle.sign('HMAC', key, msg)), o = h[19] & 15;
+  return String((((h[o] & 127) << 24) | (h[o + 1] << 16) | (h[o + 2] << 8) | h[o + 3]) % 1e6).padStart(6, '0');
+}
+const MFA_FAIL_MAX = 5, MFA_LOCK_MS = 10 * 60e3;
+async function mfaRow(env, me) { return env.DB.prepare('SELECT * FROM admin_mfa WHERE email = ?').bind(String(me.email).toLowerCase()).first(); }
+function mfaAdminOnly(env, me) { if (!me) throw new HttpError(401, '로그인이 필요합니다.'); if (!isAdmin(env, me.email)) throw new HttpError(403, '편집팀 계정만 쓸 수 있습니다.'); }
+async function mfaMark(env, me) { await env.DB.prepare('UPDATE sessions SET mfa_at = ? WHERE token_hash = ?').bind(Date.now(), me.th).run(); }
+// 숫자 확인: 앞뒤 30초까지 허용, 이미 쓴 시간 칸은 다시 못 씀(같은 숫자 재사용 방지)
+async function mfaCheckCode(env, row, code) {
+  const now = Math.floor(Date.now() / 30e3);
+  for (const d of [0, -1, 1]) { const st = now + d; if (row.last_step && st <= row.last_step) continue; if (await totpAt(row.secret, st) === code) return st; }
+  return 0;
+}
+async function mfaFail(env, row) {
+  const now = Date.now(), fails = (row.fail_at && now - row.fail_at < MFA_LOCK_MS ? row.fails : 0) + 1;
+  await env.DB.prepare('UPDATE admin_mfa SET fails = ?, fail_at = ? WHERE email = ?').bind(fails, now, row.email).run();
+  return fails;
+}
+function mfaLocked(row) { return row.fails >= MFA_FAIL_MAX && row.fail_at && Date.now() - row.fail_at < MFA_LOCK_MS; }
+async function mfaSetup(env, me) {
+  mfaAdminOnly(env, me);
+  const row = await mfaRow(env, me);
+  if (row && row.enabled) throw new HttpError(409, '이미 2단계 인증이 등록되어 있습니다.');
+  const secret = b32enc(crypto.getRandomValues(new Uint8Array(20)));
+  await env.DB.prepare('INSERT INTO admin_mfa(email, secret, enabled, at) VALUES (?, ?, 0, ?) ON CONFLICT(email) DO UPDATE SET secret = excluded.secret, enabled = 0, at = excluded.at, fails = 0')
+    .bind(String(me.email).toLowerCase(), secret, Date.now()).run();
+  const label = encodeURIComponent('셀더북 편집팀:' + me.email);
+  return json({ secret, uri: 'otpauth://totp/' + label + '?secret=' + secret + '&issuer=' + encodeURIComponent('셀더북') + '&algorithm=SHA1&digits=6&period=30' });
+}
+async function mfaEnable(req, env, me) {
+  mfaAdminOnly(env, me);
+  const row = await mfaRow(env, me), code = String((await readBody(req)).code || '').replace(/\D/g, '');
+  if (!row || row.enabled) throw new HttpError(409, '등록을 처음부터 다시 시작해 주세요.');
+  if (mfaLocked(row)) throw new HttpError(429, '여러 번 틀려 10분 동안 잠겼습니다. 잠시 후 다시 해 주세요.');
+  const st = code.length === 6 ? await mfaCheckCode(env, row, code) : 0;
+  if (!st) { await mfaFail(env, row); throw new HttpError(400, '숫자가 맞지 않습니다. 인증 앱의 지금 숫자를 넣어 주세요.'); }
+  const codes = [...Array(8)].map(() => { const h = hex(crypto.getRandomValues(new Uint8Array(5))); return h.slice(0, 5) + '-' + h.slice(5); });
+  const hashes = await Promise.all(codes.map(c => sha256('mfa-rc:' + c)));
+  await env.DB.prepare('UPDATE admin_mfa SET enabled = 1, recovery = ?, last_step = ?, fails = 0, fail_at = NULL, at = ? WHERE email = ?').bind(JSON.stringify(hashes), st, Date.now(), row.email).run();
+  await mfaMark(env, me);
+  await mailAdmins(env, '[셀더북 보안] 관리자 2단계 인증 등록', ['관리자 계정에 2단계 인증(인증 앱)이 등록되었습니다.', '', '계정: ' + me.email, '시각: ' + new Date().toISOString(), '', '본인이 한 일이 아니면 바로 비밀번호를 바꾸고 편집팀에 알려 주세요.']);
+  return json({ ok: true, recovery: codes });
+}
+async function mfaVerify(req, env, me) {
+  mfaAdminOnly(env, me);
+  const row = await mfaRow(env, me), raw = String((await readBody(req)).code || '').trim().toLowerCase();
+  if (!row || !row.enabled) throw new HttpError(409, '2단계 인증 등록이 먼저 필요합니다.');
+  if (mfaLocked(row)) throw new HttpError(429, '여러 번 틀려 10분 동안 잠겼습니다. 잠시 후 다시 해 주세요.');
+  const digits = raw.replace(/\D/g, '');
+  if (/^[a-f0-9]{5}-[a-f0-9]{5}$/.test(raw)) {
+    const list = JSON.parse(row.recovery || '[]'), h = await sha256('mfa-rc:' + raw), i = list.indexOf(h);
+    if (i < 0) { await mfaFail(env, row); throw new HttpError(400, '복구 코드가 맞지 않거나 이미 쓴 코드입니다.'); }
+    list.splice(i, 1);
+    await env.DB.prepare('UPDATE admin_mfa SET recovery = ?, fails = 0, fail_at = NULL WHERE email = ?').bind(JSON.stringify(list), row.email).run();
+    await mfaMark(env, me);
+    await mailAdmins(env, '[셀더북 보안] 관리자 복구 코드 사용', ['관리자 계정이 복구 코드로 2단계 인증을 통과했습니다. 남은 복구 코드: ' + list.length + '개', '', '계정: ' + me.email, '', '휴대폰을 바꿨다면 인증 앱을 다시 등록해 주세요. 본인이 한 일이 아니면 바로 비밀번호를 바꾸세요.']);
+    return json({ ok: true, left: list.length });
+  }
+  const st = digits.length === 6 ? await mfaCheckCode(env, row, digits) : 0;
+  if (!st) { const n = await mfaFail(env, row); throw new HttpError(400, '숫자가 맞지 않습니다.' + (n >= 3 ? ' (' + (MFA_FAIL_MAX - n > 0 ? MFA_FAIL_MAX - n + '번 더 틀리면 10분 동안 잠깁니다)' : '10분 동안 잠겼습니다') : '')); }
+  await env.DB.prepare('UPDATE admin_mfa SET last_step = ?, fails = 0, fail_at = NULL WHERE email = ?').bind(st, row.email).run();
+  await mfaMark(env, me);
+  return json({ ok: true });
+}
 // 편집팀: 인쇄용 펼침면을 만들 때 쓰는 캔바 앞표지 고해상도 JPG(가로 2400px, 약 390dpi)
 async function canvaJpg(env, me, design) {
-  if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 받을 수 있습니다.');
+  if (!me || !isAdminMe(env, me)) throw new HttpError(403, '편집팀만 받을 수 있습니다.');
   if (!/^D[A-Za-z0-9_-]{6,20}$/.test(design) || !(await kvGet(env, 'd:' + design))) throw new HttpError(404, '표지를 찾을 수 없습니다.');
   const url = await canvaExport(env, design, { type: 'jpg', quality: 95, width: 2400 });
   const r = await fetch(url);
@@ -3140,7 +3252,7 @@ async function canvaJpg(env, me, design) {
 }
 // 편집팀: 화면에서 만든 인쇄용 펼침면 SVG(mm 단위)를 PDF로 굽는다. 글꼴은 사이트와 같은 웹 글꼴을 불러 쓴다
 async function coverSpreadPdf(req, env, me) {
-  if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 만들 수 있습니다.');
+  if (!me || !isAdminMe(env, me)) throw new HttpError(403, '편집팀만 만들 수 있습니다.');
   const b = await readBody(req), svg = String(b.svg || ''), w = +b.w, h = +b.h;
   const bare = svg.replace(/"data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+"/g, '""');
   if (!/^<svg[\s>]/.test(svg) || svg.length > 12e6 || /<script|\son\w+\s*=|<foreignObject|javascript:|href="(?!#|")/i.test(bare)) throw new HttpError(400, '펼침면 파일 형식이 올바르지 않습니다.');
@@ -3158,7 +3270,7 @@ async function coverSpreadPdf(req, env, me) {
 }
 // 편집팀: 회원이 고른 캔바 표지의 인쇄용 PDF(앞표지, 152×225)
 async function canvaPdf(env, me, design) {
-  if (!me || !isAdmin(env, me.email)) throw new HttpError(403, '편집팀만 받을 수 있습니다.');
+  if (!me || !isAdminMe(env, me)) throw new HttpError(403, '편집팀만 받을 수 있습니다.');
   if (!/^D[A-Za-z0-9_-]{6,20}$/.test(design) || !(await kvGet(env, 'd:' + design))) throw new HttpError(404, '표지를 찾을 수 없습니다.');
   const url = await canvaExport(env, design, { type: 'pdf', export_quality: 'pro' });
   const r = await fetch(url);

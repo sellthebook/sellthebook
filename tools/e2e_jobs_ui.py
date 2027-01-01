@@ -27,6 +27,7 @@ with sync_playwright() as p:
         assert rq.post(B + '/api/auth/login', data=json.dumps({'email': em, 'password': 'testpass123'}), headers=H).ok
         adc = br.new_context(viewport=vp); ar = adc.request
         assert ar.post(B + '/api/auth/login', data=json.dumps({'email': 'adm@example.com', 'password': 'check1234'}), headers=H).ok
+        import mfa_helper as MF; MF.pass_mfa(MF.pw_post(ar, B, H), 'adm@example.com')
         def order(spec):
             o = rq.post(B + '/api/pay/order', data=json.dumps({'spec': spec}), headers=H).json()
             rq.post(B + '/api/pay/confirm', data=json.dumps({'paymentKey': 'pk_' + uuid.uuid4().hex[:20], 'orderId': o['orderId'], 'amount': o['amount']}), headers=H)
