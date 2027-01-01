@@ -2933,7 +2933,7 @@ const CANVA_TPL = [
   { key: 'P7', id: 'EAHfWoTrDJw', name: '여행·실용 · 숫자', genres: ['여행', '취미·실용', '어학'], per: 9, lines: 2, sub: [28, 2], number: true },
   { key: 'P8', id: 'EAHfWktAzr0', name: '어린이·청소년 · 일러스트', genres: ['어린이·청소년'], per: 7, lines: 2, sub: [21, 1] },
 ];
-const CANVA_FALLBACK = ['P4', 'P5', 'P1', 'P3'];
+const CANVA_FALLBACK = ['P1', 'P5', 'P4', 'P3'];
 const CANVA_SCOPES = 'design:content:read design:content:write design:meta:read brandtemplate:meta:read brandtemplate:content:read folder:read folder:write';
 const CANVA_FOLDER = 'FAHfWnH5Q9g';
 // 낱말 단위로 줄을 나눈다. 한 낱말이 한 줄보다 길거나 줄 수 한도를 넘으면 null

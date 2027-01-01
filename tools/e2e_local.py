@@ -519,6 +519,8 @@ def run():
         r = ad.post('/api/cover/canva', {'title': '느린 오후', 'author': '김서윤', 'genre': '시·에세이', 'size': 'sin'})
         if r.status_code != 200 or len(r.json().get('variants', [])) != 2: break
     check('동시 갱신 반복에도 시안 누락 없음', r.status_code == 200 and len(r.json().get('variants', [])) == 2, r.text[:200])
+    r = ad.post('/api/cover/canva', {'title': '나의 지난 날들', 'author': '홍길동', 'genre': '', 'size': 'sin'})
+    check('분야를 고르지 않으면 실사 에세이·고전 명조', r.status_code == 200 and [x['tpl'] for x in r.json().get('variants', [])] == ['P1', 'P5'], r.text[:200])
     did = v['variants'][0]['design'] if v.get('variants') else 'DX'
     check('회원은 캔바 인쇄 PDF 받기 거절', au.get('/api/admin/canva/pdf/' + did).status_code == 403)
     rp = ad.get('/api/admin/canva/pdf/' + did)
