@@ -1,0 +1,17 @@
+{
+  "_note": "셀더북 무료 자동표지 — 캔바 브랜드 템플릿(대표님 계정). 판형 152x225(46판은 같은 비율로 축소). 자동 채우기 칸: title, author, subtitle, photo(그림, 비우면 템플릿 그림 유지) 외 genre/big. 2027-01-01 확정본",
+  "size": "152x225",
+  "page_px": [574, 850],
+  "folder": "FAHfWnH5Q9g",
+  "templates": [
+    {"key": "P1", "id": "EAHfWp7prtA", "name": "에세이 실사 전면", "genres": ["시·에세이"], "fonts": "고운바탕/고운돋움", "fields": ["title", "subtitle", "author", "photo"], "title": {"per": 7, "lines": 3}},
+    {"key": "P2", "id": "EAHfWvjXIXw", "name": "소설 일러스트 전면", "genres": ["소설"], "fonts": "나눔명조/고운바탕", "fields": ["genre", "title", "author", "photo"], "title": {"per": 9, "lines": 2}},
+    {"key": "P3", "id": "EAHfWmBMIDI", "name": "경제경영 사진+색면", "genres": ["경제·경영", "IT·컴퓨터", "전문서·교재", "수험서"], "fonts": "검은고딕/나눔스퀘어", "fields": ["subtitle", "title", "author", "photo"], "title": {"per": 8, "lines": 2}},
+    {"key": "P4", "id": "EAHfWuw6-0M", "name": "자기계발 타이포+사진", "genres": ["자기계발", "자녀교육"], "fonts": "Gothic A1", "fields": ["subtitle", "title", "author", "photo"], "title": {"per": 8, "lines": 2}},
+    {"key": "P5", "id": "EAHfWhkRaUc", "name": "인문종교 고전명조+사진창", "genres": ["인문", "종교", "역사", "사회·정치", "예술", "과학"], "fonts": "함렛", "fields": ["subtitle", "title", "author", "photo"], "title": {"per": 7, "lines": 2}},
+    {"key": "P6", "id": "EAHfWotlMAY", "name": "시집 세로쓰기+수채화", "genres": ["시·에세이"], "fonts": "송명/고운돋움", "fields": ["title", "author", "subtitle", "photo"], "title": {"vertical": true, "max": 10}},
+    {"key": "P7", "id": "EAHfWoTrDJw", "name": "여행실용 숫자+사진", "genres": ["여행", "취미·실용", "어학"], "fonts": "도현/가석원/IBM Plex Sans KR", "fields": ["big", "title", "subtitle", "author", "photo"], "title": {"per": 9, "lines": 2}, "needsNumber": true},
+    {"key": "P8", "id": "EAHfWktAzr0", "name": "어린이청소년 일러스트", "genres": ["어린이·청소년"], "fonts": "주아/개구", "fields": ["subtitle", "title", "author", "photo"], "title": {"per": 7, "lines": 2}}
+  ],
+  "retired": ["EAHfWrHsD1I", "EAHfWtFwkCI", "EAHfWiB0tS0", "EAHfWsmGNw4", "EAHfWpULi-M", "EAHfWhGoOT0"]
+}
