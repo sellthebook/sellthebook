@@ -1298,6 +1298,13 @@ async function proposalCover(req, env, me) {
   const art = v.art == null ? null : String(v.art);
   if (art && (!/^data:image\/(jpeg|png|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(art) || art.length > 2500000)) throw new HttpError(400, '표지 그림 형식이 올바르지 않습니다.');
   const keep = { layout: clean(v.layout, 20), name: clean(v.name, 40), reason: clean(v.reason, 300), bg: clean(v.bg, 7), ink: clean(v.ink, 7), accent: clean(v.accent, 7), font: clean(v.font, 10), align: clean(v.align, 10), copy: clean(v.copy, 120), fonts: clean(v.fonts, 80), tpl: Number.isFinite(+v.tpl) ? +v.tpl : null, art };
+  // 캔바 시안: 디자인 ID(편집팀이 인쇄용 PDF를 받을 때 씀)와 템플릿 키
+  if (v.layout === 'canva') {
+    const d = String(v.canva || ''), rec = /^D[A-Za-z0-9_-]{6,20}$/.test(d) ? await kvGet(env, 'd:' + d).catch(() => null) : null;
+    let own = null; try { own = rec && JSON.parse(rec.v); } catch (e) {}
+    if (!own || own.m !== me.id) throw new HttpError(400, '표지 시안을 다시 만들어 골라 주세요.');
+    keep.canva = d; keep.ctpl = clean(v.ctpl, 4);
+  }
   const p = await ownProposal(env, me, b.id, true);
   await env.DB.prepare('UPDATE proposals SET cover = ?, updated_at = ? WHERE id = ?').bind(JSON.stringify(keep), Date.now(), p.id).run();
   return json({ id: p.id });
@@ -3000,23 +3007,35 @@ async function canvaTokenReq(env, form) {
   if (j.refresh_token) await kvSet(env, 'refresh', j.refresh_token);
   return j.access_token;
 }
-async function canvaToken(env, retry = true) {
+// 같은 작업자 안에서 동시에 온 갱신은 하나로 합친다(갱신 토큰은 한 번만 쓸 수 있다)
+let CANVA_REFRESHING = null;
+async function canvaToken(env) {
   canvaReady(env);
-  const a = await kvGet(env, 'access');
-  if (a) { try { const o = JSON.parse(a.v); if (o.exp > Date.now() + 60e3) return o.t; } catch (e) { /* 다시 받는다 */ } }
-  const rf = await kvGet(env, 'refresh');
-  if (!rf) throw new HttpError(503, '캔바 계정이 아직 연결되지 않았습니다.');
-  try { return await canvaTokenReq(env, { grant_type: 'refresh_token', refresh_token: rf.v }); }
-  catch (e) {
-    // 동시에 두 요청이 갱신하면 먼저 쓴 쪽이 토큰을 바꿔 둔다. 새로 저장된 값으로 한 번만 다시 시도한다
-    if (retry && e.grant) { const now = await kvGet(env, 'refresh'); if (now && now.v !== rf.v) return canvaToken(env, false); }
-    console.error('canva refresh failed', e.message);
-    throw new HttpError(503, '캔바 연결이 끊어졌습니다. 편집팀이 다시 연결해야 합니다.');
-  }
+  const fresh = async () => { const a = await kvGet(env, 'access'); if (a) { try { const o = JSON.parse(a.v); if (o.exp > Date.now() + 60e3) return o.t; } catch (e) { /* 다시 받는다 */ } } return null; };
+  const t0 = await fresh(); if (t0) return t0;
+  if (CANVA_REFRESHING) return CANVA_REFRESHING;
+  CANVA_REFRESHING = (async () => {
+    const rf = await kvGet(env, 'refresh');
+    if (!rf) throw new HttpError(503, '캔바 계정이 아직 연결되지 않았습니다.');
+    try { return await canvaTokenReq(env, { grant_type: 'refresh_token', refresh_token: rf.v }); }
+    catch (e) {
+      // 다른 작업자가 먼저 갱신했다면 곧 새 토큰이 저장된다. 잠시 기다리며 확인한다
+      if (e.grant) for (let i = 0; i < 6; i++) { await new Promise(r => setTimeout(r, 400)); const t = await fresh(); if (t) return t; }
+      console.error('canva refresh failed', e.message);
+      throw new HttpError(503, '캔바 연결이 끊어졌습니다. 편집팀이 다시 연결해야 합니다.');
+    }
+  })();
+  try { return await CANVA_REFRESHING; } finally { CANVA_REFRESHING = null; }
 }
-async function canvaApi(env, path, body) {
+async function canvaApi(env, path, body, again = true) {
   const tok = await canvaToken(env);
   const r = await fetch(canvaBase(env) + path, body ? { method: 'POST', headers: { authorization: 'Bearer ' + tok, 'content-type': 'application/json' }, body: JSON.stringify(body) } : { headers: { authorization: 'Bearer ' + tok } });
+  // 접근 토큰이 만료 전에 무효가 되면(캔바 쪽 회수) 한 번 새로 받아 다시 시도한다
+  if (r.status === 401 && again) {
+    const a = await kvGet(env, 'access'); let o = null; try { o = a && JSON.parse(a.v); } catch (e) {}
+    if (o && o.t === tok) await kvSet(env, 'access', JSON.stringify({ t: tok, exp: 0 }));
+    return canvaApi(env, path, body, false);
+  }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error('canva ' + path + ' ' + r.status + ' ' + JSON.stringify(j).slice(0, 200));
   return j;

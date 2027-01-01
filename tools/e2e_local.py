@@ -480,11 +480,22 @@ def run():
     v = r.json() if r.status_code == 200 else {}
     check('에세이 표지 시안 2종', r.status_code == 200 and [x['tpl'] for x in v.get('variants', [])] == ['P1', 'P6'] and all(x['art'].startswith('data:image/jpeg;base64,') for x in v['variants']), r.text[:300])
     last = requests.get(CM + '/_state').json()['last']
-    p1 = next((x for x in last if x['tpl'] == 'EAHfWp7prtA'), {})
-    p6 = next((x for x in last if x['tpl'] == 'EAHfWotlMAY'), {})
+    p1 = next((x for x in reversed(last) if x['tpl'] == 'EAHfWp7prtA'), {})
+    p6 = next((x for x in reversed(last) if x['tpl'] == 'EAHfWotlMAY'), {})
     check('제목 줄바꿈·저자 표기', p1.get('data', {}).get('title') == '오늘은 조금\n천천히' and p1['data'].get('author') == '김서윤 지음', p1)
     check('세로쓰기 제목·저자', p6.get('data', {}).get('title', '').startswith('오\n늘\n은\n\n조\n금') and '시\n집' in p6['data'].get('author', ''), p6)
     check('캔바 토큰 갱신(한 번 쓴 갱신 토큰 교체)', requests.get(CM + '/_state').json()['tokens'] > t0)
+    cv0 = v['variants'][0] if v.get('variants') else {}
+    r = au.post('/api/typeset/cover', {'variant': {'layout': 'canva', 'name': '캔바 · ' + cv0.get('name', ''), 'canva': cv0.get('design'), 'ctpl': cv0.get('tpl'), 'art': cv0.get('art'), 'bg': '#f3efe8', 'ink': '#1f1f1f', 'accent': '#1f1f1f', 'font': 'serif'}})
+    check('고른 캔바 시안 저장', r.status_code == 200 and r.json().get('id'), r.text[:200])
+    cpid = r.json().get('id') if r.status_code == 200 else ''
+    r = other.post('/api/typeset/cover', {'variant': {'layout': 'canva', 'name': '캔바', 'canva': cv0.get('design'), 'art': None}})
+    check('남의 캔바 시안 ID로는 저장 불가', r.status_code == 400, r.status_code)
+    r = au.post('/api/typeset/cover', {'variant': {'layout': 'canva', 'name': '캔바', 'canva': 'DAFAKE12345', 'art': None}})
+    check('없는 캔바 시안 ID 거절', r.status_code == 400, r.status_code)
+    if cpid:
+        r = ad.get('/api/admin/proposal/' + cpid)
+        check('편집팀 조판안에 캔바 디자인 ID 기록', r.status_code == 200 and (r.json().get('cover') or {}).get('canva') == cv0.get('design') and (r.json().get('cover') or {}).get('layout') == 'canva', r.text[:200])
     r = au.post('/api/cover/canva', {'title': '대한민국 지방자치단체 공공조달 실무 완전 정복 가이드북', 'author': '박준규', 'genre': '경제·경영', 'size': 'sin'})
     check('긴 제목은 맞는 템플릿이 없으면 빈 결과(자체 엔진으로)', r.status_code == 200 and r.json().get('variants') == [] and r.json().get('reason') == 'fit', r.text[:200])
     r = au.post('/api/cover/canva', {'title': '7일간의 남해 여행', 'author': '정태현', 'genre': '여행', 'size': 'sin'})
@@ -499,6 +510,15 @@ def run():
     r = au.post('/api/cover/canva', {'title': '하루 한 장', 'author': '홍길동', 'genre': '인문', 'size': 'sin'})
     check('하루 한도 초과 안내', r.status_code == 429, r.status_code)
     check('편집팀은 한도 없음', ad.post('/api/cover/canva', {'title': '하루 한 장', 'author': '홍길동', 'genre': '인문', 'size': 'sin'}).status_code == 200)
+    # 접근 토큰이 무효가 된 상태에서 시안 2종을 동시에 만들 때: 갱신은 한 번만, 두 시안 모두 성공
+    requests.get(CM + '/_expire'); t1 = requests.get(CM + '/_state').json()['tokens']
+    r = ad.post('/api/cover/canva', {'title': '느린 오후', 'author': '김서윤', 'genre': '시·에세이', 'size': 'sin'})
+    check('토큰 무효 시 동시 갱신 충돌 없이 시안 2종', r.status_code == 200 and len(r.json().get('variants', [])) == 2, r.text[:200])
+    check('무효 토큰은 새로 받아 씀', requests.get(CM + '/_state').json()['tokens'] > t1)
+    for k in range(3):  # 모의 토큰은 사실상 1초짜리라 매번 동시 갱신이 일어난다. 반복해도 두 시안이 모두 나와야 한다
+        r = ad.post('/api/cover/canva', {'title': '느린 오후', 'author': '김서윤', 'genre': '시·에세이', 'size': 'sin'})
+        if r.status_code != 200 or len(r.json().get('variants', [])) != 2: break
+    check('동시 갱신 반복에도 시안 누락 없음', r.status_code == 200 and len(r.json().get('variants', [])) == 2, r.text[:200])
     did = v['variants'][0]['design'] if v.get('variants') else 'DX'
     check('회원은 캔바 인쇄 PDF 받기 거절', au.get('/api/admin/canva/pdf/' + did).status_code == 403)
     rp = ad.get('/api/admin/canva/pdf/' + did)

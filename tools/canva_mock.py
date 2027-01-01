@@ -11,6 +11,13 @@ PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8798
 TEMPLATES = {'EAHfWp7prtA', 'EAHfWotlMAY', 'EAHfWvjXIXw', 'EAHfWmBMIDI', 'EAHfWuw6-0M', 'EAHfWhkRaUc', 'EAHfWoTrDJw', 'EAHfWktAzr0'}
 ST = {'codes': {}, 'refresh': set(), 'access': set(), 'n': 0, 'jobs': {}, 'last': [], 'tokens': 0, 'moves': 0}
 JPG = b'\xff\xd8\xff\xe0' + b'mock-jpeg' * 8 + b'\xff\xd9'
+try:  # 화면 시험용: 실제로 그려지는 표지 크기 JPEG
+    import io
+    from PIL import Image, ImageDraw
+    _im = Image.new('RGB', (574, 850), (236, 229, 216)); ImageDraw.Draw(_im).rectangle((0, 520, 574, 850), fill=(40, 60, 90))
+    _b = io.BytesIO(); _im.save(_b, 'JPEG', quality=80); JPG = _b.getvalue()
+except Exception:
+    pass
 PDF = b'%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n'
 
 
@@ -50,6 +57,9 @@ class H(BaseHTTPRequestHandler):
             code = nid('code')
             ST['codes'][code] = (q['code_challenge'], q['redirect_uri'])
             return self.send(302, raw=b'', loc=q['redirect_uri'] + '?' + urllib.parse.urlencode({'code': code, 'state': q['state']}))
+        if u.path == '/_expire':  # 접근 토큰을 모두 무효로(캔바 쪽 회수 흉내)
+            ST['access'].clear()
+            return self.send(200, {'ok': True})
         if u.path == '/_state':
             return self.send(200, {'last': ST['last'][-6:], 'tokens': ST['tokens'], 'moves': ST['moves'], 'refresh': len(ST['refresh'])})
         if u.path.startswith('/file/'):
