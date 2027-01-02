@@ -659,6 +659,26 @@ def run():
         check('작가 화면에 본문 1차 컨펌 파일', any(c.get('kind') == 'body' and c.get('status') == 'PENDING' for c in items), items)
         check('작가 컨펌 요청 메일', '컨펌 파일이 올라왔습니다' in last_mail_text(time.time() - 60))
 
+    print('\n[편집팀 예외 취소]')
+    xo = au.post('/api/pay/order', {'spec': pub_spec(files=[{'token': au.up('x1.pdf'), 'role': 'body'}, {'token': au.up('x2.pdf'), 'role': 'cover'}])}).json()
+    au.pay(xo)
+    xb = [x for x in au.get('/api/my/books').json()['books'] if x['orderId'] == xo['orderId']][0]
+    ad.post('/api/admin/books/%s/review' % xb['id'])
+    r = au.post('/api/cancel', {'book': xb['id'], 'reason': ''})
+    check('검토 시작 뒤 회원은 즉시 취소 못 함', r.status_code == 400, r.text)
+    check('회원은 예외 취소 못 함', au.post('/api/admin/orders/%s/cancel' % xo['orderId'], {'confirm': True}).status_code == 403)
+    r = ad.post('/api/admin/orders/%s/cancel' % xo['orderId'], {})
+    check('확인 없이는 취소 안 됨', r.status_code == 400, r.text)
+    t0 = time.time() - 1
+    r = ad.post('/api/admin/orders/%s/cancel' % xo['orderId'], {'confirm': True, 'note': '이번에 한해 취소합니다'})
+    check('편집팀 예외 취소(전액 환불)', r.status_code == 200 and r.json().get('refund') == xo['amount'], r.text)
+    dx = [x for x in ad.get('/api/admin/dashboard?status=all').json()['orders'] if x['orderId'] == xo['orderId']][0]
+    check('주문 환불 반영', dx['status'] in ('CANCELED', 'PARTIAL_CANCELED') and dx['canceled'] == xo['amount'], (dx['status'], dx['canceled']))
+    xb2 = [x for x in au.get('/api/my/books').json()['books'] if x['id'] == xb['id']][0]
+    check('책 취소 상태', xb2['status'] == 'CANCELED', xb2['status'])
+    check('회원 취소 완료 메일', '결제를 취소하고 환불' in last_mail_text(t0) and '이번에 한해' in last_mail_text(t0))
+    check('두 번 취소 거절', ad.post('/api/admin/orders/%s/cancel' % xo['orderId'], {'confirm': True}).status_code == 409)
+
     print('\n[권한]')
     check('비로그인 내 책 거절', requests.get(B + '/api/my/books').status_code == 401)
     check('남의 작업 파일 보내기 거절', other.post('/api/jobs/%s/files' % j['id'], {'tokens': [other.up('z.pdf')]}).status_code in (403, 404))

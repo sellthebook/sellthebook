@@ -2218,6 +2218,29 @@ async function adminCancelDecide(req, env, me, id) {
     vbank ? '가상계좌 결제라 편집팀이 환불 계좌를 확인해 따로 연락드립니다.' : '카드 결제는 카드사에 따라 영업일 기준 3~7일 안에 취소가 반영됩니다.'], link, { label: '진행 상황 보기' });
   return json({ ok: true, manual: vbank && refund > 0 });
 }
+/* 편집팀 예외 취소 (2027-01-02): 기본 검토가 시작돼 회원이 직접 취소할 수 없는 출판 주문을, 편집팀 판단으로 결제 취소·환불한다.
+   책은 취소 상태가 되고 회원에게 취소 완료 메일이 간다. 환불 금액은 0원~남은 결제액(기본: 전액) */
+async function adminOrderCancel(req, env, me, orderId) {
+  if (!me || !isAdminMe(env, me)) throw new HttpError(403, '편집팀만 처리할 수 있습니다.');
+  const b = await readBody(req), note = clean(b.note, 500), won = n => comma(n) + '원';
+  const bk = await env.DB.prepare('SELECT id FROM books WHERE pay_order_id = ?').bind(orderId).first();
+  if (!bk) throw new HttpError(404, '출판 주문의 책을 찾을 수 없습니다.');
+  const t = await cancelTarget(env, me, { book: bk.id });
+  if (t.canceled) throw new HttpError(409, '이미 취소된 주문입니다.');
+  if (t.bk.locked_at) throw new HttpError(409, '저자가 최종 파일을 컨펌한 주문은 여기서 취소할 수 없습니다.');
+  if (!(t.o.status === 'DONE' || t.o.status === 'PARTIAL_CANCELED')) throw new HttpError(409, '결제가 끝난 주문만 취소할 수 있습니다.');
+  const refund = b.refund === undefined || b.refund === '' ? t.amount : Math.round(+b.refund);
+  if (!(refund >= 0 && refund <= t.amount)) throw new HttpError(400, '환불 금액은 0원에서 ' + won(t.amount) + ' 사이로 넣어 주세요.');
+  if (b.confirm !== true) throw new HttpError(400, '취소·환불을 확인해 주세요.');
+  const vbank = /가상계좌/.test(t.o.method || ''), now = nowIso();
+  if (refund > 0 && !vbank) await tossCancel(env, t.o, refund, '편집팀 예외 취소');
+  await markCanceled(env, t, '편집팀이 예외로 결제를 취소했습니다(환불 ' + won(refund) + ')');
+  await env.DB.prepare("INSERT INTO cancels(id, order_id, job_id, book_id, member_id, title, amount, reason, status, refund, staff_note, created_at, decided_at) VALUES (?, ?, NULL, ?, ?, ?, ?, ?, 'DONE', ?, ?, ?, ?)")
+    .bind('c' + hex(crypto.getRandomValues(new Uint8Array(8))), t.o.order_id, t.bk.id, t.o.member_id, t.title, t.amount, '편집팀 예외 취소', refund, note || null, now, now).run();
+  await mailMember(env, t.o.member_id, '[셀더북] 결제가 취소되었습니다 · ' + t.title, ['요청에 따라 결제를 취소하고 환불을 진행했습니다.', '', '· 취소한 신청: ' + t.title, '· 주문번호: ' + t.o.order_id, '· 환불 금액: ' + won(refund), ...(note ? ['· 편집팀 안내: ' + note] : []), '',
+    vbank ? '가상계좌 결제라 편집팀이 환불 계좌를 확인해 따로 연락드립니다.' : '카드 결제는 카드사에 따라 영업일 기준 3~7일 안에 취소가 반영됩니다.'], '/#progress', { label: '진행 상황 보기' });
+  return json({ ok: true, refund, manual: vbank && refund > 0 });
+}
 async function adminBookReview(env, me, id) {
   if (!me || !isAdminMe(env, me)) throw new HttpError(403, '편집팀만 처리할 수 있습니다.');
   const bk = await env.DB.prepare('SELECT * FROM books WHERE id = ?').bind(+id).first();
@@ -2993,6 +3016,7 @@ async function handleApi(req, env, url) {
     const t = await r.json().catch(() => ({}));
     return json({ mode: /^live_/.test(ck) ? 'live' : 'test', widgetKey: /_gck_/.test(ck), status: r.status, code: t.code || '', keyOk: r.status === 404 || t.code === 'NOT_FOUND_PAYMENT' });
   }
+  { const oc = /^\/api\/admin\/orders\/(STB\d{8}-[0-9a-f]{12})\/cancel$/.exec(p); if (oc && method === 'POST') return adminOrderCancel(req, env, me, oc[1]); }
   { const cm = /^\/api\/admin\/cancels\/(c[0-9a-f]{16})$/.exec(p); if (cm && method === 'POST') return adminCancelDecide(req, env, me, cm[1]); }
   { const bm = /^\/api\/admin\/books\/(\d+)\/review$/.exec(p); if (bm && method === 'POST') return adminBookReview(env, me, bm[1]); }
   if (p === '/api/jobs' && method === 'GET') return myJobs(env, me);
