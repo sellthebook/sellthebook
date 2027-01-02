@@ -412,9 +412,11 @@ def run():
     check('거절 뒤 다시 결제 가능', r.status_code == 200 and r.json()['order']['status'] == 'DONE', r.text)
 
     print('\n[추가 결제 · 컨펌 · 내 서점]')
-    po = au.post('/api/pay/order', {'spec': pub_spec(files=[{'token': au.up('c.pdf'), 'role': 'body'}, {'token': au.up('d.pdf'), 'role': 'cover'}])}).json()
+    po = au.post('/api/pay/order', {'spec': pub_spec(color='color', paper='ivory', cover='gloss', files=[{'token': au.up('c.pdf'), 'role': 'body'}, {'token': au.up('d.pdf'), 'role': 'cover'}])}).json()
     au.pay(po)
     pb = [x for x in au.get('/api/my/books').json()['books'] if x['orderId'] == po['orderId']][0]
+    r = ad.post('/api/admin/books/%s/print-quote' % pb['id'], {'preview': True})
+    check('인쇄 견적: 컨펌 전에는 보내지 않음', r.status_code == 200 and not r.json().get('sent') and not r.json().get('ready'), r.text)
     r = ad.post('/api/admin/extra', {'orderId': po['orderId'], 'pages': 240})
     check('추가 결제 요청', r.status_code == 200, r.text)
     ex = [x for x in au.get('/api/extras').json().get('extras', []) if x.get('status') == 'PENDING']
@@ -436,6 +438,20 @@ def run():
         check('컨펌 ' + c.get('kind', ''), r.status_code == 200, r.text)
     pb = [x for x in au.get('/api/my/books').json()['books'] if x['id'] == pb['id']][0]
     check('컨펌 뒤 인쇄 준비(잠김)', pb['locked'], pb)
+    r = ad.post('/api/admin/books/%s/print-quote' % pb['id'], {'preview': True})
+    pq = r.json()
+    check('인쇄 견적: 표지·본문 컨펌 뒤 자동 발송', r.status_code == 200 and pq.get('sent') and pq.get('ready'), r.text)
+    check('인쇄 견적: 양식(제목·용지·마감·파일 링크)', pq.get('subject', '').startswith('[OHK] 『') and '인쇄 견적 요청 (10부)' in pq.get('subject', '') and '미색 모조 100g / 4도 양면' in pq.get('text', '') and '스노우지 250g / 4도 단면 / 유광 코팅' in pq.get('text', '') and '/api/print/' in pq.get('text', ''), pq)
+    check('인쇄 견적: 시험 수신처(크레딧프린트로 안 감)', pq.get('to') == 'print-test@example.com', pq.get('to'))
+    import re as _re
+    lk = _re.findall(r'/api/print/([0-9a-f]{40})/(cover|body)', pq.get('text', ''))
+    check('인쇄 견적: 표지·내지 링크 2개', len(lk) == 2, lk)
+    if lk:
+        r = requests.get(B + '/api/print/%s/%s' % lk[0])
+        check('인쇄소 링크로 로그인 없이 내려받기', r.status_code == 200 and r.content[:4] == b'%PDF' and 'attachment' in r.headers.get('content-disposition', ''), (r.status_code, r.headers.get('content-disposition')))
+        r = requests.get(B + '/api/print/%s/body' % ('0' * 40))
+        check('잘못된 인쇄소 링크 거절', r.status_code == 404, r.status_code)
+    check('회원은 인쇄 견적 메일 못 봄', au.post('/api/admin/books/%s/print-quote' % pb['id'], {'preview': True}).status_code == 403)
     r = au.post('/api/books/%s/files' % pb['id'], {'files': [{'token': au.up('late.pdf'), 'role': 'body'}]})
     check('컨펌 뒤 파일 교체 거절', r.status_code == 400, r.text)
     r = au.post('/api/cancel', {'book': pb['id'], 'reason': '취소'})

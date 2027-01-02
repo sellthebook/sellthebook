@@ -59,6 +59,7 @@ const SCHEMA = [
   'CREATE INDEX IF NOT EXISTS extras_src ON extras(src_order)',
   `CREATE TABLE IF NOT EXISTS social_links(provider TEXT NOT NULL, sub TEXT NOT NULL, member_id INTEGER NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY(provider, sub))`,
   `CREATE INDEX IF NOT EXISTS social_member ON social_links(member_id)`,
+  `CREATE TABLE IF NOT EXISTS print_quotes(book_id INTEGER PRIMARY KEY, token TEXT UNIQUE NOT NULL, cover_id INTEGER, body_id INTEGER, sent_to TEXT, subject TEXT, status TEXT NOT NULL, error TEXT, expires_at INTEGER NOT NULL, created_at INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS indexnow(url TEXT PRIMARY KEY, lastmod TEXT NOT NULL, sent_at INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS withdrawals(member_id INTEGER PRIMARY KEY, status TEXT NOT NULL, reason TEXT NOT NULL DEFAULT '', blockers TEXT NOT NULL DEFAULT '[]', requested_at TEXT NOT NULL, done_at TEXT)`,
   `CREATE TABLE IF NOT EXISTS withdrawn_members(member_id INTEGER PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL, joined_at TEXT NOT NULL, withdrawn_at TEXT NOT NULL, retain_until TEXT NOT NULL)`,
@@ -1136,6 +1137,7 @@ async function cfDecide(req, env, me, id) {
     if (b.agree !== true) throw new HttpError(400, '컨펌 뒤 변경·취소가 제한된다는 안내에 동의해 주세요.');
     await env.DB.prepare("UPDATE confirms SET status = 'CONFIRMED', decided_at = ?, decided_ip = ? WHERE id = ? AND status = 'PENDING'").bind(now, ip, c.id).run();
     await env.DB.prepare('UPDATE books SET locked_at = COALESCE(locked_at, ?) WHERE id = ?').bind(now, c.book_id).run();
+    try { await printQuote(env, c.book_id, {}); } catch (e) { console.error('printQuote', e); }
     await mailAdmins(env, `[셀더북 컨펌] 『${c.b_title}』 ${CF_KIND[c.kind]} ${c.round}차 컨펌`, [`저자 ${me.name} <${me.email}>님이 『${c.b_title}』 ${CF_KIND[c.kind]} ${c.round}차 파일(${c.file_name})을 컨펌했습니다.`, '컨펌 시각: ' + new Date(now + 9 * 3600e3).toISOString().replace('T', ' ').slice(0, 19) + ' (KST)', '', '이 책은 이제 파일·사양·배송지 변경과 취소가 막혔습니다.', SITE + '/#books']);
     return json({ ok: true, status: 'CONFIRMED' });
   }
@@ -1183,6 +1185,83 @@ async function cfPurge(req, env, me) {
   for (let i = 0; i < keys.length; i += 900) await env.FILES.delete(keys.slice(i, i + 900));
   await env.DB.prepare("UPDATE confirms SET file_key = '', attach_key = NULL WHERE book_id = ?").bind(b.id).run();
   return json({ ok: true, removed: keys.length });
+}
+
+/* 인쇄 견적 요청 (2027-01-02): 저자가 표지·본문 최종 파일을 모두 컨펌하면 사이트가 크레딧프린트에 견적 요청 메일을 보낸다.
+   양식은 편집팀이 지메일로 보내 온 견적 요청 메일을 따른다. 파일은 기한(14일)이 있는 내려받기 링크로 건넨다(대용량이라 첨부하지 않음).
+   받는 곳: PRINT_QUOTE_TO(없으면 크레딧프린트), 참조·답장: 편집팀 메일(REPLY_TO). 서명 전화: QUOTE_TEL(없으면 대표전화). 책마다 한 번만 보낸다 */
+const PRINT_TO_DEFAULT = 'info@creditprint.co.kr';
+const PRINT_LINK_DAYS = 14;
+const PRINT_SIZE_NAMES = { '46': '4×6판', a5: 'A5', sin: '신국판', b5: '4×6배판', a4: 'A4' };
+async function printQuoteDraft(env, bookId) {
+  const bk = await env.DB.prepare('SELECT * FROM books WHERE id = ?').bind(+bookId).first();
+  if (!bk) throw new HttpError(404, '책을 찾을 수 없습니다.');
+  const o = await env.DB.prepare('SELECT spec FROM pay_orders WHERE order_id = ?').bind(bk.pay_order_id).first();
+  let s = {}; try { s = JSON.parse(o && o.spec || '{}'); } catch (e) { }
+  const pick = k => env.DB.prepare("SELECT id, file_key, file_name, size FROM confirms WHERE book_id = ? AND kind = ? AND status = 'CONFIRMED' ORDER BY round DESC LIMIT 1").bind(bk.id, k).first();
+  const cover = await pick('cover'), body = await pick('body');
+  const size = SIZES[s.size] ? s.size : (SIZES[bk.size] ? bk.size : 'a5'), [w, h] = SIZES[size];
+  const pages = Math.round(+s.pages || +bk.pages) || 0, qty = Math.round(+s.qty) || 0;
+  const color = (s.color || bk.color) === 'color', wing = !!s.wing && size !== 'a4';
+  return { bk, s, cover, body, size, w, h, pages, qty, color, wing, paper: PAPER_NAME[paperOf({ ...s, color: color ? 'color' : 'bw' })] };
+}
+function printQuoteMail(env, d, links, until) {
+  const title = d.bk.title, tel = String(env.QUOTE_TEL || '1800-9386').trim();
+  const subject = '[OHK] 『' + title + '』 인쇄 견적 요청 (' + d.qty + '부)';
+  const due = until ? (() => { const t = new Date(until + 9 * 3600e3); return (t.getUTCMonth() + 1) + '월 ' + t.getUTCDate() + '일'; })() : '';
+  const lines = ['안녕하세요, 크레딧프린트 담당자님.', '주식회사 신의의지 / 오에이치케이(OHK) 오혜교입니다.', '', '『' + title + '』 ' + d.qty + '부 인쇄 견적을 요청드립니다.', '',
+    '■ 제작 사양', '- 도서명: 『' + title + '』', '- 수량: ' + d.qty + '부', '- 판형: ' + PRINT_SIZE_NAMES[d.size] + ' (' + d.w + '×' + d.h + 'mm)', '- 분량: ' + d.pages + 'p',
+    '- 제본: 무선제본' + (d.wing ? ' (날개 좌우 각 80mm)' : ''), '- 표지: 스노우지 250g / 4도 단면 / ' + (d.s.cover === 'gloss' ? '유광' : '무광') + ' 코팅', '- 내지: ' + d.paper + ' / ' + (d.color ? '4도' : '1도') + ' 양면', '',
+    '■ 인쇄용 파일' + (due ? ' (내려받기 링크, ' + due + '까지)' : ''),
+    '1. 표지: ' + (links.cover ? links.cover + (d.cover ? ' (' + d.cover.file_name + ')' : '') : '(준비 중)'),
+    '2. 내지: ' + (links.body ? links.body + (d.body ? ' (' + d.body.file_name + ')' : '') : '(준비 중)'), '',
+    '파일 검토 후 견적서와 예상 출고 일정 회신 부탁드리겠습니다.', '감사합니다.', '', '오혜교 드림', '주식회사 신의의지 / 오에이치케이(OHK)', tel + ' | ' + (REPLY_TO || [...adminSet(env)][0] || '')];
+  return { subject, text: lines.join('\n') };
+}
+// force: 편집팀이 관리자 화면에서 다시 보내기(표지·본문 중 하나만 컨펌돼 있어도 보냄), preview: 보내지 않고 문안만
+async function printQuote(env, bookId, opt) {
+  const d = await printQuoteDraft(env, bookId);
+  if (d.bk.status === 'CANCELED') return { skipped: 'canceled' };
+  const prev = await env.DB.prepare('SELECT * FROM print_quotes WHERE book_id = ?').bind(d.bk.id).first();
+  if (!opt.preview && !opt.force && prev && prev.status === 'SENT') return { skipped: 'sent' };
+  if (!opt.force && !opt.preview && (!d.cover || !d.body)) return { skipped: 'waiting' };
+  const token = prev && prev.token || hex(crypto.getRandomValues(new Uint8Array(20)));
+  const until = Date.now() + PRINT_LINK_DAYS * 86400e3;
+  const links = { cover: d.cover ? SITE + '/api/print/' + token + '/cover' : '', body: d.body ? SITE + '/api/print/' + token + '/body' : '' };
+  const m = printQuoteMail(env, d, links, until), to = String(env.PRINT_QUOTE_TO || PRINT_TO_DEFAULT).trim();
+  if (opt.preview) return { to, subject: m.subject, text: m.text, ready: !!(d.cover && d.body), sent: prev && prev.status === 'SENT' ? prev.created_at : 0 };
+  const now = Date.now();
+  await env.DB.prepare('INSERT INTO print_quotes(book_id, token, cover_id, body_id, sent_to, subject, status, error, expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, ?) ON CONFLICT(book_id) DO UPDATE SET cover_id = excluded.cover_id, body_id = excluded.body_id, sent_to = excluded.sent_to, subject = excluded.subject, status = excluded.status, error = NULL, expires_at = excluded.expires_at, created_at = excluded.created_at')
+    .bind(d.bk.id, token, d.cover ? d.cover.id : null, d.body ? d.body.id : null, to, m.subject, 'SENDING', until, now).run();
+  const cc = [...new Set([REPLY_TO, ...adminSet(env)].map(x => String(x || '').trim()).filter(x => x && x.toLowerCase() !== to.toLowerCase()))];
+  try {
+    await env.EMAIL.send({ to, ...(cc.length ? { cc } : {}), from: { email: MAIL_FROM.email, name: '오에이치케이(OHK)' }, ...(REPLY_TO ? { replyTo: REPLY_TO } : {}), subject: m.subject, text: m.text });
+    await env.DB.prepare("UPDATE print_quotes SET status = 'SENT' WHERE book_id = ?").bind(d.bk.id).run();
+    return { sent: true, to, subject: m.subject };
+  } catch (e) {
+    await env.DB.prepare("UPDATE print_quotes SET status = 'FAIL', error = ? WHERE book_id = ?").bind(String(e && e.message || e).slice(0, 300), d.bk.id).run();
+    await mailAdmins(env, '[셀더북 확인 필요] 인쇄 견적 요청 메일을 보내지 못했습니다 · ' + d.bk.title, ['『' + d.bk.title + '』 표지·본문 컨펌이 끝나 ' + to + '로 견적 요청 메일을 보내려 했지만 실패했습니다.', '오류: ' + String(e && e.message || e), '', '아래 문안을 지메일로 직접 보내 주세요.', '', '제목: ' + m.subject, '', m.text]);
+    return { sent: false, error: String(e && e.message || e) };
+  }
+}
+async function adminPrintQuote(req, env, me, id) {
+  if (!me || !isAdminMe(env, me)) throw new HttpError(403, '편집팀만 보낼 수 있습니다.');
+  const b = await readBody(req);
+  const r = await printQuote(env, id, b.preview ? { preview: true } : { force: true });
+  if (r.skipped === 'canceled') throw new HttpError(409, '취소된 책입니다.');
+  return json({ ok: true, ...r });
+}
+// 인쇄소 내려받기: 견적 메일의 링크(토큰)로 컨펌된 최종 파일을 내려보낸다. 기한이 지나거나 파일을 정리했으면 막는다
+async function printFile(env, token, kind) {
+  needFiles(env);
+  const q = await env.DB.prepare('SELECT * FROM print_quotes WHERE token = ?').bind(token).first();
+  if (!q) throw new HttpError(404, '파일을 찾을 수 없습니다.');
+  if (q.expires_at < Date.now()) throw new HttpError(410, '내려받기 기한이 지났습니다. 셀더북 편집팀에 다시 요청해 주세요.');
+  const cid = kind === 'cover' ? q.cover_id : q.body_id;
+  const c = cid ? await env.DB.prepare('SELECT file_key, file_name FROM confirms WHERE id = ? AND book_id = ?').bind(cid, q.book_id).first() : null;
+  if (!c || !c.file_key) throw new HttpError(404, '파일이 정리되어 더 이상 내려받을 수 없습니다. 셀더북 편집팀에 다시 요청해 주세요.');
+  const obj = await env.FILES.get(c.file_key); if (!obj) throw new HttpError(404, '파일을 찾을 수 없습니다.');
+  return new Response(obj.body, { headers: { 'content-type': obj.httpMetadata && obj.httpMetadata.contentType || 'application/octet-stream', 'content-disposition': "attachment; filename*=UTF-8''" + encodeURIComponent(c.file_name || (kind + '.pdf')), 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff', 'x-robots-tag': 'noindex' } });
 }
 
 /* ---------- 파일 준비: 내지 자동 조판안(브라우저 렌더링) + 표지 시안 묶음(proposals) ----------
@@ -1446,6 +1525,9 @@ function quoteOf(s) {
   return { rows, supply, vat, amount: supply + vat };
 }
 const SVC = { edit: '휴먼터치 편집기획', cover: '표지 디자인', layout: '내지 디자인' };
+// 본문 용지(2027-01-02): 흑백은 백색 모조 100g, 컬러는 미색·백색 모조 100g 중 신청자가 고른다. 옛 주문(값 없음)은 백색
+const paperOf = s => s && s.color === 'color' && s.paper === 'ivory' ? 'ivory' : 'white';
+const PAPER_NAME = { white: '백색 모조 100g', ivory: '미색 모조 100g' };
 // Workers에는 로캘별 숫자 표기 데이터가 없어 toLocaleString이 쉼표를 넣지 않는다 → 직접 넣는다
 function comma(n) { return String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
 const optPrice = (k, pages) => Math.ceil(PAY_PRICE.opt[k] * Math.max(pages, PAY_PRICE.basePages) / PAY_PRICE.basePages / 1000) * 1000;
@@ -2147,7 +2229,7 @@ async function payOrder(req, env, me) {
     if (miss.length) throw new HttpError(400, miss.map(r => PUB_ROLE[r]).join(', ') + ' 파일을 올려 주세요.');
     files = await claimMine(env, me, s.files, 'order:' + orderId, 3);
   }
-  const spec = JSON.stringify(service ? { kind: 'service', svc: s.svc, title, pages: s.svc === 'cover' ? 0 : Math.round(+s.pages), due: clean(s.due, 20), msg: clean(s.msg, 2000), files } : { ...s, title, author, files }).slice(0, 20000);
+  const spec = JSON.stringify(service ? { kind: 'service', svc: s.svc, title, pages: s.svc === 'cover' ? 0 : Math.round(+s.pages), due: clean(s.due, 20), msg: clean(s.msg, 2000), files } : { ...s, title, author, paper: paperOf(s), cover: s.cover === 'gloss' ? 'gloss' : 'matte', files }).slice(0, 20000);
   await env.DB.prepare('INSERT INTO pay_orders(order_id, member_id, kind, order_name, supply, vat, amount, spec, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
     .bind(orderId, me.id, service ? 'service' : 'publish', orderName, q.supply, q.vat, q.amount, spec, 'READY', nowIso()).run();
   if (prop) await env.DB.prepare('UPDATE proposals SET order_id = ?, updated_at = ? WHERE id = ?').bind(orderId, Date.now(), prop.id).run();
@@ -2207,7 +2289,7 @@ async function notifyPaid(env, orderId) {
       ? ['장바구니 주문 ' + s.items.length + '건', '연락처: ' + (s.phone || ''), ...s.items.flatMap((it, i) => [(i + 1) + '. ' + (SVC[it.svc] || it.svc) + ' · ' + it.title + (it.pages ? ' · ' + it.pages + '쪽' : '') + (it.due ? ' · 희망 완료일 ' + it.due : '') + (it.msg ? ' · 요청: ' + it.msg : ''), ...upLines(it.files, '   ')]), ...(s.items.some(it => it.files && it.files.length) ? ['(첨부 파일은 편집팀 계정으로 로그인한 브라우저에서 열립니다)'] : [])]
       : o.kind === 'service'
       ? ['작업: ' + (SVC[s.svc] || s.svc), '도서: ' + s.title, s.pages ? '원고 면수: ' + s.pages + '쪽' : '', s.due ? '희망 완료일: ' + s.due : '', s.msg ? '요청 사항: ' + s.msg : '', ...upLines(s.files), s.files && s.files.length ? '(첨부 파일은 편집팀 계정으로 로그인한 브라우저에서 열립니다)' : '']
-      : ['도서: ' + s.title + ' / 저자 ' + s.author, '사양: ' + (s.color === 'color' ? '4도 컬러' : '1도 흑백') + ' · ' + s.pages + '쪽 · ' + s.qty + '권', '휴먼터치: ' + (s.touch === 'edit' ? '편집기획(유료)' : '기본 검토'), '표지: ' + (s.cvMode === 'design' ? '디자인 맡김' : s.cvMode === 'up' ? '직접 제작' : '무료 템플릿·AI 시안'), '본문: ' + (s.msMode === 'layout' ? '내지 디자인 맡김' : s.msMode === 'auto' ? 'AI 자동 조판' : '본문 PDF'),
+      : ['도서: ' + s.title + ' / 저자 ' + s.author, '사양: ' + (SIZE_NAMES[s.size] || '') + ' · ' + (s.color === 'color' ? '4도 컬러' : '1도 흑백') + ' · ' + s.pages + '쪽 · ' + s.qty + '권', '용지·마감: 본문 ' + PAPER_NAME[paperOf(s)] + ' · 표지 스노우지 250g ' + (s.cover === 'gloss' ? '유광' : '무광') + ' 코팅' + (s.wing && s.size !== 'a4' ? ' · 책날개 있음' : ''), '휴먼터치: ' + (s.touch === 'edit' ? '편집기획(유료)' : '기본 검토'), '표지: ' + (s.cvMode === 'design' ? '디자인 맡김' : s.cvMode === 'up' ? '직접 제작' : '무료 템플릿·AI 시안'), '본문: ' + (s.msMode === 'layout' ? '내지 디자인 맡김' : s.msMode === 'auto' ? 'AI 자동 조판' : '본문 PDF'),
           s.proposalId ? '조판안·표지 시안: ' + SITE + '/api/admin/proposal/' + s.proposalId + ' (편집팀 계정으로 로그인한 브라우저에서 열기)' : '',
           s.proposalId && s.msMode === 'auto' ? '내지 조판본 PDF(RGB, 입고 전 CMYK·K100 변환): ' + SITE + '/api/admin/proposal/' + s.proposalId + '/pdf' : '',
           ...(s.files || []).map(f => (PUB_ROLE[f.role] || '파일') + ': ' + f.name + ' (' + upSize(f.size) + ') ' + SITE + '/api/admin/uploads/' + f.token), (s.files || []).length ? '(첨부 파일은 편집팀 계정으로 로그인한 브라우저에서 열립니다)' : ''];
@@ -2245,7 +2327,7 @@ async function mailPaid(env, o, s) {
     hello = wait ? '{name}님, 『' + s.title + '』 출판 신청의 입금 계좌를 안내해 드립니다.' : '{name}님, 결제가 완료되어 신청이 접수되었습니다.';
     const opts = [s.touch === 'edit' ? '휴먼터치 편집기획' : '', s.cvMode === 'design' ? '표지 디자인' : '', s.msMode === 'layout' ? '내지 디자인' : ''].filter(Boolean);
     lines = [...(wait ? [dueLine('결제가 끝나고 에디터 기본 검토를 시작합니다.')] : []), ...pay,
-      '## 신청 내용', '· 도서: 『' + s.title + '』 · ' + (s.author || ''), '· 사양: ' + (s.color === 'color' ? '4도 컬러' : '1도 흑백') + ' · ' + s.pages + '쪽 · ' + s.qty + '권', ...(opts.length ? ['· 맡긴 작업: ' + opts.join(', ')] : []),
+      '## 신청 내용', '· 도서: 『' + s.title + '』 · ' + (s.author || ''), '· 사양: ' + (s.color === 'color' ? '4도 컬러' : '1도 흑백') + ' · ' + s.pages + '쪽 · ' + s.qty + '권', '· 본문 용지: ' + PAPER_NAME[paperOf(s)], ...(opts.length ? ['· 맡긴 작업: ' + opts.join(', ')] : []),
       '## 향후 진행 절차', '· 결제 → 기본 검토 → 파일 컨펌 → 인쇄 → 판매 시작 순으로 진행하며, 단계가 바뀔 때마다 진행 상황 화면과 메일로 알려 드립니다.', ...(s.touch === 'edit' ? [touchNote] : []), ...refundPub];
     link = '/#progress';
   } else if (o.kind === 'service') {
@@ -2614,6 +2696,7 @@ async function handleApi(req, env, url) {
   if (p === '/api/auth/mfa/setup' && method === 'POST') return mfaSetup(env, me);
   if (p === '/api/auth/mfa/enable' && method === 'POST') return mfaEnable(req, env, me);
   if (p === '/api/auth/mfa/verify' && method === 'POST') return mfaVerify(req, env, me);
+  if ((m = p.match(/^\/api\/print\/([0-9a-f]{40})\/(cover|body)$/)) && method === 'GET') return printFile(env, m[1], m[2]);
   if (p === '/api/me' && method === 'GET') return json({ member: memberOut(env, me), social: socialOn(env), ended: me ? '' : (SESSION_END.get(req) || '') });
   if ((m = p.match(/^\/api\/auth\/social\/(naver|kakao|facebook)$/)) && method === 'GET') return socialStart(env, url, m[1]);
   if ((m = p.match(/^\/api\/auth\/social\/(naver|kakao|facebook)\/callback$/)) && method === 'GET') return socialCallback(req, env, url, m[1]);
@@ -2662,6 +2745,7 @@ async function handleApi(req, env, url) {
   if (p === '/api/admin/repay' && method === 'POST') return adminRepay(req, env, me);
   if (p === '/api/admin/test-cancel' && method === 'POST') return adminTestCancel(req, env, me);
   { const am = /^\/api\/admin\/books\/(\d{1,9})\/ask$/.exec(p); if (am && method === 'POST') return adminBookAsk(req, env, me, +am[1]); }
+  { const pq = /^\/api\/admin\/books\/(\d{1,9})\/print-quote$/.exec(p); if (pq && method === 'POST') return adminPrintQuote(req, env, me, +pq[1]); }
   if (p === '/api/admin/mail-samples' && method === 'POST') return adminMailSamples(env, me, await readBody(req));
   if (p === '/api/admin/mail-test' && method === 'POST') {
     if (!me || !isAdminMe(env, me)) throw new HttpError(403, '편집팀만 보낼 수 있습니다.');

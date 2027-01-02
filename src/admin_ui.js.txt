@@ -155,4 +155,10 @@ document.addEventListener('click',async e=>{const b=e.target.closest('#cvSpreadG
   }catch(x){m.textContent=x.message}b.disabled=false});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-bst]');if(!b)return;b.disabled=true;
   api('admin/books/status',{id:+b.dataset.bid,status:b.dataset.bst}).then(()=>{SRV.books=null;PUB=null;renderBooks()}).catch(x=>{b.disabled=false;const er=$('#bkErr');if(er)er.textContent=x.message})});
+/* 편집팀: 크레딧프린트 인쇄 견적 요청 메일 — 표지·본문이 모두 컨펌되면 자동으로 나간다. 여기서는 문안 확인과 다시 보내기 */
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-pq]');if(!b)return;const u=['admin/books',b.dataset.pq,'print-quote'].join('/');b.disabled=true;
+  try{const r=await api(u,{preview:true});
+    modal('<h2 id="mdT">인쇄 견적 요청 메일</h2><p class="note">'+(r.sent?'보낸 시각: '+esc(new Date(r.sent).toLocaleString('ko-KR'))+'. ':'아직 보내지 않았습니다. ')+(r.ready?'표지·본문 컨펌이 모두 끝났습니다.':'표지·본문 중 컨펌되지 않은 파일이 있습니다.')+' 받는 곳: '+esc(r.to)+' (참조·답장: 편집팀 메일)</p><p><b>'+esc(r.subject)+'</b></p><pre style="white-space:pre-wrap;font:inherit;font-size:14px;background:#f5f5f7;border-radius:12px;padding:14px 16px;max-height:50vh;overflow:auto">'+esc(r.text)+'</pre><p class="note">링크는 다시 보낼 때 새 기한(14일)으로 바뀝니다.</p><button class="btn p" type="button" id="pqSend">'+(r.sent?'다시 보내기':'지금 보내기')+'</button> <button class="btn" type="button" data-close>닫기</button><p class="note" id="pqMsg" role="status"></p>');
+    const g=$('#pqSend');g.addEventListener('click',async()=>{g.disabled=true;try{const x=await api(u,{});$('#pqMsg').textContent=x.sent?x.to+'로 보냈습니다.':'보내지 못했습니다: '+(x.error||'')}catch(y){$('#pqMsg').textContent=y.message;g.disabled=false}})}
+  catch(x){const er=$('#bkErr');if(er)er.textContent=x.message}b.disabled=false});
 Object.assign(ADMIN,{renderAdmin,renderMembers,renderWdAdmin});

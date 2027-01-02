@@ -439,6 +439,7 @@ body:not(.is-member) .side .m-only,body.is-member .side .g-only,body:not(.is-adm
           <div class="st" data-s="2" hidden>
             <div class="q">판형</div><div class="opt" id="oSize"></div>
             <div class="q">본문 인쇄</div><div class="opt" id="oColor"></div>
+            <div class="q">본문 용지</div><div class="opt" id="oPaper"></div><p class="note">흑백 본문은 백색 모조 100g으로 인쇄합니다. 컬러 본문은 미색과 백색 모조 100g 중에서 고를 수 있습니다. 표지는 스노우지 250g입니다.</p>
             <p class="note">본문에 사진이 10개 이상 들어가면 잉크 사용량에 따라 1권 인쇄비가 10,000원부터 시작할 수 있습니다. 원고를 확인한 뒤 개별로 안내드리며, 동의하신 경우에 진행합니다.</p>
             <div class="q">면수와 첫 인쇄 부수</div>
             <div style="display:grid;grid-template-columns:repeat(2,minmax(0,160px));gap:12px"><div><label class="f" for="iPages" style="margin-top:0">면수</label><input type="number" id="iPages" min="50" max="800" step="2" inputmode="numeric"></div><div><label class="f" for="iQty" style="margin-top:0">인쇄 부수</label><input type="number" id="iQty" min="10" max="10000" inputmode="numeric"></div></div>
@@ -987,7 +988,9 @@ footer{font-size:14px}
 .hero-badge:not(.done) img{opacity:0}
 .hero-badge.spin img{animation:heroBadgeSpin 1.25s cubic-bezier(.22,.8,.24,1) both}
 @keyframes heroBadgeSpin{0%{transform:rotate(-360deg) scale(.35);opacity:0}18%{opacity:1}68%{transform:rotate(14deg) scale(1.07)}84%{transform:rotate(-5deg) scale(.98)}100%{transform:rotate(0) scale(1);opacity:1}}
-@media(prefers-reduced-motion:reduce){.hero-badge.spin img{animation:none}}
+.hero-badge.done img{animation:heroBadgeFloat 3.6s ease-in-out infinite;will-change:transform}
+@keyframes heroBadgeFloat{0%,100%{transform:translateY(0) rotate(0)}25%{transform:translateY(-2.6%) rotate(-1.6deg)}50%{transform:translateY(-4%) rotate(0)}75%{transform:translateY(-2.6%) rotate(1.6deg)}}
+@media(prefers-reduced-motion:reduce){.hero-badge.spin img,.hero-badge.done img{animation:none}}
 </style>
 <div class="ov" id="ov" hidden><div class="md" role="dialog" aria-modal="true" aria-labelledby="mdT"><button class="x" id="mdX" aria-label="닫기">×</button><div id="mdB"></div></div></div>
 
@@ -1406,7 +1409,7 @@ function syncPrep(){if(!W.prep)W.prep=W.msMode==='ready'?'pdf':W.cvMode==='up'?'
   else{W.msMode='ready';W.cvMode=W.cvPro?'design':'up'}}
 document.addEventListener('click',e=>{const a=e.target.closest('[data-preset]');if(a&&a.dataset.preset==='all'){W.prep='pdf';W.cvPro=false;syncPrep();if(W.step<3&&W.title&&W.author)W.step=3}});
 const STEPS=['책 정보','인쇄 사양','파일 준비','최종 검토'];
-const blank=()=>({id:null,step:1,title:'',sub:'',author:'',cat:'',age:'전체 이용가',size:'a5',color:'bw',pages:250,qty:10,cover:'matte',wing:false,prep:'ms',dsg:'ai',cvPro:false,doc:'',msMode:'auto',ms:'',cvMode:'free',tpl:0,aiv:null,tplOk:false,pid:null,tset:null,cvFile:'',touch:'basic',price:0,isbn:true,own:true,ext:true,ebook:true});
+const blank=()=>({id:null,step:1,title:'',sub:'',author:'',cat:'',age:'전체 이용가',size:'a5',color:'bw',pages:250,qty:10,cover:'matte',paper:'white',wing:false,prep:'ms',dsg:'ai',cvPro:false,doc:'',msMode:'auto',ms:'',cvMode:'free',tpl:0,aiv:null,tplOk:false,pid:null,tset:null,cvFile:'',touch:'basic',price:0,isbn:true,own:true,ext:true,ebook:true});
 /* ===== AI 표지 시안: 참고 이미지 → 서버(비전 모델이 8가지 단행본 구성 중 3개 설계 + FLUX.2 배경 아트) → 실제 서체로 제목 합성 ===== */
 let AIREF=[null,null],AIRES=null,TSPV=null,TSBUSY=false,AIBUSY=false;
 const AIFONT={serif:"'Noto Serif KR','Nanum Myeongjo',serif",sans:"Pretendard,'Apple SD Gothic Neo',sans-serif",hand:"'Nanum Pen Script',cursive"};
@@ -1703,6 +1706,8 @@ function wzRender(){if(W.step>STEPS.length)W.step=STEPS.length;
   if(W.pages<C.minPages)W.pages=C.minPages;const noWing=W.size==='a4';if(noWing)W.wing=false;
   $('#oSize').innerHTML=radio('size',C.sizes.map(s=>({v:s.id,b:s.name,s:s.w+'×'+s.h+'mm · '+s.use})),W.size);
   $('#oColor').innerHTML=radio('color',[{v:'bw',b:'1도 흑백',s:'250쪽 1권 7,000원'},{v:'color',b:'4도 컬러',s:'250쪽 1권 9,000원'}],W.color);
+  if(W.color!=='color'||W.paper!=='ivory')W.paper='white';
+  $('#oPaper').innerHTML=radio('paper',[{v:'white',b:'백색 모조 100g',s:'흰 바탕 · 선명함'},{v:'ivory',b:'미색 모조 100g',s:W.color==='color'?'노란빛 · 눈이 편안함':'컬러에서만 선택',dis:W.color!=='color'}],W.paper);
   $('#oCover').innerHTML=radio('cover',C.covers.map(c=>({v:c.id,b:c.name,s:c.d})),W.cover);
   $('#oWing').innerHTML=radio('wing',[{v:'0',b:'없음',s:'기본'},{v:'1',b:'있음',s:'앞·뒤 각 '+C.wingW+'mm',dis:noWing}],W.wing?'1':'0');
   syncPrep();
@@ -1731,7 +1736,7 @@ function wzSum(){spreadDraw();
   $('#sTitle').textContent=W.title||'새 종이책';$('#sMini').textContent=W.title||'제목';
   const g=TPL[W.tpl]||TPL[0];$('#sMini').style.background='linear-gradient(160deg,'+g[0]+','+g[1]+')';
   if(W.cvMode==='free'&&W.aiv&&W.aiv.layout==='canva'&&/^data:image\/jpeg/.test(W.aiv.art||'')){$('#sMini').style.background='url("'+W.aiv.art+'") center/cover';$('#sMini').textContent=''}
-  $('#sSize').textContent=r.sz.name+' '+r.sz.w+'×'+r.sz.h+'mm';$('#sColor').textContent=W.color==='bw'?'1도 흑백':'4도 컬러';
+  $('#sSize').textContent=r.sz.name+' '+r.sz.w+'×'+r.sz.h+'mm';$('#sColor').textContent=(W.color==='bw'?'1도 흑백':'4도 컬러')+' · '+(W.paper==='ivory'?'미색':'백색')+' 모조 100g';
   $('#sPages').textContent=W.pages+'쪽';$('#sCover').textContent=r.cv.name+(W.wing?' · 날개':'');$('#sSpine').textContent=r.spine+'mm';$('#sTouch').textContent=W.touch==='edit'?'편집기획':'기본 검토(무료)';
   const vat=Math.round(r.k.total*.1);$('#sCost').innerHTML=r.k.rows.map(x=>'<dt>'+x[0]+'</dt><dd>'+won(x[1])+'</dd>').join('')+'<dt>공급가액</dt><dd>'+won(r.k.total)+'</dd><dt>부가세 (10%)</dt><dd>'+won(vat)+'</dd>';$('#sTotal').textContent=won(r.k.total+vat);const mb=$('#wzMbar');if(mb)mb.innerHTML='<span>'+esc(r.sz.name)+' · '+(W.color==='bw'?'흑백':'컬러')+' · '+W.pages+'쪽 · '+W.qty+'권<b>'+won(r.k.total+vat)+'</b></span><button type="button" data-sumgo>사양서 보기 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>';
   $('#sPrice').textContent=won(r.price);$('#sROwn').textContent=W.own?won(r.rOwn):'판매 안 함';$('#sRExt').textContent=ext?won(r.rExt):(W.isbn?'판매 안 함':'ISBN 필요');
@@ -1744,7 +1749,7 @@ function wzSum(){spreadDraw();
 }
 $('#wzForm').addEventListener('change',e=>{const t=e.target,n=t.name;
   if(t.closest('[data-checker]')||t.closest('.chk'))return;
-  if(n==='color')W.color=t.value;else if(n==='size')W.size=t.value;else if(n==='cover')W.cover=t.value;else if(n==='wing')W.wing=t.value==='1';else if(n==='dsg')W.dsg=t.value;else if(n==='tpl'){W.tpl=+t.value;W.aiv=null;W.tplOk=true;aiDraw()}else if(n==='isbn')W.isbn=t.value==='1';else if(n==='touch')W.touch=t.value;else if(n==='preset'){W.prep=t.value}
+  if(n==='color')W.color=t.value;else if(n==='size')W.size=t.value;else if(n==='cover')W.cover=t.value;else if(n==='paper')W.paper=t.value;else if(n==='wing')W.wing=t.value==='1';else if(n==='dsg')W.dsg=t.value;else if(n==='tpl'){W.tpl=+t.value;W.aiv=null;W.tplOk=true;aiDraw()}else if(n==='isbn')W.isbn=t.value==='1';else if(n==='touch')W.touch=t.value;else if(n==='preset'){W.prep=t.value}
   else if(t.id==='cOwn')W.own=t.checked;else if(t.id==='cEbook')W.ebook=t.checked;else if(t.id==='cExt')W.ext=t.checked;else if(t.id==='iCat')W.cat=t.value;else if(t.id==='iAge')W.age=t.value;
   else if(t.id==='fMs'){const f=t.files[0];if(f&&!/\.pdf$/i.test(f.name)){W.ms='';t.value='';wzRender();$('#wzErr').textContent='PDF 파일만 올릴 수 있습니다.';return}if(f&&f.size>UPL_SIZE){W.ms='';t.value='';wzRender();$('#wzErr').textContent='파일 하나는 95MB까지 올릴 수 있습니다. PDF를 압축해 다시 저장하거나 대표전화 1800-9386으로 알려 주세요.';return}W.ms=f?f.name+' ('+fsz(f.size)+')':''}
   else if(t.id==='fCv'){const f=t.files[0];if(f&&f.size>UPL_SIZE){W.cvFile='';t.value='';wzRender();$('#wzErr').textContent='파일 하나는 95MB까지 올릴 수 있습니다. PDF를 압축해 다시 저장하거나 대표전화 1800-9386으로 알려 주세요.';return}W.cvFile=f?f.name:''}
@@ -1798,7 +1803,7 @@ const payMsg=x=>x&&x.code==='USER_CANCEL'?'결제를 마치지 않았습니다. 
 async function payStart(){const b=$('#bNext'),er=$('#wzErr');er.textContent='';b.disabled=true;let o;
   try{if(W.cvMode==='free'){const v=W.aiv||tplVariant(W.tpl),j=await api('typeset/cover',{id:W.pid,variant:{...v,tpl:W.aiv?null:W.tpl}});W.pid=j.id}
     const files=await pubFiles(b);
-    o=await api('pay/order',{spec:{title:W.title,author:W.author,color:W.color,pages:W.pages,qty:calc(W).k.qty,touch:W.touch,cvMode:W.cvMode,msMode:W.msMode,size:W.size,cover:W.cover,wing:W.wing,isbn:W.isbn,price:calc(W).price,own:W.own,ext:W.ext&&W.isbn,ebook:W.ebook,tpl:W.tpl,proposalId:W.pid||'',files}})}
+    o=await api('pay/order',{spec:{title:W.title,author:W.author,color:W.color,pages:W.pages,qty:calc(W).k.qty,touch:W.touch,cvMode:W.cvMode,msMode:W.msMode,size:W.size,cover:W.cover,paper:W.color==='color'&&W.paper==='ivory'?'ivory':'white',wing:W.wing,isbn:W.isbn,price:calc(W).price,own:W.own,ext:W.ext&&W.isbn,ebook:W.ebook,tpl:W.tpl,proposalId:W.pid||'',files}})}
   catch(x){er.textContent=x.message;b.disabled=false;b.textContent=b.dataset.t0||b.textContent;return}
   b.disabled=false;b.textContent=b.dataset.t0||b.textContent;payOpen(o,{kind:'publish',w:{...W}})}
 /* 출판 신청 파일: 본문 PDF·표지 PDF·원고를 결제 전에 올려 주문에 붙인다. 임시 저장에서 다시 열면 파일은 다시 골라야 한다 */
@@ -1982,7 +1987,7 @@ function bkDraw(){const el=$('#bookList'),adm=getMember().admin,bs=BKL;
   const F=[['all','전체'],['cf','컨펌 필요'],['ON_SALE','판매 중'],['MAKING','편집팀 확인 중'],['STOPPED','판매 중지'],['CANCELED','취소됨']].map(([f,l])=>[f,l,bs.filter(b=>bkIs(b,f)).length]).filter(x=>x[0]==='all'||x[2]);
   if(!F.some(x=>x[0]===BKF))BKF='all';const L=bs.filter(b=>bkIs(b,BKF));
   el.innerHTML=(F.length>2?'<div class="bkbar" role="group" aria-label="상태별 보기">'+F.map(([f,l,n])=>'<button type="button" class="fchip'+(BKF===f?' on':'')+'" data-bkf="'+f+'" aria-pressed="'+(BKF===f)+'">'+l+' <span>'+n+'</span></button>').join('')+'</div>':'')
-   +'<table class="stack bktbl"><thead><tr><th>도서</th><th>사양</th><th>정가</th>'+(adm?'<th>저자 계정</th>':'')+'<th>상태</th><th>최종 파일 컨펌</th>'+(adm?'<th></th>':'')+'</tr></thead><tbody>'+L.map(b=>{const off=b.status==='CANCELED';return '<tr'+(off?' class="off"':'')+'><td><div class="bkt"><span class="mini" style="background:'+coverBg(b)+'"></span><span><b>'+esc(b.title)+'</b>'+(b.author?'<small>'+esc(b.author)+'</small>':'')+'</span></div></td><td>'+esc(b.size)+' · '+b.pages+'쪽</td><td class="n">'+won(b.price)+'</td>'+(adm?'<td><small>'+esc(b.member)+'</small></td>':'')+'<td><span class="badge dot '+(BKC[b.status]||'neu')+'">'+esc(BKST[b.status]||b.status)+'</span></td><td>'+(off&&!adm?'<span class="cfx">—</span>':cfCell(b,adm))+'</td>'+(adm?'<td class="n">'+(b.proposalId?'<button class="btn" type="button" data-prop="'+esc(b.proposalId)+'">조판·표지</button> ':'')+(b.status==='ON_SALE'?'<button class="btn" type="button" data-bst="STOPPED" data-bid="'+b.id+'">판매 중지</button>':'<button class="btn p" type="button" data-bst="ON_SALE" data-bid="'+b.id+'">판매 시작</button>')+'</td>':'')+'</tr>'}).join('')+'</tbody></table><p class="err" id="bkErr" role="alert"></p>'}
+   +'<table class="stack bktbl"><thead><tr><th>도서</th><th>사양</th><th>정가</th>'+(adm?'<th>저자 계정</th>':'')+'<th>상태</th><th>최종 파일 컨펌</th>'+(adm?'<th></th>':'')+'</tr></thead><tbody>'+L.map(b=>{const off=b.status==='CANCELED';return '<tr'+(off?' class="off"':'')+'><td><div class="bkt"><span class="mini" style="background:'+coverBg(b)+'"></span><span><b>'+esc(b.title)+'</b>'+(b.author?'<small>'+esc(b.author)+'</small>':'')+'</span></div></td><td>'+esc(b.size)+' · '+b.pages+'쪽</td><td class="n">'+won(b.price)+'</td>'+(adm?'<td><small>'+esc(b.member)+'</small></td>':'')+'<td><span class="badge dot '+(BKC[b.status]||'neu')+'">'+esc(BKST[b.status]||b.status)+'</span></td><td>'+(off&&!adm?'<span class="cfx">—</span>':cfCell(b,adm))+'</td>'+(adm?'<td class="n">'+(b.proposalId?'<button class="btn" type="button" data-prop="'+esc(b.proposalId)+'">조판·표지</button> ':'')+(b.locked&&!off?'<button class="btn" type="button" data-pq="'+b.id+'">인쇄 견적 메일</button> ':'')+(b.status==='ON_SALE'?'<button class="btn" type="button" data-bst="STOPPED" data-bid="'+b.id+'">판매 중지</button>':'<button class="btn p" type="button" data-bst="ON_SALE" data-bid="'+b.id+'">판매 시작</button>')+'</td>':'')+'</tr>'}).join('')+'</tbody></table><p class="err" id="bkErr" role="alert"></p>'}
 document.addEventListener('click',e=>{const f=e.target.closest('[data-bkf]');if(!f)return;BKF=f.dataset.bkf;bkDraw()});
 /* ---- 최종 파일 컨펌 (북토리 방식): 편집팀이 표지·본문 컨펌 파일을 올리면 저자가 보고 컨펌하거나 수정을 요청한다 ----
    표지와 본문 중 하나라도 컨펌하면 그 책은 잠겨 파일·사양·배송지 변경과 취소가 막힌다(약관 제12조). 3차 컨펌 파일부터 수정 요청은 유료 */
