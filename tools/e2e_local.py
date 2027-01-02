@@ -678,6 +678,14 @@ def run():
     check('책 취소 상태', xb2['status'] == 'CANCELED', xb2['status'])
     check('회원 취소 완료 메일', '결제를 취소하고 환불' in last_mail_text(t0) and '이번에 한해' in last_mail_text(t0))
     check('두 번 취소 거절', ad.post('/api/admin/orders/%s/cancel' % xo['orderId'], {'confirm': True}).status_code == 409)
+    # 토스 취소 한도 초과: 안내 문구로 상점관리자 처리 방법을 알린다(책은 그대로)
+    lo = au.post('/api/pay/order', {'spec': pub_spec(files=[{'token': au.up('l1.pdf'), 'role': 'body'}, {'token': au.up('l2.pdf'), 'role': 'cover'}])}).json()
+    au.pay(lo)
+    requests.post('http://127.0.0.1:8799/v1/payments/_limit', json={'cancel': 1000})
+    r = ad.post('/api/admin/orders/%s/cancel' % lo['orderId'], {'confirm': True})
+    requests.post('http://127.0.0.1:8799/v1/payments/_limit', json={'cancel': None})
+    lb = [x for x in au.get('/api/my/books').json()['books'] if x['orderId'] == lo['orderId']][0]
+    check('토스 취소 한도 초과 안내(취소액 입금)', r.status_code == 409 and '취소액 입금' in r.text and lb['status'] != 'CANCELED', (r.status_code, r.text[:120], lb['status']))
     # 사이트 밖(토스 상점관리자·카드사)에서 이미 취소된 결제: 취소를 다시 보내지 않고 사이트에 반영
     yo = au.post('/api/pay/order', {'spec': pub_spec(files=[{'token': au.up('y1.pdf'), 'role': 'body'}, {'token': au.up('y2.pdf'), 'role': 'cover'}])}).json()
     au.pay(yo)

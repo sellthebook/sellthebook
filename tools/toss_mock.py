@@ -13,6 +13,9 @@ def now():
     return datetime.now(KST).isoformat(timespec='seconds')
 
 
+LIMIT = {'cancel': None}
+
+
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
@@ -52,12 +55,17 @@ class H(BaseHTTPRequestHandler):
             if not t:
                 return self.send(404, {'code': 'NOT_FOUND_PAYMENT', 'message': '결제를 찾지 못했습니다(모의).'})
             amt = int(b.get('cancelAmount') or t['balanceAmount'])
+            if LIMIT.get('cancel') is not None and amt > LIMIT['cancel']:
+                return self.send(403, {'code': 'EXCEED_CANCEL_LIMIT', 'message': '취소 한도 금액을 초과하였습니다.'})
             if amt > t['balanceAmount']:
                 return self.send(400, {'code': 'NOT_CANCELABLE_AMOUNT', 'message': '취소 금액이 남은 금액보다 큽니다(모의).'})
             t['balanceAmount'] -= amt
             t['status'] = 'CANCELED' if t['balanceAmount'] == 0 else 'PARTIAL_CANCELED'
             t.setdefault('cancels', []).append({'cancelAmount': amt, 'cancelReason': b.get('cancelReason', ''), 'canceledAt': now()})
             return self.send(200, t)
+        if p == '/_limit':  # 시험용: 취소 한도 설정(없애려면 null)
+            LIMIT['cancel'] = b.get('cancel')
+            return self.send(200, LIMIT)
         if p == '/_cancel_outside':  # 시험용: 사이트를 거치지 않고 토스 쪽에서 취소된 경우(상점관리자·카드사 등)
             t = PAY[b['orderId']]
             t.setdefault('cancels', []).append({'cancelAmount': t['balanceAmount'], 'cancelReason': b.get('reason', '고객 요청'), 'canceledAt': now()})

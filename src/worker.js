@@ -2262,7 +2262,14 @@ async function adminOrderCancel(req, env, me, orderId) {
     return json({ ok: true, refund: outside.amount, already: true, at: outside.at, reason: outside.reason });
   }
   if (live && live.balanceAmount !== undefined && live.balanceAmount === 0) throw new HttpError(409, '토스에 남은 결제액이 없습니다.');
-  if (refund > 0 && !vbank) await tossCancel(env, { ...t.o, canceled_amount: live ? Math.max(0, (live.totalAmount || 0) - live.balanceAmount) : t.o.canceled_amount }, refund, '편집팀 예외 취소');
+  if (refund > 0 && !vbank) {
+    try { await tossCancel(env, { ...t.o, canceled_amount: live ? Math.max(0, (live.totalAmount || 0) - live.balanceAmount) : t.o.canceled_amount }, refund, '편집팀 예외 취소'); }
+    catch (e) {
+      // 토스 취소 한도(정산 예정 금액 + 당일 승인 − 당일 취소)를 넘으면 토스가 막는다: 상점관리자에서 취소액을 입금해 취소한 뒤 이 버튼을 다시 누르면 사이트에 반영된다
+      if (/한도/.test(e.message || '')) throw new HttpError(409, '토스 취소 한도를 넘어 취소되지 않았습니다. 정산 예정 금액이 환불액보다 적을 때 생깁니다. 토스페이먼츠 상점관리자 > 결제조회에서 이 주문의 취소하기 → 취소액 입금으로 취소한 뒤, 이 버튼을 다시 누르면 사이트에 취소로 반영되고 회원에게 메일이 갑니다.');
+      throw e;
+    }
+  }
   await markCanceled(env, t, '편집팀이 예외로 결제를 취소했습니다(환불 ' + won(refund) + ')');
   await env.DB.prepare("INSERT INTO cancels(id, order_id, job_id, book_id, member_id, title, amount, reason, status, refund, staff_note, created_at, decided_at) VALUES (?, ?, NULL, ?, ?, ?, ?, ?, 'DONE', ?, ?, ?, ?)")
     .bind('c' + hex(crypto.getRandomValues(new Uint8Array(8))), t.o.order_id, t.bk.id, t.o.member_id, t.title, t.amount, '편집팀 예외 취소', refund, note || null, now, now).run();
