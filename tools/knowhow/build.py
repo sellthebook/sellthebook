@@ -25,30 +25,30 @@ posts = json.load(open(os.path.join(here, 'posts.json'), encoding='utf-8'))
 idx = open(os.path.join(PUB, 'index.html'), encoding='utf-8').read()
 LOGO_DEFS = re.search(r'<svg width="0" height="0"[^\n]*?</svg>', idx).group(0)
 
-CSS = """:root{color-scheme:light dark;--bg:light-dark(#fff,#1a1a1a);--ink:light-dark(#111,#ededed);--mute:light-dark(#5f6368,#a5a8ad);--line:light-dark(#e4e4e4,#303030);--soft:light-dark(#f4f4f2,#232323);--brand:light-dark(#017cb7,#3fa9e0);--brand2:light-dark(#e2f1f9,#0d2b3b);--hl:light-dark(#fff1b8,#5a4a00);--ff:Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--ff);line-height:1.8;word-break:keep-all}
+CSS = """:root{color-scheme:light dark;--bg:light-dark(#fff,#1a1a1a);--ink:light-dark(#1d1d1f,#ededed);--mute:light-dark(#6e6e73,#a1a1a6);--line:light-dark(#e3e3e8,#34343a);--soft:light-dark(#f5f5f7,#232326);--brand:light-dark(#017cb7,#3fa9e0);--brand2:light-dark(#e2f1f9,#0d2b3b);--hl:light-dark(#fff1b8,#5a4a00);--ff:Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--ff);font-size:17px;line-height:1.7;word-break:keep-all;-webkit-font-smoothing:antialiased}
 a{color:var(--brand)}.wrap{max-width:760px;margin:0 auto;padding:0 20px}
 header{border-bottom:1px solid var(--line)}header .wrap{display:flex;align-items:center;justify-content:space-between;height:64px;max-width:1100px}
 .logo{color:var(--ink);display:block}.logo svg{height:30px;width:auto;display:block}
-header nav a{color:var(--ink);text-decoration:none;margin-left:18px;font-size:15px}header nav a.cta{background:var(--brand);color:#fff;padding:8px 14px;border-radius:8px}
+header nav a{color:var(--ink);text-decoration:none;margin-left:18px;font-size:15px}header nav a.cta{background:var(--brand);color:#fff;padding:10px 16px;border-radius:12px;font-weight:600}
 .crumb{font-size:14px;color:var(--mute);margin:28px 0 8px}.crumb a{color:var(--mute);text-decoration:none}
-h1{font-size:30px;line-height:1.4;margin:0 0 10px}time{color:var(--mute);font-size:14px}
+h1{font-size:32px;line-height:1.35;font-weight:700;letter-spacing:-.02em;margin:0 0 10px}time{color:var(--mute);font-size:14px}
 article img{max-width:100%;height:auto;border-radius:10px;display:block;margin:28px auto}
-article h2{font-size:22px;line-height:1.5;margin:52px 0 14px;color:var(--brand)}
-article h3{font-size:18px;margin:32px 0 10px}article p{margin:0 0 16px;font-size:17px}
+article h2{font-size:22px;line-height:1.45;font-weight:700;letter-spacing:-.01em;margin:52px 0 14px;color:var(--brand)}
+article h3{font-size:19px;line-height:1.5;font-weight:600;margin:32px 0 10px}article p{margin:0 0 16px;font-size:17px}
 article p.lead{background:var(--hl);display:inline;padding:2px 0;font-weight:700}
 article ul,article ol{padding-left:22px;margin:0 0 16px;font-size:17px}
 article blockquote{margin:24px 0;padding:6px 0 6px 16px;border-left:4px solid var(--brand);font-weight:700}
-.tbl{overflow-x:auto;margin:24px 0}table{border-collapse:collapse;width:100%;font-size:15px;line-height:1.6}th,td{border:1px solid var(--line);padding:10px 12px;text-align:left;vertical-align:top}th{background:var(--soft)}
-.cta-box{background:var(--brand2);border-radius:14px;padding:22px 24px;margin:48px 0}.cta-box b{display:block;font-size:18px;margin-bottom:6px}
-.cta-box a{display:inline-block;margin:10px 10px 0 0;background:var(--brand);color:#fff;text-decoration:none;padding:9px 16px;border-radius:8px;font-size:15px}
+.tbl{overflow-x:auto;margin:24px 0}table{border-collapse:collapse;width:100%;font-size:15px;line-height:1.6;font-variant-numeric:tabular-nums}th,td{border:1px solid var(--line);padding:10px 12px;text-align:left;vertical-align:top}th{background:var(--soft)}
+.cta-box{background:var(--brand2);border-radius:16px;padding:24px 28px;margin:48px 0}.cta-box b{display:block;font-size:18px;margin-bottom:6px}
+.cta-box a{display:inline-flex;align-items:center;min-height:44px;margin:12px 8px 0 0;background:var(--brand);color:#fff;text-decoration:none;padding:0 18px;border-radius:12px;font-size:15px;font-weight:600}
 .cta-box a.sub{background:transparent;color:var(--brand);border:1px solid var(--brand)}
 .brand{color:var(--mute);font-size:15px;border-top:1px solid var(--line);padding-top:18px;margin-top:40px}
 .src{border-top:1px solid var(--line);margin-top:44px}article .src h2{font-size:16px;margin:18px 0 8px;color:var(--ink)}article .src ul{font-size:15px;margin:0}.more h2{font-size:18px;margin:40px 0 10px}.more a{display:block;padding:10px 0;border-bottom:1px solid var(--line);color:var(--ink);text-decoration:none}
 .list a{display:flex;gap:18px;padding:20px 0;border-bottom:1px solid var(--line);color:var(--ink);text-decoration:none}
 .list img{width:160px;height:100px;object-fit:cover;border-radius:8px;flex:none}.list b{display:block;font-size:18px;line-height:1.5}.list span{color:var(--mute);font-size:15px}
 footer{border-top:1px solid var(--line);margin-top:64px;padding:28px 0 48px;font-size:13px;color:var(--mute)}footer .wrap{max-width:1100px}
-@media(max-width:640px){h1{font-size:24px}header nav a:not(.cta){display:none}.list img{width:96px;height:64px}}"""
+@media(max-width:640px){h1{font-size:26px}header nav a:not(.cta){display:none}.list img{width:96px;height:64px}}"""
 
 HEADER = f"""{LOGO_DEFS}
 <header><div class="wrap"><a class="logo" href="/" aria-label="셀더북 홈"><svg viewBox="0 0 1489 412" role="img" aria-label="셀더북"><use href="#lg-ic" width="420" height="412"/><use href="#lg-word" x="560" y="40" width="929" height="288"/></svg></a>
