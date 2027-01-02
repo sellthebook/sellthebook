@@ -678,6 +678,28 @@ def run():
     check('책 취소 상태', xb2['status'] == 'CANCELED', xb2['status'])
     check('회원 취소 완료 메일', '결제를 취소하고 환불' in last_mail_text(t0) and '이번에 한해' in last_mail_text(t0))
     check('두 번 취소 거절', ad.post('/api/admin/orders/%s/cancel' % xo['orderId'], {'confirm': True}).status_code == 409)
+    # 사이트 밖(토스 상점관리자·카드사)에서 이미 취소된 결제: 취소를 다시 보내지 않고 사이트에 반영
+    yo = au.post('/api/pay/order', {'spec': pub_spec(files=[{'token': au.up('y1.pdf'), 'role': 'body'}, {'token': au.up('y2.pdf'), 'role': 'cover'}])}).json()
+    au.pay(yo)
+    yb = [x for x in au.get('/api/my/books').json()['books'] if x['orderId'] == yo['orderId']][0]
+    ad.post('/api/admin/books/%s/review' % yb['id'])
+    requests.post('http://127.0.0.1:8799/v1/payments/_cancel_outside', json={'orderId': yo['orderId'], 'reason': '고객 요청(카드사)'})
+    t0 = time.time() - 1
+    r = ad.post('/api/admin/orders/%s/cancel' % yo['orderId'], {'confirm': True})
+    check('토스에서 이미 취소된 결제는 사이트에만 반영', r.status_code == 200 and r.json().get('already') and r.json().get('refund') == yo['amount'] and '카드사' in r.json().get('reason', ''), r.text)
+    yb2 = [x for x in au.get('/api/my/books').json()['books'] if x['id'] == yb['id']][0]
+    dy = [x for x in ad.get('/api/admin/dashboard?status=all').json()['orders'] if x['orderId'] == yo['orderId']][0]
+    check('이미 취소된 결제: 책 취소·주문 상태 반영', yb2['status'] == 'CANCELED' and dy['status'] == 'CANCELED', (yb2['status'], dy['status']))
+    check('이미 취소된 결제: 회원 취소 메일', '결제 취소가 확인되어' in last_mail_text(t0))
+    # 웹훅으로 사이트 밖 취소를 알아차리면 책을 취소 상태로 돌리고 편집팀에 알린다
+    zo = au.post('/api/pay/order', {'spec': pub_spec(files=[{'token': au.up('z1.pdf'), 'role': 'body'}, {'token': au.up('z2.pdf'), 'role': 'cover'}])}).json()
+    au.pay(zo)
+    requests.post('http://127.0.0.1:8799/v1/payments/_cancel_outside', json={'orderId': zo['orderId'], 'reason': '상점관리자 취소'})
+    t0 = time.time() - 1
+    requests.post(B + '/api/pay/webhook', json={'eventType': 'PAYMENT_STATUS_CHANGED', 'data': {'orderId': zo['orderId']}})
+    zb = [x for x in au.get('/api/my/books').json()['books'] if x['orderId'] == zo['orderId']][0]
+    check('웹훅: 토스 쪽 취소 감지해 책 취소', zb['status'] == 'CANCELED', zb['status'])
+    check('웹훅: 편집팀 확인 메일', '토스에서 결제가' in last_mail_text(t0) or '사이트를 거치지 않고' in last_mail_text(t0))
 
     print('\n[권한]')
     check('비로그인 내 책 거절', requests.get(B + '/api/my/books').status_code == 401)

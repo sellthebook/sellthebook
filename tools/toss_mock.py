@@ -56,6 +56,12 @@ class H(BaseHTTPRequestHandler):
                 return self.send(400, {'code': 'NOT_CANCELABLE_AMOUNT', 'message': '취소 금액이 남은 금액보다 큽니다(모의).'})
             t['balanceAmount'] -= amt
             t['status'] = 'CANCELED' if t['balanceAmount'] == 0 else 'PARTIAL_CANCELED'
+            t.setdefault('cancels', []).append({'cancelAmount': amt, 'cancelReason': b.get('cancelReason', ''), 'canceledAt': now()})
+            return self.send(200, t)
+        if p == '/_cancel_outside':  # 시험용: 사이트를 거치지 않고 토스 쪽에서 취소된 경우(상점관리자·카드사 등)
+            t = PAY[b['orderId']]
+            t.setdefault('cancels', []).append({'cancelAmount': t['balanceAmount'], 'cancelReason': b.get('reason', '고객 요청'), 'canceledAt': now()})
+            t.update(balanceAmount=0, status='CANCELED')
             return self.send(200, t)
         if p == '/_deposit':  # 시험용: 가상계좌 입금 처리
             t = PAY[b['orderId']]

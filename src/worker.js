@@ -2133,6 +2133,23 @@ function itemTotals(o, s) {
   }
   return sup.map((x, i) => ({ item: i, total: x + Math.round(x * 0.1) }));
 }
+async function tossOrder(env, orderId) {
+  try { const r = await fetch(tossApi(env) + '/orders/' + encodeURIComponent(orderId), { headers: { Authorization: tossAuth(env) } }); return r.ok ? await r.json() : null; } catch (e) { return null; }
+}
+const tossCancelInfo = t => { const c = (t.cancels || []).slice(-1)[0] || {}; return { amount: Math.max(0, (t.totalAmount || 0) - (t.balanceAmount ?? t.totalAmount ?? 0)), reason: clean(c.cancelReason, 200), at: c.canceledAt || '' }; };
+// 사이트를 거치지 않은 토스 쪽 취소(상점관리자·카드사 등)를 알아차리면: 전액 취소된 출판 주문은 책을 취소 상태로 돌리고 편집팀에 알린다
+async function tossOutsideCancel(env, orderId, before, t) {
+  if (!t || !/CANCELED/.test(t.status || '') || before === t.status) return;
+  const o = await env.DB.prepare('SELECT p.*, m.name AS m_name FROM pay_orders p JOIN members m ON m.id = p.member_id WHERE p.order_id = ?').bind(orderId).first();
+  if (!o) return;
+  const info = tossCancelInfo(t);
+  let title = o.order_name || orderId;
+  if (o.kind === 'publish' && t.status === 'CANCELED') {
+    const bk = await env.DB.prepare("SELECT id, title, status FROM books WHERE pay_order_id = ?").bind(orderId).first();
+    if (bk && bk.status !== 'CANCELED') { await env.DB.prepare("UPDATE books SET status = 'CANCELED', status_at = ? WHERE id = ?").bind(nowIso(), bk.id).run(); title = '『' + bk.title + '』'; }
+  }
+  await mailAdmins(env, '[셀더북 확인 필요] 토스에서 결제가 취소되었습니다 · ' + title, ['사이트를 거치지 않고 토스에서 결제가 ' + (t.status === 'CANCELED' ? '전액' : '일부') + ' 취소된 것을 확인해 사이트에 반영했습니다.', '', '· 주문번호: ' + orderId, '· 회원: ' + (o.m_name || ''), '· 취소 금액: ' + comma(info.amount) + '원', '· 토스 기록 사유: ' + (info.reason || '없음'), '· 취소 시각: ' + (info.at || '알 수 없음'), '', t.status === 'CANCELED' && o.kind === 'publish' ? '출판 신청은 취소 상태로 바꿨습니다.' : '남은 작업·책 상태는 관리자 화면에서 확인해 주세요.']);
+}
 async function tossCancel(env, o, amount, reason) {
   if (!o.payment_key) throw new HttpError(400, '결제 정보를 찾을 수 없어 취소하지 못했습니다. 대표전화 1800-9386으로 문의해 주세요.');
   const balance = o.amount - (o.canceled_amount || 0);
@@ -2233,7 +2250,19 @@ async function adminOrderCancel(req, env, me, orderId) {
   if (!(refund >= 0 && refund <= t.amount)) throw new HttpError(400, '환불 금액은 0원에서 ' + won(t.amount) + ' 사이로 넣어 주세요.');
   if (b.confirm !== true) throw new HttpError(400, '취소·환불을 확인해 주세요.');
   const vbank = /가상계좌/.test(t.o.method || ''), now = nowIso();
-  if (refund > 0 && !vbank) await tossCancel(env, t.o, refund, '편집팀 예외 취소');
+  // 토스에 결제 상태를 먼저 다시 묻는다: 상점관리자·카드사 등 사이트 밖에서 이미 취소됐으면 취소를 다시 보내지 않고 사이트에만 반영한다
+  const live = await tossOrder(env, t.o.order_id);
+  if (live) await saveToss(env, t.o.order_id, live);
+  const outside = live && live.balanceAmount !== undefined && live.balanceAmount < refund ? tossCancelInfo(live) : null;
+  if (outside) {
+    await markCanceled(env, t, '토스에서 이미 취소된 결제를 사이트에 반영했습니다(' + won(outside.amount) + ')');
+    await env.DB.prepare("INSERT INTO cancels(id, order_id, job_id, book_id, member_id, title, amount, reason, status, refund, staff_note, created_at, decided_at) VALUES (?, ?, NULL, ?, ?, ?, ?, ?, 'DONE', ?, ?, ?, ?)")
+      .bind('c' + hex(crypto.getRandomValues(new Uint8Array(8))), t.o.order_id, t.bk.id, t.o.member_id, t.title, t.amount, '토스에서 취소됨: ' + (outside.reason || '사유 없음'), outside.amount, note || null, now, now).run();
+    await mailMember(env, t.o.member_id, '[셀더북] 결제가 취소되었습니다 · ' + t.title, ['결제 취소가 확인되어 신청을 취소 처리했습니다.', '', '· 취소한 신청: ' + t.title, '· 주문번호: ' + t.o.order_id, '· 취소 금액: ' + won(outside.amount), ...(note ? ['· 편집팀 안내: ' + note] : []), '', '카드 결제는 카드사에 따라 영업일 기준 3~7일 안에 취소가 반영됩니다.'], '/#progress', { label: '진행 상황 보기' });
+    return json({ ok: true, refund: outside.amount, already: true, at: outside.at, reason: outside.reason });
+  }
+  if (live && live.balanceAmount !== undefined && live.balanceAmount === 0) throw new HttpError(409, '토스에 남은 결제액이 없습니다.');
+  if (refund > 0 && !vbank) await tossCancel(env, { ...t.o, canceled_amount: live ? Math.max(0, (live.totalAmount || 0) - live.balanceAmount) : t.o.canceled_amount }, refund, '편집팀 예외 취소');
   await markCanceled(env, t, '편집팀이 예외로 결제를 취소했습니다(환불 ' + won(refund) + ')');
   await env.DB.prepare("INSERT INTO cancels(id, order_id, job_id, book_id, member_id, title, amount, reason, status, refund, staff_note, created_at, decided_at) VALUES (?, ?, NULL, ?, ?, ?, ?, ?, 'DONE', ?, ?, ?, ?)")
     .bind('c' + hex(crypto.getRandomValues(new Uint8Array(8))), t.o.order_id, t.bk.id, t.o.member_id, t.title, t.amount, '편집팀 예외 취소', refund, note || null, now, now).run();
@@ -2650,7 +2679,16 @@ async function payReconcile(env) {
     await saveToss(env, o.order_id, t); changed++;
     if (t.status === 'DONE') { await syncBooks(env); await notifyPaid(env, o.order_id); }
   }
-  return { checked: rows.length, changed };
+  // 결제 완료 주문도 하루 한 번쯤 토스와 대조한다(사이트 밖 취소 감지). 한 번에 10건, 최근 60일
+  const since2 = new Date(Date.now() - 60 * 864e5).toISOString(), stale = new Date(Date.now() - 20 * 3600e3).toISOString();
+  const done = (await env.DB.prepare("SELECT order_id, status FROM pay_orders WHERE status IN ('DONE', 'PARTIAL_CANCELED') AND payment_key IS NOT NULL AND created_at > ? AND (updated_at IS NULL OR updated_at < ?) ORDER BY updated_at LIMIT 10").bind(since2, stale).all()).results || [];
+  for (const o of done) {
+    const t = await tossOrder(env, o.order_id);
+    if (!t || !t.status) { await env.DB.prepare('UPDATE pay_orders SET updated_at = ? WHERE order_id = ?').bind(nowIso(), o.order_id).run(); continue; }
+    await saveToss(env, o.order_id, t);
+    if (t.status !== o.status) { changed++; await tossOutsideCancel(env, o.order_id, o.status, t); }
+  }
+  return { checked: rows.length + done.length, changed };
 }
 // 상태 변경 알림(웹훅): 본문은 믿지 않고 토스에 주문을 다시 조회해 반영한다
 async function payWebhook(req, env) {
@@ -2663,6 +2701,7 @@ async function payWebhook(req, env) {
   if (r.ok) {
     const t = await r.json();
     await saveToss(env, orderId, t);
+    await tossOutsideCancel(env, orderId, o.status, t);
     if (t.status === 'DONE') await syncBooks(env);
     if (t.status === 'DONE' && o.status === 'WAITING_FOR_DEPOSIT') await notifyPaid(env, orderId);
   }
