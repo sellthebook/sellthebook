@@ -412,12 +412,17 @@ footer{font-size:14px}
 .tsl-late{margin:16px 0 0;font-size:15px;line-height:24px;color:var(--warn)}
 .tsl-tip{margin-top:24px;padding:16px;border-radius:12px;background:var(--brand2)}.tsl-tip span{font-size:12px;font-weight:700;color:var(--tint-ink)}.tsl-tip p{margin:4px 0 0;font-size:15px;line-height:24px;color:var(--ink);min-height:48px;transition:opacity .25s}.tsl-tip p.out{opacity:0}
 .tsl-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-.tsres{margin-top:16px;padding:24px;border-radius:16px;background:var(--soft)}.tsres-h{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.tsres-h b{font-size:20px;line-height:28px}
-.tsres-k{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:10px;margin-top:16px}.tsres-k div{padding:12px 14px;border-radius:12px;background:var(--bg)}.tsres-k b{display:block;font-size:24px;line-height:32px;font-weight:700;font-variant-numeric:tabular-nums}.tsres-k span{font-size:13px;color:var(--mute)}
-.tsres-d{margin:16px 0 0;font-size:15px;line-height:24px;color:var(--mute)}.tsres-w{margin-top:16px;padding:16px;border-radius:12px;background:var(--warn-bg)}.tsres-w b{font-size:15px;color:var(--warn)}.tsres-w ul{margin:8px 0 0;padding-left:18px;font-size:15px;line-height:24px;color:var(--ink)}
+.tsres{margin-top:16px;padding:0;border:1px solid var(--line);border-radius:16px;background:var(--bg);overflow:hidden}
+.tsres-top{display:flex;align-items:center;gap:14px;padding:20px 24px}.tsres-top>div{flex:1;min-width:0}.tsres-top b{display:block;font-size:20px;line-height:28px;font-weight:700;letter-spacing:-.01em}.tsres-top b .n{font-variant-numeric:tabular-nums}.tsres-top p{margin:2px 0 0;font-size:15px;line-height:24px;color:var(--mute)}
+.tsres-ic{flex:none;width:40px;height:40px;border-radius:50%;background:var(--ok-bg);color:var(--ok);display:flex;align-items:center;justify-content:center}.tsres-ic svg{width:22px;height:22px}
+.tsres-ok{display:inline-flex;align-items:center;vertical-align:3px;margin-left:10px;min-height:24px;padding:0 9px;border-radius:12px;background:var(--ok-bg);color:var(--ok);font-size:12.5px;font-weight:600;letter-spacing:0}
+.tsres-stale{margin:0;padding:12px 24px;border-top:1px solid var(--line);background:var(--warn-bg);color:var(--warn);font-size:15px;line-height:24px;font-weight:600}
+.tsres-pv{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;padding:20px 24px;border-top:1px solid var(--line);background:var(--soft)}.tsres-pv figure{margin:0}.tsres-pv img{display:block;width:100%;height:auto;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.12);pointer-events:none;user-select:none;-webkit-user-drag:none}.tsres-pv figcaption{margin-top:8px;font-size:13px;color:var(--mute);text-align:center;font-variant-numeric:tabular-nums}
+.tsres-note{margin:0;padding:12px 24px;border-top:1px solid var(--line);font-size:15px;line-height:24px;color:var(--ink)}
+.tsres-w{padding:16px 24px;border-top:1px solid var(--line)}.tsres-w b{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--warn)}.tsres-w b::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}.tsres-w ul{margin:8px 0 0;padding-left:34px;font-size:15px;line-height:24px;color:var(--ink)}
 #tsGo{min-height:48px;padding:0 24px}#tsGo,.wz-nav .btn,.wz-steps button,#wzForm .opt label{transition:transform .12s}#tsGo:active,.wz-nav .btn:active:not(:disabled),#wzForm .opt label:active{transform:scale(.98)}
 @media(prefers-reduced-motion:reduce){.tsl-fill,.tsl-tip p,.tsl-row,#tsGo,.wz-nav .btn,#wzForm .opt label{transition:none}}
-@media(max-width:600px){.tsl,.tsres{padding:18px}.tsres-k{grid-template-columns:1fr 1fr}}
+@media(max-width:600px){.tsl{padding:18px}.tsres-top{padding:16px 18px;align-items:flex-start}.tsres-pv{grid-template-columns:repeat(2,minmax(0,1fr));padding:16px 18px}.tsres-stale,.tsres-note,.tsres-w{padding-left:18px;padding-right:18px}}
 
 /* 홈 히어로: '전국 베스트셀러 포함' 배지는 따로 얹고, 처음 보일 때 한 바퀴 돈다 */
 .hero-art{position:relative;width:100%;max-width:480px;margin:0 auto}.hero-art>picture:first-child{display:block}
