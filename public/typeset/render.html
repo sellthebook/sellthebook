@@ -221,6 +221,15 @@ function makeTypesetter(D) {
     return false;
   }
   function fixSpacing(el) { if (wideSpace(el)) { el.style.wordBreak = 'normal'; stats.wordBreak++; } }
+  /* 이빨 빠짐(지시문 v7 B): 문단 끝 행이 아닌데 오른쪽이 0.8pt 넘게 빈 행이 있으면(긴 어절이 통째로 넘어간 경우) 그 문단만 음절 단위 줄바꿈을 허용한다 */
+  function teethIn(el) {
+    const cs = getComputedStyle(el), right = el.getBoundingClientRect().right - parseFloat(cs.paddingRight || 0);
+    rg.selectNodeContents(el); const by = new Map();
+    for (const x of rg.getClientRects()) { if (x.width < 0.5) continue; const k = Math.round(x.top); by.set(k, Math.max(by.get(k) || 0, x.right)); }
+    const ks = [...by.keys()].sort((a, b) => a - b);
+    return ks.slice(0, -1).some(k => right - by.get(k) > 0.8 * PT);
+  }
+  function fixTeeth(el) { if (el.style.wordBreak !== 'normal' && teethIn(el)) { el.style.wordBreak = 'normal'; stats.teethFix++; } }
 
   /* 고아 음절: 마지막 행이 2~3자면 들여쓰기 제거 → 자간 98.5% → 97% 순으로 한 행 줄인다 */
   function fixOrphanSyllable(el, l) {
@@ -232,7 +241,7 @@ function makeTypesetter(D) {
     el.style.textIndent = ''; el.style.letterSpacing = '';
   }
 
-  const stats = { orphanFix: 0, widowTight: 0, splits: 0, wordBreak: 0 };
+  const stats = { orphanFix: 0, widowTight: 0, splits: 0, wordBreak: 0, teethFix: 0 };
   let cur = null, curCtx = {};
 
   function ensurePage() { if (!cur) cur = newPage('body', { folio: true, ...curCtx }); return cur; }
@@ -243,7 +252,7 @@ function makeTypesetter(D) {
     for (let guard = 0; guard < 400; guard++) {
       const p = ensurePage();
       const el = pEl({ ...b, r: rest }, first ? cls : 'cont');
-      p.tb.appendChild(el); fixSpacing(el); fixOrphanSyllable(el, p.lead);
+      p.tb.appendChild(el); fixSpacing(el); fixTeeth(el); fixOrphanSyllable(el, p.lead);
       if (fits(p)) return;
       const top = el.offsetTop, total = nLines(el, p.lead);
       const room = Math.floor((areaH - top + 0.5) / p.lead);

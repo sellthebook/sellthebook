@@ -59,6 +59,7 @@ const SCHEMA = [
   'CREATE INDEX IF NOT EXISTS extras_src ON extras(src_order)',
   `CREATE TABLE IF NOT EXISTS social_links(provider TEXT NOT NULL, sub TEXT NOT NULL, member_id INTEGER NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY(provider, sub))`,
   `CREATE INDEX IF NOT EXISTS social_member ON social_links(member_id)`,
+  `CREATE TABLE IF NOT EXISTS finals(order_id TEXT PRIMARY KEY, proposal_id TEXT NOT NULL, member_id INTEGER NOT NULL, status TEXT NOT NULL, chunk INTEGER NOT NULL DEFAULT 0, chunks INTEGER NOT NULL DEFAULT 0, fixes TEXT NOT NULL DEFAULT '[]', asks TEXT NOT NULL DEFAULT '[]', report TEXT, pdf_key TEXT, pages INTEGER, error TEXT, tries INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS print_quotes(book_id INTEGER PRIMARY KEY, token TEXT UNIQUE NOT NULL, cover_id INTEGER, body_id INTEGER, sent_to TEXT, subject TEXT, status TEXT NOT NULL, error TEXT, expires_at INTEGER NOT NULL, created_at INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS indexnow(url TEXT PRIMARY KEY, lastmod TEXT NOT NULL, sent_at INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS withdrawals(member_id INTEGER PRIMARY KEY, status TEXT NOT NULL, reason TEXT NOT NULL DEFAULT '', blockers TEXT NOT NULL DEFAULT '[]', requested_at TEXT NOT NULL, done_at TEXT)`,
@@ -991,6 +992,13 @@ async function cfList(env, me, url) {
   const r = await env.DB.prepare('SELECT * FROM confirms WHERE book_id = ? ORDER BY kind, round DESC').bind(b.id).all();
   return json({ book: { id: b.id, title: b.title, locked: !!b.locked_at, lockedAt: b.locked_at }, fee: REVISE_FEE, freeRounds: REVISE_FREE_ROUNDS, items: (r.results || []).map(cfOut) });
 }
+async function cfAsk(env, b, kind, round, note) {
+  await mailMember(env, b.member_id, `[셀더북] 『${b.title}』 ${CF_KIND[kind]} ${round}차 컨펌 요청`, [
+    `『${b.title}』의 ${CF_KIND[kind]} ${round}차 컨펌 파일이 올라왔습니다.`, note ? '편집팀 메모: ' + note : '',
+    '셀더북에 로그인한 뒤 출간 도서 화면에서 파일을 확인하시고 [컨펌합니다] 또는 [수정 요청]을 눌러 주세요.',
+    '컨펌하신 뒤에는 파일, 제작 사양, 배송지를 바꿀 수 없고 주문을 취소할 수 없습니다. 표지와 본문 중 하나만 컨펌하셔도 같습니다.',
+    `수정 요청은 ${REVISE_FREE_ROUNDS}차 컨펌 파일까지 무료이며, ${REVISE_FREE_ROUNDS + 1}차 컨펌 파일부터는 요청 1회마다 수정 작업비 ${comma(REVISE_FEE)}원(부가세 포함)이 듭니다.`].filter(Boolean));
+}
 async function cfUpload(req, env, me, url) {
   if (!me || !isAdminMe(env, me)) throw new HttpError(403, '편집팀만 올릴 수 있습니다.');
   needFiles(env);
@@ -1007,11 +1015,7 @@ async function cfUpload(req, env, me, url) {
   await env.DB.prepare("UPDATE confirms SET status = 'SUPERSEDED' WHERE book_id = ? AND kind = ? AND status = 'PENDING'").bind(b.id, kind).run();
   const r = await env.DB.prepare('INSERT INTO confirms(book_id, member_id, kind, round, file_key, file_name, size, staff_note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
     .bind(b.id, b.member_id, kind, round, key, name, size, note || null, Date.now()).run();
-  await mailMember(env, b.member_id, `[셀더북] 『${b.title}』 ${CF_KIND[kind]} ${round}차 컨펌 요청`, [
-    `『${b.title}』의 ${CF_KIND[kind]} ${round}차 컨펌 파일이 올라왔습니다.`, note ? '편집팀 메모: ' + note : '',
-    '셀더북에 로그인한 뒤 출간 도서 화면에서 파일을 확인하시고 [컨펌합니다] 또는 [수정 요청]을 눌러 주세요.',
-    '컨펌하신 뒤에는 파일, 제작 사양, 배송지를 바꿀 수 없고 주문을 취소할 수 없습니다. 표지와 본문 중 하나만 컨펌하셔도 같습니다.',
-    `수정 요청은 ${REVISE_FREE_ROUNDS}차 컨펌 파일까지 무료이며, ${REVISE_FREE_ROUNDS + 1}차 컨펌 파일부터는 요청 1회마다 수정 작업비 ${comma(REVISE_FEE)}원(부가세 포함)이 듭니다.`].filter(Boolean));
+  await cfAsk(env, b, kind, round, note);
   return json({ id: r.meta.last_row_id, round });
 }
 async function cfFile(env, me, id, which) {
@@ -1296,7 +1300,12 @@ async function withBrowser(env, fn) {
   }
   try { return await fn(browser); } finally { try { await browser.close(); } catch (e) { } }
 }
-async function runTypeset(env, origin, data, mode, shots) {
+async function runTypeset(env, origin, data, mode, shots, local) {
+  // 로컬 시험 전용: 브라우저 렌더링이 없는 개발 서버에서 자동 조판·최종 검수 흐름을 끝까지 시험할 때 TS_MOCK_URL(시험 조판 서비스)로 보낸다. 실서버에는 BROWSER가 있어 쓰이지 않는다
+  if (local && !env.BROWSER && env.TS_MOCK_URL) {
+    const r = await fetch(env.TS_MOCK_URL, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ data, mode, shots: !!shots }) });
+    const j = await r.json(); return { report: j.report, previews: j.previews || [], pdf: j.pdf ? b64d(j.pdf) : null };
+  }
   return withBrowser(env, async browser => {
     const page = await browser.newPage();
     await page.setViewport({ width: 1400, height: 1000, deviceScaleFactor: mode === 'print' ? 1 : 1.25 });
@@ -1347,7 +1356,7 @@ async function typesetMake(req, env, me) {
   if (!spec.title || !spec.author) throw new HttpError(400, '책 정보 단계에서 제목과 저자를 먼저 입력해 주세요.');
   const origin = new URL(req.url).origin;
   await env.DB.prepare("INSERT INTO ai_usage(member_id, kind, created_at) VALUES (?, 'typeset', ?)").bind(me.id, Date.now()).run();
-  const { report, previews } = await runTypeset(env, origin, { ...spec, blocks, date: new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10) }, 'preview', true);
+  const { report, previews } = await runTypeset(env, origin, { ...spec, blocks, date: new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10) }, 'preview', true, true);
   if (!report || report.error) throw new HttpError(400, (report && report.error) || '조판하지 못했습니다.');
   if (!report.ok) {
     const fails = report.checks.filter(c => !c.ok), bad = fails.map(c => c.msg + (c.detail ? ' — ' + c.detail : ''));
@@ -1426,6 +1435,227 @@ async function adminProposalPdf(req, env, me, id) {
   const name = encodeURIComponent((p.title || 'book').replace(/[\\/:*?"<>|]/g, '') + '_내지_조판본_RGB.pdf');
   return new Response(pdf, { headers: { 'content-type': 'application/pdf', 'content-disposition': "attachment; filename*=UTF-8''" + name, 'cache-control': 'no-store' } });
 }
+
+/* ---------- 최종 검수(인쇄 입고 전 최종 검수 지시문 v7) — 결제한 자동 조판 주문에만 (2027-01-02) ----------
+   흐름: 원고만 가진 회원 → 무료 자동 조판안(기본 검사) → 결제 → [여기] 원고 오탈자 검수(기계 패턴 + AI 전권 통독)·자동 반영
+   → 고친 원고로 인쇄용 내지 재조판·검사 → 최종 PDF와 검수 보고서를 편집팀 대시보드로.
+   지시문은 서버에만 둔다(화면·공개 파일·무료 기능에 싣지 않음). 10분마다 도는 예약 작업이 이어서 처리한다 */
+const FINAL_CHUNK = 6000;
+const FINAL_PROOF_SYS = `당신은 OHK출판사 교정·교열 담당입니다. 인쇄 입고 전 최종 검수 지시문 v7의 K항목(원고 문자 무결성과 최종 오탈자 전권 검수)에 따라, 주어진 원고 조각을 국립국어원 표준 맞춤법 기준으로 한 문장도 빠짐없이 통독하며 검수합니다.
+
+검수 대상
+① 기계 패턴: 자모 단독·반복, 연속 공백, 구두점 앞뒤 공백, 문단 앞이나 문장 중간의 잘못된 마침표, 중복 어절·중복 구두점, 조사 오류, 흔한 오자.
+② 짝 검사: 여는·닫는 따옴표, 괄호, 겹낫표의 짝과 방향.
+③ 전권 통독: 문맥상 끊긴 문장(예: "장려금을 타려면. 약속된 날짜에…"), 어미 호응 불일치, 동음이의어·유사 표기 오타(예: 어음활인→어음 할인, 대장성 궤양→궤양성 대장염, 내딛을→내디딜, 깨달은것은→깨달은 것은), 띄어쓰기 오류.
+④ 조사 분리·붙임과 받침 호응: 영문·숫자·닫는 괄호·따옴표 뒤 조사가 떨어진 곳, 앞말 받침과 조사(이/가, 은/는, 을/를, 과/와, 이라는/라는)가 맞지 않는 곳. 영문 약어·숫자는 읽는 소리로 받침을 판단하고, 지시관형사 '이'는 문맥으로 가립니다.
+⑤ XML 엔티티가 그대로 남은 곳(&amp; &#39; 같은 글자열).
+
+처리 구분
+- fixes: 맞춤법·띄어쓰기·오타·조사 오류·끊긴 문장처럼 정답이 하나로 분명한 것만 넣습니다. 문체·어휘 선택·문장 다듬기는 넣지 않습니다. 저자의 말투와 표현은 고치지 않습니다.
+- asks: 사실관계·연도·수치·고유명사 불일치, 저자 의도가 걸린 문장, 고칠 방법이 둘 이상인 곳은 고치지 말고 여기에 넣습니다.
+
+출력 규칙
+- JSON 하나만 출력합니다. 설명 문장, 코드 블록 표시를 붙이지 않습니다.
+- 형식: {"fixes":[{"b":문단번호,"find":"원문 그대로의 글자열","replace":"고친 글자열","why":"짧은 사유"}],"asks":[{"b":문단번호,"quote":"원문 글자열","suggest":"제안","why":"확인할 점"}]}
+- find는 해당 문단 안에 정확히 한 번 나오는 원문 그대로의 글자열이어야 합니다. 고칠 곳 앞뒤로 글자를 붙여 한 번만 나오게 하되 40자를 넘기지 않습니다.
+- 고칠 곳이 없으면 {"fixes":[],"asks":[]}를 출력합니다. 없는 오류를 만들어 내지 않습니다.`;
+
+// 기계 패턴 자동 교정: 엔티티 복원·연속 공백·구두점 앞 공백·여는 부호 뒤 공백 (K항목 ①)
+const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+function mechFix(t) {
+  const rules = [
+    [/&(#\d{2,6}|#x[0-9a-f]{2,6}|amp|lt|gt|quot|apos|nbsp);/gi, (m, e) => e[0] === '#' ? String.fromCodePoint(e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : +e.slice(1)) : ENT[e.toLowerCase()], 'XML 엔티티 복원'],
+    [/ {2,}/g, () => ' ', '연속 공백'],
+    [/ +([,.?!:;)\]」』”’》〉])/g, (m, p) => p, '구두점·닫는 부호 앞 공백'],
+    [/([(\[「『“‘《〈]) +/g, (m, p) => p, '여는 부호 뒤 공백'],
+  ];
+  const log = [];
+  for (const [re, fn, why] of rules) t = t.replace(re, (...a) => { const r = fn(...a); if (r !== a[0]) log.push({ before: a[0], after: r, why }); return r; });
+  return { t, log };
+}
+function applyMech(blocks) {
+  const out = [];
+  blocks.forEach((b, i) => {
+    if (b.r) { let any = false; b.r = b.r.map(x => { const m = mechFix(x.t); if (m.log.length) { any = true; m.log.forEach(l => out.push({ b: i, ...l, auto: 'mech' })); } return { ...x, t: m.t }; }).filter(x => x.t); if (any) b.t = b.r.map(x => x.t).join(''); }
+    else { const m = mechFix(b.t); if (m.log.length) { b.t = m.t; m.log.forEach(l => out.push({ b: i, ...l, auto: 'mech' })); } }
+  });
+  return out;
+}
+// 고친 글자열 반영: 문단 안에 정확히 한 번 있고 서식 조각 하나 안에 들어 있을 때만 바꾼다
+function applyFix(b, find, rep) {
+  if (!find || typeof rep !== 'string' || find === rep) return false;
+  const i = b.t.indexOf(find); if (i < 0 || b.t.indexOf(find, i + 1) >= 0) return false;
+  if (!b.r) { b.t = b.t.slice(0, i) + rep + b.t.slice(i + find.length); return true; }
+  let pos = 0;
+  for (const x of b.r) {
+    const e = pos + x.t.length;
+    if (i >= pos && i + find.length <= e) { x.t = x.t.slice(0, i - pos) + rep + x.t.slice(i - pos + find.length); b.t = b.r.map(y => y.t).join(''); return true; }
+    pos = e;
+  }
+  return false;
+}
+function finalChunks(blocks) {
+  const ch = []; let cur = [], n = 0;
+  blocks.forEach((b, i) => { if (n + b.t.length > FINAL_CHUNK && cur.length) { ch.push(cur); cur = []; n = 0; } cur.push(i); n += b.t.length + 8; });
+  if (cur.length) ch.push(cur);
+  return ch;
+}
+async function claudeProof(env, blocks, idxs) {
+  const body = idxs.map(i => '[' + i + '] ' + blocks[i].t).join('\n');
+  const r = await fetch((env.PROOF_BASE || 'https://api.anthropic.com') + '/v1/messages', { method: 'POST', headers: { 'x-api-key': proofKey(env), 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+    body: JSON.stringify({ model: env.PROOF_MODEL || env.ANTHROPIC_MODEL || 'claude-opus-5-5', max_tokens: 6000, system: FINAL_PROOF_SYS, messages: [{ role: 'user', content: '다음은 원고 조각입니다. 대괄호 안 숫자가 문단 번호입니다.\n\n' + body }] }) });
+  if (!r.ok) throw new Error('AI 교정 응답 ' + r.status + ' ' + (await r.text()).slice(0, 200));
+  const j = await r.json(), txt = (j.content || []).map(c => c.text || '').join('');
+  const m = txt.match(/\{[\s\S]*\}/); if (!m) throw new Error('AI 교정 결과를 읽지 못했습니다');
+  const o = JSON.parse(m[0]);
+  return { fixes: Array.isArray(o.fixes) ? o.fixes : [], asks: Array.isArray(o.asks) ? o.asks : [] };
+}
+const FINAL_SRC = id => id + ':final';
+const proofKey = env => env.PROOF_API_KEY || env.ANTHROPIC_API_KEY || '';
+async function finalEnqueue(env, o, s) {
+  if (o.kind !== 'publish' || o.status !== 'DONE' || s.msMode !== 'auto' || !PROP_ID.test(s.proposalId || '')) return;
+  const now = Date.now();
+  await env.DB.prepare("INSERT OR IGNORE INTO finals(order_id, proposal_id, member_id, status, created_at, updated_at) VALUES (?, ?, ?, 'PROOF', ?, ?)").bind(o.order_id, s.proposalId, o.member_id, now, now).run();
+}
+// 한 건을 시간 예산 안에서 진행한다. 끝나지 않으면 상태를 남기고 다음 예약 작업에서 잇는다
+async function finalStep(env, f, until) {
+  const now = () => Date.now();
+  const p = await env.DB.prepare('SELECT * FROM proposals WHERE id = ?').bind(f.proposal_id).first();
+  if (!p) throw new Error('조판안을 찾을 수 없습니다');
+  if (f.status === 'PROOF') {
+    let blocks = await loadSrc(env, FINAL_SRC(f.order_id)), fixes = JSON.parse(f.fixes || '[]'), asks = JSON.parse(f.asks || '[]');
+    if (!blocks) {
+      blocks = await loadSrc(env, f.proposal_id); if (!blocks) throw new Error('원고 사본이 없습니다');
+      fixes = applyMech(blocks);
+      await saveSrc(env, FINAL_SRC(f.order_id), blocks);
+    }
+    const chunks = finalChunks(blocks);
+    let k = f.chunk;
+    if (!proofKey(env)) { asks.push({ b: -1, quote: '', suggest: '', why: 'AI 전권 통독을 하지 못했습니다(AI 키 미설정). 기계 패턴 검사만 반영했습니다.' }); k = chunks.length; }
+    while (k < chunks.length && now() < until) {
+      const res = await claudeProof(env, blocks, chunks[k]);
+      for (const x of res.fixes) {
+        const bi = +x.b; if (!chunks[k].includes(bi)) continue;
+        const before = String(x.find || ''), after = String(x.replace ?? '');
+        if (applyFix(blocks[bi], before, after)) fixes.push({ b: bi, before, after, why: clean(x.why, 120), auto: 'ai' });
+        else asks.push({ b: bi, quote: before, suggest: after, why: '자동 반영하지 못한 교정 제안: ' + clean(x.why, 120) });
+      }
+      for (const x of res.asks) if (chunks[k].includes(+x.b)) asks.push({ b: +x.b, quote: clean(x.quote, 200), suggest: clean(x.suggest, 200), why: clean(x.why, 200) });
+      k++;
+      await saveSrc(env, FINAL_SRC(f.order_id), blocks);
+      await env.DB.prepare('UPDATE finals SET chunk = ?, chunks = ?, fixes = ?, asks = ?, updated_at = ? WHERE order_id = ?').bind(k, chunks.length, JSON.stringify(fixes), JSON.stringify(asks), now(), f.order_id).run();
+    }
+    if (k < chunks.length) return 'PROOF';
+    await env.DB.prepare("UPDATE finals SET status = 'TYPESET', chunk = ?, chunks = ?, fixes = ?, asks = ?, updated_at = ? WHERE order_id = ?").bind(k, chunks.length, JSON.stringify(fixes), JSON.stringify(asks), now(), f.order_id).run();
+    f = { ...f, status: 'TYPESET', fixes: JSON.stringify(fixes), asks: JSON.stringify(asks) };
+    if (now() > until - 90e3) return 'TYPESET';
+  }
+  if (f.status === 'TYPESET') {
+    const blocks = await loadSrc(env, FINAL_SRC(f.order_id)), spec = JSON.parse(p.spec || '{}');
+    const o = await env.DB.prepare('SELECT spec FROM pay_orders WHERE order_id = ?').bind(f.order_id).first();
+    let os = {}; try { os = JSON.parse(o && o.spec || '{}'); } catch (e) { }
+    const { report, pdf } = await runTypeset(env, SITE, { ...spec, blocks, date: new Date(p.created_at + 9 * 3600e3).toISOString().slice(0, 10), final: true }, 'print', false, true);
+    if (!report || !report.ok || !pdf) throw new Error('인쇄용 재조판이 검사를 통과하지 못했습니다: ' + ((report && (report.error || (report.checks || []).filter(c => !c.ok).map(c => c.msg + (c.detail ? ' — ' + c.detail : '')).join(' / '))) || '알 수 없음'));
+    const key = 'final/' + f.order_id + '/inner-' + now() + '.pdf';
+    needFiles(env);
+    await env.FILES.put(key, pdf, { httpMetadata: { contentType: 'application/pdf' } });
+    const rep = finalReport(report, JSON.parse(f.fixes || '[]'), JSON.parse(f.asks || '[]'), { paidPages: +os.pages || p.pages, paper: paperOf(os), size: spec.size, ai: !!proofKey(env) });
+    await env.DB.prepare("UPDATE finals SET status = 'DONE', report = ?, pdf_key = ?, pages = ?, error = NULL, updated_at = ? WHERE order_id = ?").bind(JSON.stringify(rep), key, report.pages, now(), f.order_id).run();
+    const bk = await env.DB.prepare('SELECT title FROM books WHERE pay_order_id = ?').bind(f.order_id).first();
+    const title = (bk && bk.title) || p.title || '';
+    await mailAdmins(env, '[셀더북] 최종 검수 완료 · ' + title + ' (교정 ' + rep.fixCount + '건 반영 · 확인 ' + rep.askCount + '건)', ['『' + title + '』 인쇄용 내지의 최종 검수(지시문 v7)를 마쳤습니다.', '', ...rep.lines, '', '최종 PDF와 검수 보고서: ' + SITE + '/#admin (결제·주문 목록 → 최종 검수)', '최종 PDF 바로 받기: ' + SITE + '/api/admin/final/' + f.order_id + '/pdf (편집팀 계정으로 로그인한 브라우저에서 열기)']);
+    return 'DONE';
+  }
+  return f.status;
+}
+function finalReport(report, fixes, asks, o) {
+  const ck = id => (report.checks || []).find(c => c.id === id) || { ok: false, msg: '-' };
+  const m = report.params && report.params.margins || [0, 0, 0, 0], inner = m[2], outer = m[3];
+  const spine = Math.round((report.pages / 2 * 0.115 + 0.5) * 10) / 10;
+  const warn = report.warnings || [], teeth = warn.filter(w => /행 끝 정렬|어간/.test(w));
+  const rows = [
+    ['A 면수·차례', ck('pages').ok && ck('toc').ok && ck('partOdd').ok, ck('pages').msg + ' · ' + ck('toc').msg + ' · ' + ck('partOdd').msg + (report.pages !== o.paidPages ? ' · 결제 면수 ' + o.paidPages + '쪽과 ' + (report.pages - o.paidPages > 0 ? '+' : '') + (report.pages - o.paidPages) + '쪽 차이' : '')],
+    ['A 판권 자리표시', false, 'ISBN·발행일은 발급·확정 후 기재(판권면 "발급 후 기재" 남음)'],
+    ['B 원고 대조', ck('text').ok, ck('text').msg],
+    ['B 행 끝 정렬(이빨 빠짐)·어간', !teeth.length, teeth.length ? teeth.join(' / ') : '문단 끝 행을 뺀 본문 행 우끝 편차 0.8pt 이내, 어간 6pt 이내'],
+    ['B 책등', true, '모조 100g(약 0.115mm/장) 기준 ' + spine + 'mm — 표지 파일 책등과 대조'],
+    ['C/J 좌수·우수', ck('mirror').ok && ck('folioAlign').ok && ck('folio').ok, ck('mirror').msg + ' · ' + ck('folioAlign').msg + ' · 안쪽 ' + inner + 'mm / 바깥 ' + outer + 'mm(무선제본 손실 3~5mm 반영 시 유효 안쪽 ' + (inner - 4) + 'mm)'],
+    ['C 넘침', ck('overflow').ok, ck('overflow').msg],
+    ['D 글꼴', ck('fonts').ok, ck('fonts').msg + ' · 서체 서브셋 임베딩(크롬 출력). 입고용 아웃라인 변환은 입고 전 처리'],
+    ['E 색상', false, 'RGB 출력 — 입고 전 CMYK 변환, 본문·폴리오 K100 단색화 필요(사이트 서버에서 변환 도구를 돌릴 수 없음)'],
+    ['K 엔티티', ck('entity').ok, ck('entity').msg],
+    ['K 오탈자', true, '기계 패턴 ' + fixes.filter(x => x.auto === 'mech').length + '건 · AI 전권 통독 교정 ' + fixes.filter(x => x.auto === 'ai').length + '건 반영' + (o.ai ? '' : ' (AI 통독 미실행)') + ' · 확인 목록 ' + asks.length + '건'],
+  ];
+  const pairs = warn.filter(w => /짝|따옴표/.test(w));
+  return { at: Date.now(), pages: report.pages, paidPages: o.paidPages, spine, rows: rows.map(([k, ok, msg]) => ({ k, ok: !!ok, msg })), warnings: warn, fixes, asks, fixCount: fixes.length, askCount: asks.length + pairs.length,
+    lines: [...rows.map(([k, ok, msg]) => (ok ? '통과 ' : '확인 ') + k + ': ' + msg), ...(pairs.length ? ['원고 짝 검사: ' + pairs.join(' / ')] : [])] };
+}
+async function finalTick(env, budgetMs) {
+  await ensureSchema(env.DB);
+  const until = Date.now() + budgetMs;
+  const rows = (await env.DB.prepare("SELECT * FROM finals WHERE status IN ('PROOF', 'TYPESET') AND tries < 5 ORDER BY created_at LIMIT 3").all()).results || [];
+  for (const f of rows) {
+    if (Date.now() > until - 60e3) break;
+    try { await finalStep(env, f, until); }
+    catch (e) {
+      const tries = (f.tries || 0) + 1, msg = String(e && e.message || e).slice(0, 500);
+      await env.DB.prepare('UPDATE finals SET tries = ?, error = ?, status = CASE WHEN ? >= 5 THEN \'FAIL\' ELSE status END, updated_at = ? WHERE order_id = ?').bind(tries, msg, tries, Date.now(), f.order_id).run();
+      if (tries >= 5) await mailAdmins(env, '[셀더북 확인 필요] 최종 검수를 마치지 못했습니다 · ' + f.order_id, ['주문 ' + f.order_id + '의 최종 검수가 5번 실패했습니다.', '오류: ' + msg, '', '관리자 화면에서 다시 실행하거나 내지 조판본 PDF로 직접 검수해 주세요: ' + SITE + '/#admin']);
+    }
+  }
+}
+async function adminFinal(req, env, me, orderId, act) {
+  if (!me || !isAdminMe(env, me)) throw new HttpError(403, '편집팀만 볼 수 있습니다.');
+  const f = await env.DB.prepare('SELECT * FROM finals WHERE order_id = ?').bind(orderId).first();
+  if (act === 'run' && req.method === 'POST') {
+    if (!f) {
+      const o = await env.DB.prepare('SELECT * FROM pay_orders WHERE order_id = ?').bind(orderId).first();
+      let s = {}; try { s = JSON.parse(o && o.spec || '{}'); } catch (e) { }
+      if (!o || o.status !== 'DONE' || s.msMode !== 'auto') throw new HttpError(400, '결제가 끝난 자동 조판 주문만 최종 검수할 수 있습니다.');
+      await finalEnqueue(env, o, s);
+    } else if (f.status === 'FAIL' || f.status === 'DONE' || f.tries >= 5) {
+      const restart = !!(await readBody(req)).restart;
+      if (restart) await env.DB.prepare('DELETE FROM proposal_src WHERE id = ?').bind(FINAL_SRC(orderId)).run();
+      const st = !restart && f.chunks > 0 && f.chunk >= f.chunks ? 'TYPESET' : 'PROOF';
+      await env.DB.prepare(restart ? "UPDATE finals SET status = ?, chunk = 0, chunks = 0, fixes = '[]', asks = '[]', report = NULL, tries = 0, error = NULL, updated_at = ? WHERE order_id = ?" : 'UPDATE finals SET status = ?, tries = 0, error = NULL, updated_at = ? WHERE order_id = ?').bind(st, Date.now(), orderId).run();
+    }
+    const g = await env.DB.prepare('SELECT * FROM finals WHERE order_id = ?').bind(orderId).first();
+    try { await finalStep(env, g, Date.now() + 240e3); } catch (e) {
+      await env.DB.prepare('UPDATE finals SET tries = tries + 1, error = ?, updated_at = ? WHERE order_id = ?').bind(String(e && e.message || e).slice(0, 500), Date.now(), orderId).run();
+    }
+    return json({ ok: true, final: finalOut(await env.DB.prepare('SELECT * FROM finals WHERE order_id = ?').bind(orderId).first()) });
+  }
+  if (!f) throw new HttpError(404, '최종 검수 기록이 없습니다.');
+  if (act === 'pdf') {
+    needFiles(env);
+    const obj = f.pdf_key ? await env.FILES.get(f.pdf_key) : null; if (!obj) throw new HttpError(404, '최종 PDF가 아직 없습니다.');
+    const bk = await env.DB.prepare('SELECT title FROM books WHERE pay_order_id = ?').bind(orderId).first();
+    const name = encodeURIComponent(((bk && bk.title) || 'book').replace(/[\\/:*?"<>|]/g, '') + '_내지_최종검수_RGB.pdf');
+    return new Response(obj.body, { headers: { 'content-type': 'application/pdf', 'content-disposition': "attachment; filename*=UTF-8''" + name, 'cache-control': 'no-store' } });
+  }
+  if (act === 'confirm' && req.method === 'POST') {
+    if (f.status !== 'DONE' || !f.pdf_key) throw new HttpError(409, '최종 검수가 끝난 뒤 보낼 수 있습니다.');
+    const b = await env.DB.prepare('SELECT * FROM books WHERE pay_order_id = ?').bind(orderId).first();
+    if (!b) throw new HttpError(404, '책을 찾을 수 없습니다.');
+    const done = await env.DB.prepare("SELECT id FROM confirms WHERE book_id = ? AND kind = 'body' AND status = 'CONFIRMED'").bind(b.id).first();
+    if (done) throw new HttpError(409, '이미 저자가 컨펌한 본문입니다.');
+    const head = await env.FILES.head(f.pdf_key); if (!head) throw new HttpError(404, '최종 PDF가 없습니다.');
+    const last = await env.DB.prepare("SELECT MAX(round) AS r FROM confirms WHERE book_id = ? AND kind = 'body'").bind(b.id).first();
+    const round = (last && last.r || 0) + 1, note = clean((await readBody(req)).note, 1000);
+    const name = (b.title || 'book').replace(/[\\/:*?"<>|]/g, '') + '_본문_' + round + '차.pdf';
+    await env.DB.prepare("UPDATE confirms SET status = 'SUPERSEDED' WHERE book_id = ? AND kind = 'body' AND status = 'PENDING'").bind(b.id).run();
+    const r = await env.DB.prepare("INSERT INTO confirms(book_id, member_id, kind, round, file_key, file_name, size, staff_note, created_at) VALUES (?, ?, 'body', ?, ?, ?, ?, ?, ?)").bind(b.id, b.member_id, round, f.pdf_key, name, head.size, note || null, Date.now()).run();
+    await cfAsk(env, b, 'body', round, note);
+    return json({ ok: true, id: r.meta.last_row_id, round });
+  }
+  return json({ final: finalOut(f, true) });
+}
+const finalOut = (f, full) => {
+  if (!f) return null;
+  const J = s => { try { return JSON.parse(s); } catch (e) { return null; } };
+  const rep = J(f.report);
+  return { status: f.status, chunk: f.chunk, chunks: f.chunks, pages: f.pages, error: f.error || '', updated: f.updated_at, hasPdf: !!f.pdf_key, fixCount: rep ? rep.fixCount : (J(f.fixes) || []).length, askCount: rep ? rep.askCount : (J(f.asks) || []).length, ...(full ? { report: rep } : {}) };
+};
 
 /* ---------- 문의 ---------- */
 const CATS = ['종이책', '전자책', '휴먼터치·편집기획', '표지·내지 디자인', '인쇄·배송', 'ISBN·납본', '인세·정산', '기타'];
@@ -2277,6 +2507,7 @@ async function notifyPaid(env, orderId) {
     if (!o || (o.status !== 'DONE' && o.status !== 'WAITING_FOR_DEPOSIT')) return;
     let s = {}; try { s = JSON.parse(o.spec); } catch (e) { }
     if (o.kind === 'revise') { if (o.status === 'DONE') await applyRevise(env, o, s); return; }
+    if (o.kind === 'publish' && o.status === 'DONE') { try { await finalEnqueue(env, o, s); } catch (e) { console.error('final enqueue', e); } }
     if (o.kind === 'extra' && o.status === 'DONE') await applyExtra(env, o, s);
     if (o.kind === 'repay' && o.status === 'DONE') { await applyRepay(env, o, s); }
     const lines = o.kind === 'repay'
@@ -2559,6 +2790,7 @@ async function adminDash(env, me, url, csv) {
       test: /sandbox/.test(r.receipt_url || ''), net: (r.status === 'DONE' || r.status === 'PARTIAL_CANCELED') && !/sandbox/.test(r.receipt_url || '') && r.kind !== 'repay' ? r.amount - (r.canceled_amount || 0) : 0, status: r.status, statusLabel: ST_K[r.status] || r.status, method: r.method || '', paidAt: r.approved_at || '', createdAt: r.created_at,
       receipt: r.receipt_url || '', member: r.m_name ? r.m_name + ' <' + r.m_email + '>' : (buyer || '-'), files: files.map(f => ({ name: f.name, token: f.token })),
       xable: (r.status === 'DONE' || r.status === 'PARTIAL_CANCELED') && (r.kind === 'publish' || r.kind === 'service'),
+      autoTs: r.kind === 'publish' && s.msMode === 'auto' && r.status === 'DONE',
       need: r.kind === 'publish' ? pubNeed(s).filter(x => !(s.files || []).some(f => f.role === x)).map(x => PUB_ROLE[x]) : [],
       xitems: r.kind === 'publish' ? [{ i: -1, label: '출판 · ' + s.pages + '쪽', pages: +s.pages }] : r.kind === 'service' ? (Array.isArray(s.items) ? s.items.map((it, i) => ({ i, label: (SVC[it.svc] || it.svc) + ' · ' + it.title + (it.pages ? ' · ' + it.pages + '쪽' : ''), pages: +it.pages || 0, cover: it.svc === 'cover' })) : [{ i: -1, label: (SVC[s.svc] || s.svc) + (s.pages ? ' · ' + s.pages + '쪽' : ''), pages: +s.pages || 0, cover: s.svc === 'cover' }]) : [] };
   });
@@ -2570,6 +2802,8 @@ async function adminDash(env, me, url, csv) {
     const inChunks = async sql => { const out = []; for (let k = 0; k < ids.length; k += 90) { const part = ids.slice(k, k + 90); out.push(...((await env.DB.prepare(sql(part.map(() => '?').join(','))).bind(...part).all()).results || [])); } return out; };
     const js = await inChunks(ph => `SELECT id, order_id, item, svc, title, step, canceled, wait, (SELECT status FROM cancels x WHERE x.job_id = jobs.id ORDER BY created_at DESC LIMIT 1) AS cx, (SELECT COUNT(*) FROM uploads u WHERE u.ref = 'job:' || jobs.id || ':m') + (CASE WHEN files0 = '[]' THEN 0 ELSE 1 END) AS mf FROM jobs WHERE order_id IN (${ph}) ORDER BY item`);
     const bk = await inChunks(ph => `SELECT b.id, b.pay_order_id, b.status, b.locked_at, b.review_at, (SELECT status FROM cancels x WHERE x.book_id = b.id ORDER BY created_at DESC LIMIT 1) AS cx, (SELECT COUNT(*) FROM confirms c WHERE c.book_id = b.id AND c.status = 'PENDING') AS pend, (SELECT COUNT(*) FROM confirms c WHERE c.book_id = b.id) AS cnt FROM books b WHERE b.pay_order_id IN (${ph})`);
+    const fin = await inChunks(ph => `SELECT * FROM finals WHERE order_id IN (${ph})`);
+    for (const o of orders) { const f = fin.find(x => x.order_id === o.orderId); if (f) o.final = finalOut(f); else if (o.kind === 'publish' && o.autoTs) o.final = { status: 'NONE' }; }
     const PST = ['결제', '기본 검토', '파일 컨펌', '인쇄', '판매 시작'];
     for (const o of orders) {
       if (o.kind === 'service') o.jobs = js.filter(j => j.order_id === o.orderId).map(j => ({ id: j.id, svc: SVC[j.svc] || j.svc, title: j.title, step: j.step, stepLabel: flowOf(j.svc).steps[j.step - 1], wait: !!j.wait, hasFile: j.mf > 0, canceled: !!j.canceled, cancel: j.cx || '' }));
@@ -2745,6 +2979,7 @@ async function handleApi(req, env, url) {
   if (p === '/api/admin/repay' && method === 'POST') return adminRepay(req, env, me);
   if (p === '/api/admin/test-cancel' && method === 'POST') return adminTestCancel(req, env, me);
   { const am = /^\/api\/admin\/books\/(\d{1,9})\/ask$/.exec(p); if (am && method === 'POST') return adminBookAsk(req, env, me, +am[1]); }
+  { const fm = /^\/api\/admin\/final\/(STB\d{8}-[0-9a-f]{12})(?:\/(pdf|run|confirm))?$/.exec(p); if (fm) return adminFinal(req, env, me, fm[1], fm[2] || ''); }
   { const pq = /^\/api\/admin\/books\/(\d{1,9})\/print-quote$/.exec(p); if (pq && method === 'POST') return adminPrintQuote(req, env, me, +pq[1]); }
   if (p === '/api/admin/mail-samples' && method === 'POST') return adminMailSamples(env, me, await readBody(req));
   if (p === '/api/admin/mail-test' && method === 'POST') {
@@ -3425,6 +3660,8 @@ export default {
     // 10분마다: 결제 상태 대조(웹훅을 놓쳐도 가상계좌 입금·만료가 반영되게). 3시간마다: IndexNow·임시 파일 정리
     ctx.waitUntil(payReconcile(env).catch(e => console.error('pay reconcile', e)));
     ctx.waitUntil(ensureSchema(env.DB).then(() => secWatch(env)).catch(e => console.error('sec watch', e)));
+    // 10분마다: 결제한 자동 조판 주문의 최종 검수(지시문 v7)를 이어서 처리한다
+    if (event.cron === '*/10 * * * *') ctx.waitUntil(finalTick(env, 8 * 60e3).catch(e => console.error('final tick', e)));
     // 일일 보안 보고: 3시간 주기 작업 가운데 한국 시각 오전 9시대(UTC 0시) 실행에서 보낸다
     if (event.cron !== '*/10 * * * *' && new Date(event.scheduledTime || Date.now()).getUTCHours() === 0) ctx.waitUntil(ensureSchema(env.DB).then(() => secDigest(env)).catch(e => console.error('sec digest', e)));
     if (event.cron !== '*/10 * * * *') {

@@ -22,13 +22,17 @@ python3 tools/url_guard.py
 if curl -s -o /dev/null -m 3 http://localhost:8787/ && curl -s -o /dev/null -m 3 http://127.0.0.1:8799/; then
   # 캔바 모의 서버(자동 표지)도 함께 띄운다
   curl -s -o /dev/null -m 2 http://127.0.0.1:8798/_state || { (python3 tools/canva_mock.py 8798 >/dev/null 2>&1 &); sleep 1; }
+  # 최종 검수(지시문 v7) 시험용: AI 교정 모의 서버와 로컬 조판 서비스(.dev.vars의 PROOF_BASE·TS_MOCK_URL)
+  curl -s -o /dev/null -m 2 http://127.0.0.1:8797/_state || { (python3 tools/claude_mock.py 8797 >/dev/null 2>&1 &); sleep 1; }
+  curl -s -o /dev/null -m 2 -X POST -d '{}' http://127.0.0.1:8796/ || { (python3 tools/ts_mock.py 8796 >/dev/null 2>&1 &); sleep 2; }
+
   # 반복 시험이 요청 한도(rl)·비밀번호 재설정 한도(시간당 3회)에 걸리지 않도록 로컬 DB만 비운다
   WR=${WRANGLER:-$( [ -x /tmp/wr/node_modules/.bin/wrangler ] && echo /tmp/wr/node_modules/.bin/wrangler || echo "npx wrangler" )}
   CFG=$( [ -f wrangler.test.jsonc ] && echo wrangler.test.jsonc || echo wrangler.jsonc )
   $WR d1 execute sellthebook-db --local -c $CFG --command "DELETE FROM rl; DELETE FROM resets; DELETE FROM sec_alerts" >/dev/null 2>&1 || true
   # 관리자 2단계 인증: 매 시험마다 새로 등록(시험용 비밀 키 파일도 지움)
   $WR d1 execute sellthebook-db --local -c $CFG --command "DELETE FROM admin_mfa" >/dev/null 2>&1 || true; rm -f /tmp/stb_mfa.json
-  $WR d1 execute sellthebook-db --local -c $CFG --command "DELETE FROM ai_usage WHERE kind = 'canva'; DELETE FROM canva_kv" >/dev/null 2>&1 || true
+  $WR d1 execute sellthebook-db --local -c $CFG --command "DELETE FROM ai_usage WHERE kind IN ('canva', 'typeset'); DELETE FROM canva_kv" >/dev/null 2>&1 || true
   python3 tools/e2e_local.py
   python3 tools/e2e_pages.py
   python3 tools/e2e_ui.py

@@ -604,6 +604,61 @@ def run():
     check('정상 펼침면은 조판 엔진으로(로컬은 엔진 없음 안내)', r.status_code in (200, 503) and (r.status_code == 200 or '조판 엔진' in r.json().get('error', '')), r.text[:200])
     check('모르는 디자인 PDF 거절', ad.get('/api/admin/canva/pdf/DUNKNOWN123').status_code == 404)
 
+    print('\n[최종 검수 v7 · 결제한 자동 조판 주문]')
+    paras = ['그날 내가 깨달은것은 기다림의 무게였다. 회사는 어음활인으로 버텼다.', '두 번  띄운 곳과 쉼표 앞 공백 , 그리고 &#39;엔티티&#39;가 남은 문장이다.', 'NOTUNIQUE 글자가 두 번 나오는 NOTUNIQUE 문단이다.', '1998년에 처음 문을 연 가게는 아직 그 자리에 있다.']
+    filler = '출판은 원고를 책으로 만드는 일이다. 문장을 고르고 면을 나누고 차례를 잡는다. ' * 6
+    blocks = [{'k': 'part', 't': '첫째 마당'}, {'k': 'chap', 't': '기다림'}] + [{'k': 'p', 't': x} for x in paras] + [{'k': 'p', 't': filler} for _ in range(40)] + [{'k': 'chap', 't': '두 번째 이야기'}] + [{'k': 'p', 't': filler} for _ in range(30)]
+    tr = au.post('/api/typeset', {'title': '검수 시험 책', 'author': '홍길동', 'size': 'a5', 'color': 'bw', 'blocks': blocks})
+    check('자동 조판안(로컬 시험 조판 서비스)', tr.status_code == 200 and tr.json().get('pages', 0) >= 50, tr.text[:300])
+    fo = None
+    if tr.status_code == 200:
+        tj = tr.json()
+        r = ad.post('/api/admin/final/STB20270101-000000000000/run', {})
+        check('결제 안 한 주문은 최종 검수 불가', r.status_code == 400, r.text)
+        fo = au.post('/api/pay/order', {'spec': pub_spec(title='검수 시험 책', msMode='auto', cvMode='up', proposalId=tj['id'], pages=tj['pages'], files=[{'token': au.up('cv.pdf'), 'role': 'cover'}])}).json()
+        check('자동 조판 주문 생성', 'orderId' in fo, fo)
+    if fo and 'orderId' in fo:
+        check('결제 전에는 최종 검수 기록 없음', ad.get('/api/admin/final/' + fo['orderId']).status_code == 404)
+        au.pay(fo)
+        d0 = [x for x in ad.get('/api/admin/dashboard?status=all').json()['orders'] if x['orderId'] == fo['orderId']][0]
+        check('결제 뒤 최종 검수 대기열', (d0.get('final') or {}).get('status') == 'PROOF', d0.get('final'))
+        check('회원은 최종 검수 못 봄', au.get('/api/admin/final/' + fo['orderId']).status_code == 403 and au.post('/api/admin/final/%s/run' % fo['orderId'], {}).status_code == 403)
+        requests.get(B + '/__scheduled?cron=' + requests.utils.quote('*/10 * * * *'), timeout=600)
+        f = {}
+        for _ in range(60):
+            f = ad.get('/api/admin/final/' + fo['orderId']).json().get('final', {})
+            if f.get('status') in ('DONE', 'FAIL'): break
+            time.sleep(3)
+        if f.get('status') != 'DONE':
+            r = ad.post('/api/admin/final/%s/run' % fo['orderId'], {})
+            f = ad.get('/api/admin/final/' + fo['orderId']).json().get('final', {})
+        check('예약 작업으로 최종 검수 완료', f.get('status') == 'DONE', {k: f.get(k) for k in ('status', 'error', 'chunk', 'chunks')})
+        R = f.get('report') or {}
+        fx = R.get('fixes', [])
+        befores = [x.get('before') for x in fx]
+        check('AI 통독 교정 자동 반영(띄어쓰기·오타)', '깨달은것은' in befores and '어음활인' in befores, befores)
+        check('기계 패턴 자동 반영(연속 공백·구두점 앞 공백·엔티티)', any(x.get('why') == '연속 공백' for x in fx) and any('구두점' in (x.get('why') or '') for x in fx) and any('엔티티' in (x.get('why') or '') for x in fx), fx)
+        asks = R.get('asks', [])
+        check('사실관계는 고치지 않고 확인 목록', any(x.get('why') == '연도 확인' for x in asks), asks)
+        check('두 번 나오는 글자열은 반영하지 않고 확인 목록', any('NOTUNIQUE' in (x.get('quote') or '') for x in asks), asks)
+        keys = [x.get('k') for x in R.get('rows', [])]
+        check('v7 체크리스트(A·B·C/J·D·E·K) 보고', all(any(k.startswith(p) for k in keys) for p in ('A ', 'B ', 'C/J', 'D ', 'E ', 'K ')), keys)
+        check('색상 변환 한계는 확인 항목으로', any(x.get('k') == 'E 색상' and not x.get('ok') for x in R.get('rows', [])))
+        rp = ad.get('/api/admin/final/%s/pdf' % fo['orderId'])
+        check('최종 PDF 내려받기', rp.status_code == 200 and rp.content[:4] == b'%PDF' and len(rp.content) > 5000, (rp.status_code, len(rp.content)))
+        try:
+            import fitz
+            txt = ''.join(pg.get_text() for pg in fitz.open(stream=rp.content, filetype='pdf'))
+            check('최종 PDF에 교정 반영(깨달은 것은·어음 할인)', '깨달은 것은' in txt and '어음 할인' in txt and '깨달은것은' not in txt and '&#39;' not in txt, txt[:200])
+        except ImportError:
+            pass
+        pb2 = [x for x in au.get('/api/my/books').json()['books'] if x['orderId'] == fo['orderId']][0]
+        r = ad.post('/api/admin/final/%s/confirm' % fo['orderId'], {})
+        check('최종 PDF를 본문 컨펌 파일로 보내기', r.status_code == 200 and r.json().get('round') == 1, r.text)
+        items = au.get('/api/confirms?book=%s' % pb2['id']).json().get('items', [])
+        check('작가 화면에 본문 1차 컨펌 파일', any(c.get('kind') == 'body' and c.get('status') == 'PENDING' for c in items), items)
+        check('작가 컨펌 요청 메일', '컨펌 파일이 올라왔습니다' in last_mail_text(time.time() - 60))
+
     print('\n[권한]')
     check('비로그인 내 책 거절', requests.get(B + '/api/my/books').status_code == 401)
     check('남의 작업 파일 보내기 거절', other.post('/api/jobs/%s/files' % j['id'], {'tokens': [other.up('z.pdf')]}).status_code in (403, 404))
