@@ -954,6 +954,26 @@ footer{font-size:14px}
  .wz-nav{flex-wrap:wrap}.wz-mbar{display:flex;flex:0 0 100%;justify-content:space-between;align-items:center;font-size:14px;color:var(--mute);line-height:20px}.wz-mbar b{display:block;font-size:20px;line-height:28px;color:var(--ink);font-variant-numeric:tabular-nums}.wz-mbar button{border:0;background:none;color:var(--key);font:600 14px var(--ff);display:flex;align-items:center;gap:2px;min-height:44px;cursor:pointer;padding:0}
  .wz-nav .wzsaved,.wz-nav .sp{display:none}#bPrev{min-height:48px;padding:0 14px}#bPrev:disabled{display:none}#bSave{min-height:48px;padding:0 18px}#bNext{min-height:48px;flex:1;font-size:17px;padding:0 12px}
  body:has(#p-new-paper:not([hidden])) main{padding-bottom:150px}body:has(#p-new-paper:not([hidden])) .cb-fab{display:none!important}body:has(#p-new-paper:not([hidden])) footer{padding-bottom:180px}}
+
+/* ===== 자동 조판 진행 화면 ===== */
+.tsl{margin-top:16px;padding:24px;border:1px solid var(--line);border-radius:16px;background:var(--bg)}
+.tsl h4{margin:0;font-size:18px;line-height:26px;font-weight:700}.tsl-sub{margin:4px 0 0;font-size:14px;color:var(--mute)}
+.tsl-in{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 4px}.tsl-in span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-height:28px;display:inline-flex;align-items:center;padding:0 10px;border-radius:14px;background:var(--soft);font-size:13px;font-weight:600}
+.tsl-list{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:16px}
+.tsl-row{color:var(--mute);transition:color .2s}.tsl-row.on,.tsl-row.done{color:var(--ink)}
+.tsl-top{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:15px}.tsl-top b{font-weight:600}
+.tsl-pc{min-width:44px;height:22px;display:inline-flex;align-items:center;justify-content:flex-end;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--key)}.tsl-row:not(.on):not(.done) .tsl-pc{color:var(--mute);font-weight:500}
+.tsl-pc svg{width:20px;height:20px;color:var(--ok)}
+.tsl-bar{margin-top:8px;height:8px;border-radius:4px;background:var(--soft);overflow:hidden}.tsl-fill{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,#3fa9e0,var(--key));transform-origin:left;transform:scaleX(0)}.tsl-row.done .tsl-fill{background:var(--ok)}
+.tsl-row small{display:block;margin-top:6px;font-size:13px;color:var(--mute)}
+.tsl-late{margin:14px 0 0;font-size:14px;color:var(--warn)}
+.tsl-tip{margin-top:20px;padding:14px 16px;border-radius:12px;background:var(--brand2)}.tsl-tip span{font-size:12px;font-weight:700;color:var(--tint-ink)}.tsl-tip p{margin:4px 0 0;font-size:14px;line-height:22px;color:var(--ink);min-height:44px;transition:opacity .25s}.tsl-tip p.out{opacity:0}
+.tsl-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.tsres{margin-top:16px;padding:24px;border-radius:16px;background:var(--soft)}.tsres-h{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.tsres-h b{font-size:18px}
+.tsres-k{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:10px;margin-top:16px}.tsres-k div{padding:12px 14px;border-radius:12px;background:var(--bg)}.tsres-k b{display:block;font-size:24px;line-height:32px;font-weight:700;font-variant-numeric:tabular-nums}.tsres-k span{font-size:13px;color:var(--mute)}
+.tsres-d{margin:12px 0 0;font-size:14px;color:var(--mute)}.tsres-w{margin-top:14px;padding:14px 16px;border-radius:12px;background:var(--warn-bg)}.tsres-w b{font-size:14px;color:var(--warn)}.tsres-w ul{margin:6px 0 0;padding-left:18px;font-size:14px;color:var(--ink)}
+@media(prefers-reduced-motion:reduce){.tsl-fill,.tsl-tip p,.tsl-row{transition:none}}
+@media(max-width:600px){.tsl,.tsres{padding:18px}.tsres-k{grid-template-columns:1fr 1fr}}
 </style>
 <div class="ov" id="ov" hidden><div class="md" role="dialog" aria-modal="true" aria-labelledby="mdT"><button class="x" id="mdX" aria-label="닫기">×</button><div id="mdB"></div></div></div>
 
@@ -1586,26 +1606,69 @@ function docRestore(){if(!API||!getMember()||!W.id||!W.doc||docBlocks()||!/\.(do
 const tsSig=()=>[W.size,W.color,W.title,W.sub,W.author,W.doc].join('|');
 const tsStale=()=>!W.tset||W.tset.sig!==tsSig();
 const docBlocks=()=>DOC.blocks&&DOC.name&&W.doc&&W.doc.startsWith(DOC.name)&&DOC.blocks.length?DOC.blocks:null;
+/* ---- 자동 조판 진행 화면: 단계 막대를 차례로 채운다. 서버는 한 번에 결과를 주므로 앞 단계는 예상 시간으로, '인쇄 규칙 검증'·'미리보기'는 실제 결과가 와야 완료한다 ---- */
+const TSSTEP=[ // 항목명·예상 시간 비중(w)·결과를 기다려야 끝나는 단계(hold)
+  {t:'원고 구조 확인',w:0},
+  {t:'판형에 맞춰 행 나누기',w:.5},
+  {t:'차례·쪽번호 넣기',w:.2},
+  {t:'인쇄 규칙 검증',w:.3,hold:1},
+  {t:'주요 면 미리보기 만들기',w:0,hold:1}];
+const TSTIP=['본문 한 면은 20행 안팎을 기준으로 행간을 정합니다.','문단 끝 한 줄만 다음 쪽으로 넘어가면 그 면의 행간을 조율해 앞 쪽에서 끝냅니다.','부·꼭지 제목은 뒤따르는 본문 2행 이상과 함께 둡니다. 제목만 면 아래에 남기지 않습니다.','부 도비라는 홀수쪽에서 시작하고, 앞붙임과 빈 면에는 쪽번호를 넣지 않습니다.','원고에 없는 문장이나 수치는 넣지 않습니다. 원고에서 확인이 필요한 곳은 고치지 않고 목록으로 알려 드립니다.','결제 후 편집팀이 인쇄용 파일을 검토해 만들고, 확정 전에 다시 확인을 요청드립니다.'];
+let TSA=null;
+const tsRM=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+function tsBez(x){const P1=[.4,0],P2=[.2,1],cx=3*P1[0],bx=3*(P2[0]-P1[0])-cx,ax=1-cx-bx,cy=3*P1[1],by=3*(P2[1]-P1[1])-cy,ay=1-cy-by;let t=x;for(let i=0;i<6;i++){const f=((ax*t+bx)*t+cx)*t-x,d=(3*ax*t+2*bx)*t+cx;if(Math.abs(d)<1e-6)break;t-=f/d}t=Math.min(1,Math.max(0,t));return((ay*t+by)*t+cy)*t}
+const tsEase=x=>tsBez(x<.5?x*1.1:x<.62?.55+(x-.5)*.25:.58+(x-.62)*(.42/.38)); // 중간에 잠깐 멈칫했다가 마무리
+function tsStart(bl){const n={part:0,chap:0,p:0},chars=bl.reduce((a,b)=>a+(b.t||'').length,0);bl.forEach(b=>{if(b.k==='part')n.part++;else if(b.k==='chap')n.chap++;else n.p++});
+  const last=S.get('ts_last',null),base=24+chars/20000,T=Math.min(75,Math.max(20,last&&last.s?(base+last.s*(0.6+0.4*chars/Math.max(1,last.c)))/2:base)),sz=C.sizes.find(x=>x.id===W.size)||C.sizes[0];
+  TSA={t0:performance.now(),T,n,chars,done:0,doneAt:0,p:TSSTEP.map(()=>0),tip:0,tipAt:0,rm:tsRM(),sz:sz.name+' '+sz.w+'×'+sz.h+'mm',doc:W.doc||'원고',color:W.color==='bw'?'1도 흑백':'4도 컬러',live:''};
+  TSSTEP[0].d=(n.part?'부 '+n.part+' · ':'')+'꼭지 '+n.chap+' · 문단 '+n.p.toLocaleString();TSSTEP[1].d=TSA.sz+' · 한 면 20행 안팎';TSSTEP[3].d='금칙·여백·글꼴·쪽 홀짝';
+  requestAnimationFrame(tsTick)}
+function tsProg(now){const a=TSA,e=(now-a.t0)/1000,T=a.T,r=[];let at=0;
+  const seg=[1.2,T*TSSTEP[1].w,T*TSSTEP[2].w,T*TSSTEP[3].w];
+  for(let i=0;i<TSSTEP.length;i++){const st=TSSTEP[i];let v;
+    if(!st.hold){const x=Math.min(1,Math.max(0,(e-at)/seg[i]));v=a.rm?Math.floor(x*4)/4:tsEase(x);at+=seg[i]}
+    else if(i===3){const x=(e-at)/seg[3];v=x<=0?0:x<1?.9*tsEase(x):.9+.07*(1-Math.exp(-(e-at-seg[3])/15));if(a.rm)v=Math.floor(v*4)/4;at+=seg[3]}
+    else v=0;
+    r.push(v)}
+  if(a.done){const f=(now-a.doneAt)/1000;let k=f/.35;for(let i=0;i<r.length;i++){if(r[i]<1){const s0=a.p[i]||r[i];r[i]=k>=1?1:k<=0?s0:s0+(1-s0)*(a.rm?1:tsBez(k));k-=1}}}
+  return r}
+function tsTick(now){const a=TSA;if(!a||!TSBUSY)return;const p=tsProg(now);if(!a.done)a.p=p;const box=$('#tsLoad');
+  if(box){let cur=-1;p.forEach((v,i)=>{const row=box.querySelector('[data-tsi="'+i+'"]');if(!row)return;const ok=v>=1;row.classList.toggle('done',ok);if(!ok&&cur<0)cur=i;
+      row.querySelector('.tsl-fill').style.transform='scaleX('+v.toFixed(4)+')';const pc=row.querySelector('.tsl-pc');const txt=ok?'':Math.floor(v*100)+'%';if(pc.dataset.v!==txt){pc.dataset.v=txt;pc.innerHTML=ok?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-label="완료"><path d="m5 12 5 5 9-10"/></svg>':txt}});
+    box.querySelectorAll('.tsl-row').forEach((row,i)=>row.classList.toggle('on',i===cur));
+    const live=cur<0?'조판을 마쳤습니다':TSSTEP[cur].t+' 중';if(live!==a.live){a.live=live;const sr=box.querySelector('.tsl-sr');if(sr)sr.textContent=live}
+    if(!a.tipAt)a.tipAt=now;if(now-a.tipAt>3200){a.tipAt=now;a.tip=(a.tip+1)%TSTIP.length;const tp=box.querySelector('.tsl-tip p');if(tp){if(a.rm)tp.textContent=TSTIP[a.tip];else{tp.classList.add('out');setTimeout(()=>{tp.textContent=TSTIP[a.tip];tp.classList.remove('out')},260)}}}
+    const late=box.querySelector('.tsl-late');if(late)late.hidden=a.done||(now-a.t0)/1000<a.T+8}
+  requestAnimationFrame(tsTick)}
+function tsFinish(){if(!TSA)return Promise.resolve();TSA.done=1;TSA.doneAt=performance.now();S.set('ts_last',{s:Math.round((TSA.doneAt-TSA.t0)/100)/10,c:TSA.chars});const left=TSA.p.filter(v=>v<1).length;return new Promise(r=>setTimeout(r,TSA.rm?150:left*350+450))}
+function tsLoadHtml(){const a=TSA;return '<div class="tsl" id="tsLoad"><p class="tsl-sr" role="status" aria-live="polite"></p><h4>원고를 내지로 조판하고 있습니다</h4><p class="tsl-sub">예상 약 '+Math.round(a.T/5)*5+'초 · 조판이 끝날 때까지 이 창을 닫지 말아 주세요.</p>'
+  +'<div class="tsl-in"><span>'+esc(a.sz)+'</span><span>'+a.color+'</span><span title="'+esc(a.doc)+'">'+esc(a.doc)+'</span></div>'
+  +'<ol class="tsl-list">'+TSSTEP.map((st,i)=>'<li class="tsl-row" data-tsi="'+i+'"><div class="tsl-top"><b>'+st.t+'</b><span class="tsl-pc">0%</span></div><div class="tsl-bar"><i class="tsl-fill"></i></div>'+(st.d?'<small>'+esc(st.d)+'</small>':'')+'</li>').join('')+'</ol>'
+  +'<p class="tsl-late" hidden>조판이 예상보다 오래 걸리고 있습니다. 조금만 더 기다려 주세요.</p>'
+  +'<div class="tsl-tip"><span>셀더북 조판 규칙</span><p>'+esc(TSTIP[a.tip])+'</p></div></div>'}
 async function tsRun(){const er=$('#tsErr');if(er)er.textContent='';const bl=docBlocks();
   if(!bl)throw new Error(W.doc?'조판하려면 원고 파일(.docx·.hwpx)을 다시 선택해 주세요.':'원고 파일을 먼저 올려 주세요.');
   if(!W.title||!W.author)throw new Error('책 정보 단계에서 제목과 저자를 먼저 입력해 주세요.');
   if(!API)throw new Error('내지 자동 조판은 정식 사이트(sellthebook.net)에서 로그인한 뒤 이용할 수 있습니다.');
-  TSBUSY=true;tsDraw();
+  tsStart(bl);TSBUSY=true;tsDraw();
   try{const j=await api('typeset',{id:W.pid,title:W.title,sub:W.sub,author:W.author,size:W.size,color:W.color,accent:W.aiv&&W.aiv.accent||'',blocks:bl});
-    W.pid=j.id;W.tset={id:j.id,sig:tsSig(),pages:j.pages,lines:j.params&&j.params.lines,structure:j.structure,warnings:j.warnings||[],stats:j.stats};TSPV=j.previews||[];
+    W.pid=j.id;W.tset={id:j.id,sig:tsSig(),pages:j.pages,lines:j.params&&j.params.lines,structure:j.structure,warnings:j.warnings||[],stats:j.stats};TSPV=j.previews||[];await tsFinish();
     const before=W.pages,m0=calc({...W,price:0}).min;W.pages=j.pages;const m=calc({...W,price:0}).min;let msg='';if(W.price<m||(W.price<=m0&&m!==m0)){W.price=m;msg=' 면수가 바뀌어 정가를 최저 정가 '+won(m)+'으로 맞췄습니다.'}
     W.tset.note=(before!==j.pages?'면수를 조판 결과에 맞춰 '+before+'쪽에서 '+j.pages+'쪽으로 바꿨습니다.':'')+msg;autoSave(true)}
-  finally{TSBUSY=false;wzRender()}}
+  finally{TSBUSY=false;TSA=null;wzRender()}}
 function tsDraw(){const o=$('#tsOut'),go=$('#tsGo');if(!o)return;
-  if(TSBUSY){o.innerHTML='<div class="aiload">원고를 조판하고 있습니다. 판형에 맞춰 행을 나누고 차례·쪽번호를 넣은 뒤 검증합니다. 30초쯤 걸립니다.</div>';if(go)go.hidden=true;return}
+  if(TSBUSY){if(!o.querySelector('#tsLoad'))o.innerHTML=TSA?tsLoadHtml():'<div class="aiload">원고를 조판하고 있습니다.</div>';if(go)go.hidden=true;return}
   const t=W.tset;if(go){go.hidden=false;go.textContent=t?'내지 다시 조판하기':'내지 조판안 만들기'}
   if(!t){o.innerHTML='';return}
   if(t.id&&!TSPV&&API){TSPV=[];api('typeset/'+t.id).then(j=>{TSPV=j.previews||[];tsDraw();rvDraw()}).catch(()=>{})}
   const st=t.structure||{},stale=tsStale();
-  o.innerHTML='<div class="tsres"><b>내지 조판안 · '+t.pages+'쪽</b> <span class="note" style="margin:0">'+(st.parts?'부 '+st.parts+' · ':'')+'꼭지 '+(st.chaps||0)+' · 한 면 '+(t.lines||20)+'행 · 차례·쪽번호 포함 · 검증 통과</span>'+
-    (stale?'<p class="err" style="margin:8px 0 0">판형이나 책 정보, 원고가 바뀌었습니다. 내지를 다시 조판해 주세요.</p>':'')+(t.note?'<p class="note" style="margin:8px 0 0">'+esc(t.note)+'</p>':'')+
-    (t.warnings&&t.warnings.length?'<ul>'+t.warnings.map(w=>'<li>원고 확인: '+esc(w)+'</li>').join('')+'</ul>':'')+
-    (TSPV&&TSPV.length?'<div class="tspv">'+TSPV.slice(0,4).map(p=>'<img src="'+p.src+'" alt="'+p.n+'쪽 미리보기" draggable="false">').join('')+'</div>':'')+'</div>'}
+  const wn=t.warnings||[];
+  o.innerHTML='<div class="tsres"><div class="tsres-h"><span class="badge dot ok">검증 통과</span><b>내지 조판안이 나왔습니다</b></div>'
+    +'<div class="tsres-k"><div><b>'+t.pages+'</b><span>쪽</span></div>'+(st.parts?'<div><b>'+st.parts+'</b><span>부</span></div>':'')+'<div><b>'+(st.chaps||0)+'</b><span>꼭지</span></div><div><b>'+(t.lines||20)+'</b><span>한 면 행 수</span></div></div>'
+    +'<p class="tsres-d">차례와 쪽번호를 넣고 인쇄 규칙 검사를 통과했습니다.</p>'
+    +(stale?'<p class="err" style="margin:8px 0 0">판형이나 책 정보, 원고가 바뀌었습니다. 내지를 다시 조판해 주세요.</p>':'')+(t.note?'<p class="note" style="margin:8px 0 0">'+esc(t.note)+'</p>':'')
+    +(wn.length?'<div class="tsres-w"><b>원고에서 확인해 주실 곳 '+wn.length+'건</b><ul>'+wn.map(w=>'<li>'+esc(w)+'</li>').join('')+'</ul></div>':'')
+    +(TSPV&&TSPV.length?'<div class="tspv">'+TSPV.slice(0,4).map(p=>'<img src="'+p.src+'" alt="'+p.n+'쪽 미리보기" draggable="false">').join('')+'</div>':'')+'</div>'}
 function rvDraw(){const box=$('#rvBox');if(!box)return;const on=W.cvMode==='free'||W.msMode==='auto';box.hidden=!on;if(!on)return;
   const v=W.aiv||tplVariant(W.tpl);$('#rvCover').innerHTML=W.cvMode==='free'?coverSVG(v,aiMeta(),aiRatio()):'<p class="note" style="padding:12px">표지: '+esc(W.cvMode==='up'?'직접 올린 표지 파일':'편집팀 디자인')+'</p>';
   const pv=W.msMode==='auto'&&TSPV?TSPV:[];$('#rvPages').innerHTML=pv.map(p=>'<img src="'+p.src+'" alt="'+p.n+'쪽 미리보기" draggable="false">').join('');
