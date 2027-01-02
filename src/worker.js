@@ -2426,6 +2426,17 @@ async function adminExtra(req, env, me) {
     const vat = Math.round(supply * 0.1);
     c = { title: (it && it.title) || s.title || '', from: 0, to: 0, rows: [[label, supply]], supply, vat, amount: supply + vat };
     type = 'custom';
+  } else if (b.qty !== undefined) {
+    // 부수 추가(2027-01-02): 인쇄 전 출판 주문의 인쇄 부수를 늘린다. 1권 제작비 × 늘어난 권수만 받고, 결제되면 주문의 부수가 바뀐다
+    if (o.kind !== 'publish') throw new HttpError(400, '출판 주문만 부수를 늘릴 수 있습니다.');
+    const from = Math.round(+s.qty), to = Math.round(+b.qty), pages = Math.round(+s.pages), color = s.color === 'color' ? 'color' : 'bw';
+    if (!(to > from)) throw new HttpError(400, '새 부수는 지금 부수(' + from + '권)보다 많아야 합니다.');
+    if (to > 1000) throw new HttpError(400, '부수는 1,000권까지 넣어 주세요.');
+    const bk = await env.DB.prepare('SELECT locked_at FROM books WHERE pay_order_id = ?').bind(o.order_id).first();
+    if (bk && bk.locked_at) throw new HttpError(409, '인쇄 준비(최종 컨펌)가 끝난 주문은 부수를 바꿀 수 없습니다.');
+    const unit = Math.ceil(PAY_PRICE.print[color] * pages / PAY_PRICE.basePages / 100) * 100, supply = unit * (to - from), vat = Math.round(supply * 0.1);
+    c = { title: s.title || '', from, to, rows: [['인쇄 부수 추가 (1권 ' + comma(unit) + '원 × ' + (to - from) + '권, ' + from + '권 → ' + to + '권)', supply]], supply, vat, amount: supply + vat };
+    type = 'qty';
   } else c = extraCalc(o.kind, s, item, b.pages);
   if (b.dry) return json(c);
   const dup = await env.DB.prepare("SELECT id FROM extras WHERE src_order = ? AND item = ? AND status = 'PENDING'").bind(o.order_id, item).first();
@@ -2436,7 +2447,7 @@ async function adminExtra(req, env, me) {
   const won = n => comma(n) + '원';
   await mailMember(env, o.member_id, '[셀더북] 추가 결제 안내 · 『' + c.title + '』', [
     '『' + c.title + '』 작업과 관련해 추가 결제를 안내해 드립니다.', '',
-    ...(type === 'custom' ? ['편집팀이 작업 내용을 확인한 결과 아래 추가 비용이 필요합니다. 내역을 확인하시고 동의하시면 결제해 주세요.', ''] : ['신청 때 면수는 ' + c.from + '쪽이었으나, 편집팀이 원고를 판형에 맞춰 확인한 실제 면수는 ' + c.to + '쪽입니다.', '늘어난 면수만큼의 차액만 안내해 드립니다.', '']),
+    ...(type === 'qty' ? ['인쇄 부수를 ' + c.from + '권에서 ' + c.to + '권으로 늘리는 데 필요한 금액입니다. 늘어난 권수만큼의 제작비만 안내해 드립니다.', ''] : type === 'custom' ? ['편집팀이 작업 내용을 확인한 결과 아래 추가 비용이 필요합니다. 내역을 확인하시고 동의하시면 결제해 주세요.', ''] : ['신청 때 면수는 ' + c.from + '쪽이었으나, 편집팀이 원고를 판형에 맞춰 확인한 실제 면수는 ' + c.to + '쪽입니다.', '늘어난 면수만큼의 차액만 안내해 드립니다.', '']),
     ...c.rows.map(x => '· ' + x[0] + ': ' + won(x[1])), '· 부가세: ' + won(c.vat), '추가 결제 금액: ' + won(c.amount) + ' (부가세 포함)',
     ...(note ? ['', '편집팀 메모: ' + note] : []), '',
     '로그인한 뒤 아래 화면의 추가 결제 안내에서 내역을 확인하고 결제해 주세요. 결제가 확인되면 작업을 이어 갑니다.',
@@ -2463,7 +2474,7 @@ async function extraOrder(env, me, s) {
   const d = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10).replace(/-/g, '');
   const orderId = 'STB' + d + '-' + hex(crypto.getRandomValues(new Uint8Array(6)));
   const repay = x.type === 'repay';
-  const orderName = (repay ? '셀더북 재결제 · ' + x.title : x.type === 'jrev' ? '셀더북 추가 수정 · ' + x.title : x.type === 'custom' ? '셀더북 추가 결제 · ' + x.title : '셀더북 추가 결제 · ' + x.title + ' (' + x.pages_from + '→' + x.pages_to + '쪽)').slice(0, 100);
+  const orderName = (repay ? '셀더북 재결제 · ' + x.title : x.type === 'jrev' ? '셀더북 추가 수정 · ' + x.title : x.type === 'custom' ? '셀더북 추가 결제 · ' + x.title : x.type === 'qty' ? '셀더북 부수 추가 · ' + x.title + ' (' + x.pages_from + '→' + x.pages_to + '권)' : '셀더북 추가 결제 · ' + x.title + ' (' + x.pages_from + '→' + x.pages_to + '쪽)').slice(0, 100);
   const out = extraOut(x);
   await env.DB.prepare('INSERT INTO pay_orders(order_id, member_id, kind, order_name, supply, vat, amount, spec, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
     .bind(orderId, me.id, repay ? 'repay' : 'extra', orderName, x.supply, x.vat, x.amount, JSON.stringify({ kind: repay ? 'repay' : 'extra', repay, id: x.id, src: x.src_order, src_kind: x.kind, title: x.title, from: x.pages_from, to: x.pages_to }), 'READY', nowIso()).run();
@@ -2474,6 +2485,14 @@ async function applyExtra(env, o, s) {
   const r = await env.DB.prepare("UPDATE extras SET status = 'PAID', pay_order = ?, paid_at = ? WHERE id = ? AND status = 'PENDING'").bind(o.order_id, nowIso(), s.id).run();
   if (r.meta.changes) {
     const x = await env.DB.prepare('SELECT * FROM extras WHERE id = ?').bind(s.id).first();
+    if (x && x.type === 'qty') {
+      // 부수 추가: 원래 주문 사양의 부수를 바꿔 인쇄 견적 메일·편집팀 알림이 새 부수를 따르게 한다
+      const src = await env.DB.prepare('SELECT spec FROM pay_orders WHERE order_id = ?').bind(x.src_order).first();
+      let ss = {}; try { ss = JSON.parse(src && src.spec || '{}'); } catch (e) { }
+      ss.qty = x.pages_to; ss.qtyHistory = [...(ss.qtyHistory || []), { from: x.pages_from, to: x.pages_to, order: o.order_id, at: nowIso() }];
+      await env.DB.prepare('UPDATE pay_orders SET spec = ? WHERE order_id = ?').bind(JSON.stringify(ss).slice(0, 20000), x.src_order).run();
+      await mailAdmins(env, '[셀더북] 부수 추가 결제 완료 · ' + x.title + ' (' + x.pages_from + '→' + x.pages_to + '권)', ['저자가 부수 추가 ' + comma(x.amount) + '원을 결제했습니다. 주문 ' + x.src_order + '의 인쇄 부수를 ' + x.pages_to + '권으로 바꿨습니다.', '', SITE + '/#admin']);
+    }
     if (x && x.type === 'jrev' && x.job_id) {
       const now = nowIso();
       await env.DB.prepare('UPDATE jobs SET revs = revs + 1, wait = 0, updated_at = ? WHERE id = ?').bind(now, x.job_id).run();

@@ -427,6 +427,21 @@ def run():
         check('추가 결제 승인', r.status_code == 200 and r.json()['order']['status'] == 'DONE', r.text)
         ex2 = [x for x in au.get('/api/extras').json().get('extras', []) if x['id'] == ex[0]['id']][0]
         check('추가 결제 완료 반영', ex2['status'] == 'PAID', ex2)
+    # 부수 추가: 1권 제작비 × 늘어난 권수, 결제되면 주문 부수가 바뀐다
+    r = ad.post('/api/admin/extra', {'orderId': po['orderId'], 'qty': 8, 'dry': True})
+    check('부수는 줄일 수 없음', r.status_code == 400, r.text)
+    r = ad.post('/api/admin/extra', {'orderId': po['orderId'], 'qty': 15, 'dry': True})
+    check('부수 추가 금액(컬러 200쪽 7,200원 × 5권)', r.status_code == 200 and r.json().get('supply') == 36000 and r.json().get('amount') == 39600, r.text)
+    t0 = time.time() - 1
+    r = ad.post('/api/admin/extra', {'orderId': po['orderId'], 'qty': 15, 'note': '수량 변경 요청에 따른 추가 결제입니다.'})
+    check('부수 추가 요청', r.status_code == 200, r.text)
+    check('부수 추가 안내 메일', '10권에서 15권으로' in last_mail_text(t0))
+    qx = [x for x in au.get('/api/extras').json().get('extras', []) if x.get('status') == 'PENDING' and x.get('type') == 'qty']
+    if qx:
+        qo = au.post('/api/pay/order', {'spec': {'kind': 'extra', 'id': qx[0]['id']}}).json()
+        check('부수 추가 주문명', '부수 추가' in qo.get('orderName', '') and '10→15권' in qo.get('orderName', ''), qo.get('orderName'))
+        r = au.pay(qo)
+        check('부수 추가 결제 승인', r.status_code == 200 and r.json()['order']['status'] == 'DONE', r.text)
     for kind in ('cover', 'body'):
         r = ad.s.post(B + '/api/admin/confirms/upload?book=%s&kind=%s&name=%s.pdf' % (pb['id'], kind, kind), data=PDF, headers={'x-stb-upload': '1', 'content-type': 'application/pdf', 'origin': B})
         check('컨펌 파일 올리기 ' + kind, r.status_code == 200, r.text)
@@ -441,7 +456,7 @@ def run():
     r = ad.post('/api/admin/books/%s/print-quote' % pb['id'], {'preview': True})
     pq = r.json()
     check('인쇄 견적: 표지·본문 컨펌 뒤 자동 발송', r.status_code == 200 and pq.get('sent') and pq.get('ready'), r.text)
-    check('인쇄 견적: 양식(제목·용지·마감·파일 링크)', pq.get('subject', '').startswith('[OHK] 『') and '인쇄 견적 요청 (10부)' in pq.get('subject', '') and '미색 모조 100g / 4도 양면' in pq.get('text', '') and '스노우지 250g / 4도 단면 / 유광 코팅' in pq.get('text', '') and '/api/print/' in pq.get('text', ''), pq)
+    check('인쇄 견적: 양식(제목·용지·마감·파일 링크)', pq.get('subject', '').startswith('[OHK] 『') and '인쇄 견적 요청 (15부)' in pq.get('subject', '') and '미색 모조 100g / 4도 양면' in pq.get('text', '') and '스노우지 250g / 4도 단면 / 유광 코팅' in pq.get('text', '') and '/api/print/' in pq.get('text', ''), pq)
     check('인쇄 견적: 시험 수신처(크레딧프린트로 안 감)', pq.get('to') == 'print-test@example.com', pq.get('to'))
     import re as _re
     lk = _re.findall(r'/api/print/([0-9a-f]{40})/(cover|body)', pq.get('text', ''))
